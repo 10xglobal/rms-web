@@ -329,6 +329,8 @@ export function buildSeed(today: IsoDate = todayColombo()): Db {
   const M2 = 25;
   const F1 = 29;
   const F2 = 30;
+  /** Index of the lease with an anniversary coming up (see the lease loop). */
+  const REVISION_DEMO = 7;
   const profiles = new Map<Id, Profile>();
   const profileKindFor: Record<number, ProfileKind> = {};
   for (const i of [8, 13, 19]) profileKindFor[i] = "DELINQUENT";
@@ -372,6 +374,13 @@ export function buildSeed(today: IsoDate = todayColombo()): Db {
       endDate = addDays(today, offset);
       const term = offset > 355 ? 24 : rng.pick([12, 24]);
       startDate = addDays(addMonths(endDate, -term), 1);
+      // One ordinary lease is a 24 month term whose first anniversary lands in 10 days, so the
+      // rent revision screens always have an upcoming revision to show. Set after the random
+      // draws above so the rest of the seed is unchanged.
+      if (i === REVISION_DEMO) {
+        startDate = addDays(addMonths(today, -12), 10);
+        endDate = addDays(addMonths(startDate, 24), -1);
+      }
     }
 
     const rentCents =
