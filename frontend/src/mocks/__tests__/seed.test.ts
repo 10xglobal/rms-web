@@ -83,6 +83,17 @@ describe("seed data", () => {
     }
   });
 
+  it("has an active lease whose revision is due within 30 days and not yet applied", () => {
+    const due = db.leases.filter(
+      (l) =>
+        l.status === "ACTIVE" &&
+        l.nextRevisionDate > TODAY &&
+        l.nextRevisionDate <= "2027-01-01" &&
+        l.nextRevisionDate <= l.endDate,
+    );
+    expect(due.length).toBeGreaterThan(0);
+  });
+
   it("ledger balance matches the amounts the tenant still owes", () => {
     for (const lease of db.leases.filter((l) => l.status === "ACTIVE")) {
       const balance = leaseBalance(db, lease.id);

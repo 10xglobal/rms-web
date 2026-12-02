@@ -161,7 +161,7 @@ export function DesktopSidebar({ role, collapsed }: { role: Role; collapsed: boo
   return (
     <aside
       className={cn(
-        "fixed inset-y-0 left-0 z-30 hidden transition-[width] duration-200 lg:block",
+        "fixed inset-y-0 left-0 z-30 hidden transition-[width] duration-200 lg:block print:hidden",
         collapsed ? "w-[76px]" : "w-64",
       )}
     >

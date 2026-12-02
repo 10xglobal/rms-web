@@ -17,11 +17,12 @@ export const buttonVariants = cva(
         link: "h-auto p-0 text-info underline-offset-4 hover:underline",
       },
       size: {
-        default: "h-10 px-4",
-        sm: "h-8 rounded-lg px-3 text-xs",
-        lg: "h-11 px-6 text-base",
-        icon: "size-10",
-        "icon-sm": "size-8 rounded-lg",
+        // Touch targets are at least 44px on phones and tablets, and tighten from lg: up.
+        default: "h-11 px-4 lg:h-10",
+        sm: "h-11 rounded-lg px-3 text-xs lg:h-8",
+        lg: "h-12 px-6 text-base lg:h-11",
+        icon: "size-11 lg:size-10",
+        "icon-sm": "size-11 rounded-lg lg:size-8",
       },
     },
     defaultVariants: { variant: "default", size: "default" },

@@ -3,7 +3,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 export function KpiCardSkeleton() {
   return (
-    <Card className="flex items-start justify-between p-4 sm:p-5">
+    <Card className="flex flex-col-reverse items-start gap-3 p-4 md:flex-row md:justify-between md:p-5">
       <div className="space-y-3">
         <Skeleton className="h-3 w-24" />
         <Skeleton className="h-7 w-32" />
@@ -38,6 +38,26 @@ export function TableSkeleton({ rows = 6, columns = 5 }: { rows?: number; column
   );
 }
 
+/** Placeholder cards for the mobile card list mode of the data table. */
+export function CardListSkeleton({ rows = 5 }: { rows?: number }) {
+  return (
+    <div className="space-y-3" aria-busy="true" aria-label="Loading">
+      {Array.from({ length: rows }, (_, i) => (
+        <Card key={i} className="space-y-3 p-4">
+          <div className="flex items-center justify-between gap-3">
+            <Skeleton className="h-5 w-32" />
+            <Skeleton className="h-6 w-16 rounded-full" />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <Skeleton className="h-8 w-full" />
+            <Skeleton className="h-8 w-full" />
+          </div>
+        </Card>
+      ))}
+    </div>
+  );
+}
+
 export function PageSkeleton() {
   return (
     <div className="space-y-6">
@@ -45,7 +65,7 @@ export function PageSkeleton() {
         <Skeleton className="h-7 w-56" />
         <Skeleton className="h-4 w-80 max-w-full" />
       </div>
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
         {Array.from({ length: 4 }, (_, i) => (
           <KpiCardSkeleton key={i} />
         ))}

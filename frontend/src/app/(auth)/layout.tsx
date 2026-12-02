@@ -31,7 +31,22 @@ const HIGHLIGHTS = [
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="grid min-h-screen lg:grid-cols-[1.05fr_1fr]">
+    <div className="flex min-h-dvh flex-col lg:grid lg:grid-cols-[1.05fr_1fr]">
+      {/* Phone and tablet: compact brand band above the form. */}
+      <header className="relative overflow-hidden bg-navy-800 px-6 pt-[calc(2rem+env(safe-area-inset-top))] pb-14 text-white lg:hidden">
+        <div className="pointer-events-none absolute -top-16 -right-14 size-52 rounded-full bg-amber-500/15" />
+        <div className="pointer-events-none absolute -bottom-20 -left-10 size-48 rounded-full bg-info/20" />
+        <div className="relative mx-auto max-w-md">
+          <Logo theme="light" />
+          <p className="mt-6 text-2xl leading-snug font-bold">
+            Your rentals, <span className="text-amber-500">in your pocket</span>
+          </p>
+          <p className="mt-1.5 text-sm text-white/70">
+            Rent, tenants and maintenance, wherever you are.
+          </p>
+        </div>
+      </header>
+
       <aside className="relative hidden overflow-hidden bg-navy-800 p-12 text-white lg:flex lg:flex-col lg:justify-between">
         <div className="pointer-events-none absolute -top-24 -right-24 size-96 rounded-full bg-amber-500/15" />
         <div className="pointer-events-none absolute -bottom-32 -left-16 size-96 rounded-full bg-info/20" />
@@ -57,11 +72,10 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         </div>
         <p className="relative text-xs text-white/50">RMS placeholder branding</p>
       </aside>
-      <main className="flex items-center justify-center px-4 py-10 sm:px-8">
-        <div className="w-full max-w-md">
-          <Logo className="mb-8 lg:hidden" />
-          {children}
-        </div>
+
+      {/* The form sheet overlaps the band on phones. */}
+      <main className="relative -mt-6 flex flex-1 justify-center rounded-t-3xl bg-background px-5 pt-8 pb-[calc(2rem+env(safe-area-inset-bottom))] md:px-8 lg:mt-0 lg:items-center lg:rounded-none lg:py-10">
+        <div className="w-full max-w-md">{children}</div>
       </main>
     </div>
   );

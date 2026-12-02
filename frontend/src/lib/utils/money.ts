@@ -45,3 +45,11 @@ export function sumCents(values: readonly Cents[]): Cents {
     return total + value;
   }, 0);
 }
+
+/** Integer cents as a plain decimal string for inputs, for example 12500050 becomes "125000.50". */
+export function formatCentsPlain(cents: Cents): string {
+  assertCents(cents);
+  const negative = cents < 0;
+  const abs = Math.abs(cents);
+  return `${negative ? "-" : ""}${Math.trunc(abs / 100)}.${String(abs % 100).padStart(2, "0")}`;
+}

@@ -31,11 +31,16 @@ export function KpiCard({
   const positive = delta !== undefined && delta >= 0;
   const good = deltaInverted ? !positive : positive;
   return (
-    <Card className={cn("flex items-start justify-between gap-3 p-4 sm:p-5", className)}>
-      <div className="min-w-0">
-        <p className="text-xs font-medium text-muted-foreground sm:text-sm">{label}</p>
+    <Card
+      className={cn(
+        "flex flex-col-reverse items-start gap-3 p-4 md:flex-row md:justify-between md:p-5",
+        className,
+      )}
+    >
+      <div className="max-w-full min-w-0">
+        <p className="text-xs font-medium text-muted-foreground md:text-sm">{label}</p>
         <div className="mt-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-          <p className="tabular text-lg font-bold text-navy-800 sm:text-xl">{value}</p>
+          <p className="tabular text-lg font-bold text-navy-800 md:text-xl">{value}</p>
           {delta !== undefined && (
             <span
               className={cn(

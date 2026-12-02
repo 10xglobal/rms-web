@@ -29,7 +29,7 @@ interface SeriesBarChartProps {
 
 function SeriesBarChart({ rows, series, label }: SeriesBarChartProps) {
   return (
-    <div className="h-64 w-full sm:h-72" role="img" aria-label={label}>
+    <div className="h-48 w-full sm:h-64 lg:h-72" role="img" aria-label={label}>
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={rows} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barGap={4}>
           <CartesianGrid vertical={false} stroke="var(--border)" />
@@ -44,7 +44,7 @@ function SeriesBarChart({ rows, series, label }: SeriesBarChartProps) {
             tickLine={false}
             axisLine={false}
             fontSize={12}
-            width={44}
+            width={48}
             stroke="var(--muted-foreground)"
             tickFormatter={thousands}
           />

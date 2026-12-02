@@ -12,6 +12,7 @@
   /* Brand */
   --navy-950: #081a30;
   --navy-900: #0b2038;
+  /* Primary navy. Keep equal to NAVY in src/lib/theme.ts (a test enforces it). */
   --navy-800: #0f2a4a;
   --navy-700: #1a3d66;
   --navy-600: #2a5384;
@@ -181,6 +182,19 @@
   }
   html {
     -webkit-text-size-adjust: 100%;
+    /* The app provides its own pull to refresh, so the browser must not also reload the page. */
+    overscroll-behavior-y: contain;
+  }
+  a,
+  button,
+  [role="button"],
+  [role="tab"],
+  label,
+  select,
+  summary {
+    /* No double tap zoom delay and no grey flash on tap. */
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
   }
   body {
     @apply bg-background font-sans text-sm text-foreground antialiased;
@@ -192,5 +206,24 @@
   }
   .tabular {
     font-variant-numeric: tabular-nums;
+  }
+}
+
+@layer utilities {
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@media print {
+  html,
+  body {
+    background: #fff !important;
+  }
+  @page {
+    margin: 12mm;
   }
 }
