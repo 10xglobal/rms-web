@@ -1,0 +1,196 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Design tokens. Every colour is a CSS variable so a dark theme can be added
+ * later by overriding the variables under `.dark` (see the stub at the bottom).
+ * Values come from docs/design-brief.md, with the navy set to the client brand.
+ */
+:root {
+  /* Brand */
+  --navy-950: #081a30;
+  --navy-900: #0b2038;
+  --navy-800: #0f2a4a;
+  --navy-700: #1a3d66;
+  --navy-600: #2a5384;
+  --navy-500: #4a729f;
+  --navy-300: #9db4cf;
+  --navy-100: #dce5f0;
+  --navy-50: #eef3f9;
+
+  --amber-600: #e08e0b;
+  --amber-500: #f5a623;
+  --amber-100: #fdecc8;
+  --amber-50: #fff7e6;
+
+  /* Status and category colours: solid, soft tint, strong text */
+  --success: #22a559;
+  --success-soft: #e3f6ec;
+  --success-strong: #157a40;
+  --info: #1d5fd1;
+  --info-soft: #e5eefc;
+  --info-strong: #1546a0;
+  --warning: #f28c1b;
+  --warning-soft: #fdeedb;
+  --warning-strong: #b25f06;
+  --danger: #e5484d;
+  --danger-soft: #fce8e9;
+  --danger-strong: #b42a2f;
+  --purple: #7b4fd1;
+  --purple-soft: #efe8fb;
+  --purple-strong: #5a34a8;
+  --teal: #16a3a3;
+  --teal-soft: #dff4f4;
+  --teal-strong: #0e7474;
+  --pink: #e04c7d;
+  --pink-soft: #fce6ee;
+  --pink-strong: #ac2a56;
+  --slate: #64748b;
+  --slate-soft: #eef1f6;
+  --slate-strong: #475569;
+
+  /* Semantic surface tokens */
+  --background: #f4f7fc;
+  --foreground: #0f1b3d;
+  --card: #ffffff;
+  --card-foreground: #0f1b3d;
+  --popover: #ffffff;
+  --popover-foreground: #0f1b3d;
+  --primary: var(--navy-800);
+  --primary-foreground: #ffffff;
+  --secondary: var(--navy-50);
+  --secondary-foreground: var(--navy-800);
+  --muted: #eef2f8;
+  --muted-foreground: #5b6785;
+  --accent: var(--navy-50);
+  --accent-foreground: var(--navy-800);
+  --destructive: var(--danger);
+  --border: #e3e8f2;
+  --input: #d5dcea;
+  --ring: var(--info);
+
+  --sidebar: var(--navy-800);
+  --sidebar-foreground: #c9d6e8;
+  --sidebar-muted: #8aa0bf;
+  --sidebar-accent: rgb(255 255 255 / 0.08);
+  --sidebar-border: rgb(255 255 255 / 0.1);
+
+  --chart-1: var(--info);
+  --chart-2: var(--success);
+  --chart-3: var(--amber-500);
+  --chart-4: var(--purple);
+  --chart-5: var(--teal);
+
+  --radius: 0.75rem;
+  --shadow-soft: 0 1px 2px rgb(15 42 74 / 0.04), 0 4px 16px rgb(15 42 74 / 0.05);
+  --shadow-pop: 0 8px 30px rgb(15 42 74 / 0.14);
+}
+
+/* Dark mode stub. Fill in later, components already use only the variables. */
+.dark {
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-muted: var(--sidebar-muted);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  --color-navy-950: var(--navy-950);
+  --color-navy-900: var(--navy-900);
+  --color-navy-800: var(--navy-800);
+  --color-navy-700: var(--navy-700);
+  --color-navy-600: var(--navy-600);
+  --color-navy-500: var(--navy-500);
+  --color-navy-300: var(--navy-300);
+  --color-navy-100: var(--navy-100);
+  --color-navy-50: var(--navy-50);
+  --color-amber-600: var(--amber-600);
+  --color-amber-500: var(--amber-500);
+  --color-amber-100: var(--amber-100);
+  --color-amber-50: var(--amber-50);
+
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-success-strong: var(--success-strong);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-info-strong: var(--info-strong);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-strong: var(--warning-strong);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-strong: var(--danger-strong);
+  --color-purple: var(--purple);
+  --color-purple-soft: var(--purple-soft);
+  --color-purple-strong: var(--purple-strong);
+  --color-teal: var(--teal);
+  --color-teal-soft: var(--teal-soft);
+  --color-teal-strong: var(--teal-strong);
+  --color-pink: var(--pink);
+  --color-pink-soft: var(--pink-soft);
+  --color-pink-strong: var(--pink-strong);
+  --color-slate: var(--slate);
+  --color-slate-soft: var(--slate-soft);
+  --color-slate-strong: var(--slate-strong);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+
+  --shadow-soft: var(--shadow-soft);
+  --shadow-pop: var(--shadow-pop);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-background font-sans text-sm text-foreground antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply tracking-tight text-navy-800;
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
