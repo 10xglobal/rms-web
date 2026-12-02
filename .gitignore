@@ -43,3 +43,4 @@ desktop.ini
 .vercel
 .turbo
 *.pem
+.playwright-mcp/

@@ -4,8 +4,8 @@ Web-based Rental Management System (RMS) for a housing complex. These rules are 
 
 ## Source documents
 
-- docs/docsRMS_Requirements.pdf.pdf: client requirements
-- docs/RMS_Technical_Proposal.docx.docx: approved architecture and scope
+- docs/RMS_Requirements.pdf: client requirements
+- docs/RMS_Technical_Proposal.docx: approved architecture and scope
 - docs/reference/design/*: visual style reference only. Use ONLY the look and feel: navy and amber palette, rounded cards, colored icon tiles, KPI cards, status pipelines, clean dashboard layout. Ignore the construction marketplace features.
 
 ## Repository layout and ownership
@@ -32,3 +32,7 @@ Web-based Rental Management System (RMS) for a housing complex. These rules are 
 
 - The frontend talks to the backend ONLY through the typed API layer in frontend/src/lib/api. Until the backend exists, that layer is backed by mock data so the UI is fully clickable.
 - Keep the API contract in frontend/src/lib/api/types.ts and docs/api-contract.md in sync. This is the contract Dasun will implement.
+
+## UI work
+
+- Follow docs/design-brief.md for all UI work (palette, typography, cards, icon tiles, KPI cards, status pipelines, mobile patterns).
