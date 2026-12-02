@@ -3,12 +3,17 @@
  * Run with: node scripts/generate-pwa-assets.mjs
  * The mark matches the placeholder logo (amber tile, building glyph) on the navy brand colour.
  */
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 
-const NAVY = "#0f2a4a";
+// Read the primary navy from the one place it is defined, src/lib/theme.ts.
+const NAVY = readFileSync(
+  join(dirname(fileURLToPath(import.meta.url)), "..", "src", "lib", "theme.ts"),
+  "utf8",
+).match(/NAVY\s*=\s*"(#[0-9a-fA-F]{6})"/)?.[1];
+if (!NAVY) throw new Error("NAVY not found in src/lib/theme.ts");
 const NAVY_DARK = "#0b2038";
 const AMBER = "#f5a623";
 

@@ -12,6 +12,7 @@
   /* Brand */
   --navy-950: #081a30;
   --navy-900: #0b2038;
+  /* Primary navy. Keep equal to NAVY in src/lib/theme.ts (a test enforces it). */
   --navy-800: #0f2a4a;
   --navy-700: #1a3d66;
   --navy-600: #2a5384;

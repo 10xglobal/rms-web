@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Eraser } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { NAVY } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
 export interface SignaturePadProps {
@@ -34,7 +35,7 @@ export function SignaturePad({ onChange, label = "Sign here", className }: Signa
     ctx.scale(ratio, ratio);
     ctx.lineWidth = 2;
     ctx.lineCap = "round";
-    ctx.strokeStyle = "#0f2a4a";
+    ctx.strokeStyle = NAVY;
   }, []);
 
   const point = (event: React.PointerEvent<HTMLCanvasElement>) => {

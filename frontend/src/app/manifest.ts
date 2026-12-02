@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { NAVY } from "@/lib/theme";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
@@ -10,8 +11,8 @@ export default function manifest(): MetadataRoute.Manifest {
     scope: "/",
     display: "standalone",
     orientation: "portrait",
-    background_color: "#0f2a4a",
-    theme_color: "#0f2a4a",
+    background_color: NAVY,
+    theme_color: NAVY,
     categories: ["business", "productivity"],
     icons: [
       { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },

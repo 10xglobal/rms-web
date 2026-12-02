@@ -6,12 +6,15 @@ Source: the four reference images in docs/reference/design/ (a mind map, a pitch
 
 Hex values below are estimated from the images, so treat them as the starting design tokens and keep them in one theme file.
 
+**One primary navy.** The primary navy is #0F2A4A, defined once in `frontend/src/lib/theme.ts` (`NAVY`) and mirrored by the `--navy-800` token in `frontend/src/app/globals.css`, which `--primary` and `--sidebar` reference. The web manifest, the viewport theme colour, canvas drawing and the generated PWA icons read `NAVY`. A test (`src/lib/__tests__/theme.test.ts`) fails if any copy drifts. Never type the hex anywhere else.
+
 ## Colour palette
 
 | Role | Hex | Use |
 | --- | --- | --- |
-| Navy 900 | #0B1F4B | Sidebar, hero bands, dark sections, headings |
-| Navy 700 | #14306E | Hover on navy, dark cards |
+| Navy 800 (primary navy) | #0F2A4A | Sidebar, hero bands, dark sections, headings, PWA theme colour |
+| Navy 900 | #0B2038 | Deepest navy, text on amber, icon glyphs |
+| Navy 700 | #1A3D66 | Hover on navy, dark cards |
 | Blue 600 (primary action) | #1D5FD1 | Buttons, links, active nav, chart series |
 | Amber 500 (accent) | #F5A623 | Highlights, key figures on dark, accent bars, logo accent |
 | Amber 600 | #E08E0B | Amber hover and text on light |
