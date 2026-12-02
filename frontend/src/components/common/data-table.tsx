@@ -458,11 +458,11 @@ export function DataTable<TData>({
         </>
       )}
 
-      <div className="flex items-center justify-between gap-3 pt-4 text-sm text-muted-foreground md:border-t md:p-4">
+      <div className="flex flex-col items-center gap-2 pt-4 text-sm text-muted-foreground md:flex-row md:justify-between md:gap-3 md:border-t md:p-4">
         <p className="tabular">
           Showing {from} to {to} of {total}
         </p>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center justify-center gap-3">
           <label className="hidden items-center gap-2 md:flex">
             Rows
             <NativeSelect
