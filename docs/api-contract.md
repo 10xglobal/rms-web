@@ -100,6 +100,7 @@ The frontend currently runs against an MSW mock of this exact contract (`NEXT_PU
 | POST | /leases/{id}/renew | SA,MG | none | `RenewLeaseRequest` | `Lease` |
 | POST | /leases/{id}/terminate | SA,MG | none | `TerminateLeaseRequest` | `Lease` (status MOVE_OUT) |
 | GET | /leases/{id}/balance | SA,MG,AC,TN | none | none | `LeaseBalance` |
+| GET | /leases/{id}/outstanding-charges | SA,MG,AC,TN | none | none | `OutstandingCharge[]` (unpaid penalties and invoice balances a payment can be applied to, in AUTO allocation order: penalties, rent, maintenance, then oldest first) |
 | GET | /leases/{id}/ledger | SA,MG,AC,TN | list params, from, to (default sort `-createdAt`) | none | `Paginated<LedgerEntry>` |
 | GET | /leases/{id}/agreements | SA,MG,AC,TN | none | none | `AgreementDocument[]` (newest version first) |
 | POST | /leases/{id}/agreements | SA,MG | none | multipart: `file` (PDF or image), `notes` (optional). Each upload is a new version | `AgreementDocument` (201) |

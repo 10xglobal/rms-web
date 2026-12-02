@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { CalendarSync, FileSignature, Wallet, XCircle } from "lucide-react";
+import Link from "next/link";
+import { CalendarSync, FileSignature, HandCoins, Wallet, XCircle } from "lucide-react";
 import { BackLink } from "@/components/common/back-link";
 import { EmptyState } from "@/components/common/empty-state";
 import { KpiCard } from "@/components/common/kpi-card";
@@ -13,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Id } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { recordPaymentHref } from "@/features/billing/lib/links";
 import { useLease, useLeaseBalance } from "../hooks/use-leases";
 import { leaseDisplayStatus } from "../lib/expiry";
 import { AgreementsPanel } from "./agreements-panel";
@@ -29,6 +31,7 @@ export function LeaseDetail({ id }: { id: Id }) {
   const [terminating, setTerminating] = useState(false);
 
   const canWrite = user?.role === "SUPER_ADMIN" || user?.role === "MANAGER";
+  const canRecord = user?.role === "SUPER_ADMIN" || user?.role === "ACCOUNTANT";
   const isTenant = user?.role === "TENANT";
 
   if (isLoading) {
@@ -65,21 +68,29 @@ export function LeaseDetail({ id }: { id: Id }) {
         badge={<StatusBadge status={leaseDisplayStatus(lease)} />}
         description={lease.tenantName}
         actions={
-          canWrite &&
-          runnable && (
-            <>
-              <Button variant="accent" onClick={() => setRenewing(true)}>
-                <CalendarSync /> Renew
+          <>
+            {canRecord && runnable && (
+              <Button asChild>
+                <Link href={recordPaymentHref({ leaseId: lease.id })}>
+                  <HandCoins /> Record payment
+                </Link>
               </Button>
-              <Button
-                variant="outline"
-                className="text-danger-strong"
-                onClick={() => setTerminating(true)}
-              >
-                <XCircle /> Terminate
-              </Button>
-            </>
-          )
+            )}
+            {canWrite && runnable && (
+              <>
+                <Button variant="accent" onClick={() => setRenewing(true)}>
+                  <CalendarSync /> Renew
+                </Button>
+                <Button
+                  variant="outline"
+                  className="text-danger-strong"
+                  onClick={() => setTerminating(true)}
+                >
+                  <XCircle /> Terminate
+                </Button>
+              </>
+            )}
+          </>
         }
       />
 

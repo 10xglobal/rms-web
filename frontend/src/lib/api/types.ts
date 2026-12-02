@@ -502,6 +502,25 @@ export interface LeaseBalance {
   overdueInvoiceCount: number;
 }
 
+/**
+ * One thing a payment can be applied to: an unpaid penalty or an unpaid invoice with a
+ * balance. Sorted in the order AUTO allocation uses (penalties, rent, maintenance, then oldest
+ * first). Void invoices and waived or paid penalties are never listed.
+ */
+export interface OutstandingCharge {
+  kind: "PENALTY" | "RENT" | "MAINTENANCE";
+  targetType: AllocationTarget;
+  /** Set when targetType is INVOICE. */
+  invoiceId: Id | null;
+  /** Set when targetType is PENALTY. */
+  penaltyId: Id | null;
+  /** For example "Rent 2026-11" or "Penalty INV-2026-000123 2026-11-14". */
+  label: string;
+  /** Due date for invoices, accrual date for penalties. */
+  date: IsoDate;
+  outstandingCents: Cents;
+}
+
 export interface RentRevision {
   id: Id;
   leaseId: Id;

@@ -1,5 +1,12 @@
 import { z } from "zod";
-import type { AgreementDocument, Lease, Property, Tenant, Unit } from "@/lib/api/types";
+import type {
+  AgreementDocument,
+  Lease,
+  OutstandingCharge,
+  Property,
+  Tenant,
+  Unit,
+} from "@/lib/api/types";
 import { ID_TYPES, TENANT_STATUSES, UNIT_STATUSES, UNIT_TYPES } from "@/lib/api/types";
 import { nextId } from "../../domain/db";
 import {
@@ -9,9 +16,11 @@ import {
   invalid,
   leaseBalance,
   mustFind,
+  outstandingCharges,
   renewLease,
   startMoveOut,
 } from "../../domain/engine";
+import { orderedCharges } from "../../domain/rules";
 import { addMonths } from "../../util/dates";
 import { ALL, SA_MG, SA_MG_AC_TN, STAFF } from "../access";
 import { getBlob, readFormFile, storeUpload } from "../blobs";
@@ -324,6 +333,19 @@ export const portfolioHandlers = [
     assertLeaseAccess(ctx, ctx.params.id);
     mustFind(ctx.db.leases, ctx.params.id, "Lease");
     return leaseBalance(ctx.db, ctx.params.id);
+  }),
+  route("get", "/leases/:id/outstanding-charges", SA_MG_AC_TN, (ctx): OutstandingCharge[] => {
+    assertLeaseAccess(ctx, ctx.params.id);
+    mustFind(ctx.db.leases, ctx.params.id, "Lease");
+    return orderedCharges(outstandingCharges(ctx.db, ctx.params.id)).map((c) => ({
+      kind: c.kind,
+      targetType: c.targetType,
+      invoiceId: c.targetType === "INVOICE" ? c.id : null,
+      penaltyId: c.targetType === "PENALTY" ? c.id : null,
+      label: c.label,
+      date: c.date,
+      outstandingCents: c.outstandingCents,
+    }));
   }),
   route("get", "/leases/:id/ledger", SA_MG_AC_TN, (ctx) => {
     assertLeaseAccess(ctx, ctx.params.id);

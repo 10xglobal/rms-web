@@ -21,7 +21,7 @@ export function Fab({
   className?: string;
 }) {
   const classes = cn(
-    "fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 flex size-14 items-center justify-center rounded-full bg-info text-white shadow-pop transition-transform outline-none active:scale-95 focus-visible:ring-[3px] focus-visible:ring-ring/40 lg:hidden",
+    "fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 flex size-14 items-center justify-center rounded-full bg-info text-white shadow-pop transition-transform outline-none active:scale-95 focus-visible:ring-[3px] focus-visible:ring-ring/40 lg:hidden print:hidden",
     className,
   );
   if (href) {
@@ -52,7 +52,7 @@ export function StickyActionBar({
   return (
     <div
       className={cn(
-        "sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 -mx-4 flex gap-3 border-t bg-card/95 px-4 py-3 backdrop-blur *:flex-1 lg:static lg:mx-0 lg:justify-end lg:border-0 lg:bg-transparent lg:px-0 lg:*:flex-none",
+        "sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 -mx-4 flex gap-3 border-t bg-card/95 px-4 py-3 backdrop-blur *:flex-1 lg:static lg:mx-0 lg:justify-end lg:border-0 lg:bg-transparent lg:px-0 lg:*:flex-none print:hidden",
         className,
       )}
     >

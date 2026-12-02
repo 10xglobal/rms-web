@@ -32,7 +32,7 @@ function MobileTopbar() {
   const isDetail = !!current?.href && pathname !== current.href;
 
   return (
-    <header className="sticky top-0 z-30 border-b bg-card/95 pt-[env(safe-area-inset-top)] backdrop-blur lg:hidden">
+    <header className="sticky top-0 z-30 border-b bg-card/95 pt-[env(safe-area-inset-top)] backdrop-blur lg:hidden print:hidden">
       <div className="flex h-14 items-center gap-1 px-2 pl-4">
         {isDetail && (
           <Button
@@ -65,7 +65,7 @@ function DesktopTopbar({
   onToggleCollapsed: () => void;
 }) {
   return (
-    <header className="sticky top-0 z-20 hidden border-b bg-card/90 backdrop-blur lg:block">
+    <header className="sticky top-0 z-20 hidden border-b bg-card/90 backdrop-blur lg:block print:hidden">
       <div className="flex h-16 items-center gap-3 px-6">
         <Button
           variant="ghost"
