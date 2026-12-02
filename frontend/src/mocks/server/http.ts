@@ -62,11 +62,19 @@ export function pdfResponse(title: string, lines: string[], filename: string): R
 
 export function fileResponse(blob: Blob, filename: string, contentType: string): Response {
   return new HttpResponse(blob, {
-    headers: { "Content-Type": contentType, "Content-Disposition": `inline; filename="${filename}"` },
+    headers: {
+      "Content-Type": contentType,
+      "Content-Disposition": `inline; filename="${filename}"`,
+    },
   });
 }
 
-export function errorResponse(status: number, code: string, message: string, errors?: Record<string, string[]>) {
+export function errorResponse(
+  status: number,
+  code: string,
+  message: string,
+  errors?: Record<string, string[]>,
+) {
   return HttpResponse.json({ statusCode: status, code, message, errors }, { status });
 }
 
@@ -100,7 +108,12 @@ export function route(method: Method, path: string, access: Access, handler: Han
     try {
       const user = userFromRequest(request, db);
       if (access !== "PUBLIC") {
-        if (!user) return errorResponse(401, "UNAUTHENTICATED", "Your session has expired. Please sign in again.");
+        if (!user)
+          return errorResponse(
+            401,
+            "UNAUTHENTICATED",
+            "Your session has expired. Please sign in again.",
+          );
         if (access !== "ANY" && !access.includes(user.role)) {
           return errorResponse(403, "FORBIDDEN", "You do not have permission to do that.");
         }
@@ -124,12 +137,21 @@ export function route(method: Method, path: string, access: Access, handler: Han
             throw invalid("The request body must be valid JSON");
           }
           const result = schema.safeParse(raw);
-          if (!result.success) throw invalid("Some fields need attention", describeIssues(result.error));
+          if (!result.success)
+            throw invalid("Some fields need attention", describeIssues(result.error));
           return result.data;
         },
         form: () => request.formData(),
         audit(action, entity, entityId, after, before) {
-          addAudit(db, { user: user ? { id: user.id, name: user.name } : null, action, entity, entityId, after, before, at: nowColombo() });
+          addAudit(db, {
+            user: user ? { id: user.id, name: user.name } : null,
+            action,
+            entity,
+            entityId,
+            after,
+            before,
+            at: nowColombo(),
+          });
         },
       };
       const result = await handler(ctx);
@@ -137,7 +159,8 @@ export function route(method: Method, path: string, access: Access, handler: Han
       if (result === undefined) return noContent();
       return HttpResponse.json(result as object);
     } catch (error) {
-      if (error instanceof DomainError) return errorResponse(error.status, error.code, error.message, error.errors);
+      if (error instanceof DomainError)
+        return errorResponse(error.status, error.code, error.message, error.errors);
       console.error("[mock api]", error);
       return errorResponse(500, "INTERNAL_ERROR", "The mock server hit an unexpected error.");
     }
@@ -151,14 +174,31 @@ export function route(method: Method, path: string, access: Access, handler: Han
 export const roleSchema = z.enum(ROLES);
 
 /** Reads list paging, search and sort from the query string. */
-export function listQuery(ctx: Ctx): Required<Pick<ListQuery, "page" | "pageSize">> & { search: string; sort: string } {
+export function listQuery(
+  ctx: Ctx,
+): Required<Pick<ListQuery, "page" | "pageSize">> & { search: string; sort: string } {
   const page = Math.max(1, Number(ctx.query.get("page")) || 1);
   const pageSize = Math.min(500, Math.max(1, Number(ctx.query.get("pageSize")) || 20));
-  return { page, pageSize, search: (ctx.query.get("search") ?? "").trim().toLowerCase(), sort: ctx.query.get("sort") ?? "" };
+  return {
+    page,
+    pageSize,
+    search: (ctx.query.get("search") ?? "").trim().toLowerCase(),
+    sort: ctx.query.get("sort") ?? "",
+  };
 }
 
-export function matchesSearch(search: string, values: (string | number | null | undefined)[]): boolean {
-  return !search || values.some((v) => String(v ?? "").toLowerCase().includes(search));
+export function matchesSearch(
+  search: string,
+  values: (string | number | null | undefined)[],
+): boolean {
+  return (
+    !search ||
+    values.some((v) =>
+      String(v ?? "")
+        .toLowerCase()
+        .includes(search),
+    )
+  );
 }
 
 /** Sorts by a field name, "-field" for descending, falling back to `defaultSort`. */
@@ -171,7 +211,9 @@ export function sortItems<T extends object>(items: T[], sort: string, defaultSor
     const x = a[key] as unknown;
     const y = b[key] as unknown;
     const result =
-      typeof x === "number" && typeof y === "number" ? x - y : String(x ?? "").localeCompare(String(y ?? ""));
+      typeof x === "number" && typeof y === "number"
+        ? x - y
+        : String(x ?? "").localeCompare(String(y ?? ""));
     return desc ? -result : result;
   });
 }
@@ -180,10 +222,15 @@ export function sortItems<T extends object>(items: T[], sort: string, defaultSor
 export function respondList<T extends object>(
   ctx: Ctx,
   items: T[],
-  options: { search?: (item: T) => (string | number | null | undefined)[]; defaultSort?: string } = {},
+  options: {
+    search?: (item: T) => (string | number | null | undefined)[];
+    defaultSort?: string;
+  } = {},
 ): Paginated<T> {
   const { page, pageSize, search, sort } = listQuery(ctx);
-  const filtered = options.search ? items.filter((item) => matchesSearch(search, options.search?.(item) ?? [])) : items;
+  const filtered = options.search
+    ? items.filter((item) => matchesSearch(search, options.search?.(item) ?? []))
+    : items;
   const sorted = sortItems(filtered, sort, options.defaultSort ?? "");
   const start = (page - 1) * pageSize;
   return {

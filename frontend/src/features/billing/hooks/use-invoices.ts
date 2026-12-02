@@ -20,7 +20,11 @@ export function useInvoices(filters: InvoiceFilters = ALL_ROWS) {
 }
 
 export function useInvoice(id: Id | undefined) {
-  return useQuery({ queryKey: ["invoices", "detail", id], queryFn: () => invoicesApi.get(id as Id), enabled: !!id });
+  return useQuery({
+    queryKey: ["invoices", "detail", id],
+    queryFn: () => invoicesApi.get(id as Id),
+    enabled: !!id,
+  });
 }
 
 export function useCreateInvoice() {
@@ -41,7 +45,10 @@ export function useGenerateInvoices() {
 
 export function useSendInvoice() {
   const invalidate = useInvalidate();
-  return useMutation({ mutationFn: (id: Id) => invoicesApi.send(id), onSuccess: () => invalidate("invoices") });
+  return useMutation({
+    mutationFn: (id: Id) => invoicesApi.send(id),
+    onSuccess: () => invalidate("invoices"),
+  });
 }
 
 export function useVoidInvoice() {

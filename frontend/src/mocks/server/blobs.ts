@@ -11,7 +11,11 @@ export function getBlob(id: Id): Blob | undefined {
 
 /** Stores an uploaded file and registers it so GET /files/{id} can serve it. */
 export function storeUpload(db: Db, file: File): FileRef {
-  const ref = registerFile(db, { name: file.name, contentType: file.type || "application/octet-stream", sizeBytes: file.size });
+  const ref = registerFile(db, {
+    name: file.name,
+    contentType: file.type || "application/octet-stream",
+    sizeBytes: file.size,
+  });
   blobs.set(ref.id, file);
   return ref;
 }

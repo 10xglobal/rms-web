@@ -9,4 +9,10 @@ export const STAFF: readonly Role[] = ["SUPER_ADMIN", "MANAGER", "ACCOUNTANT", "
 export const SA_MG_MT: readonly Role[] = ["SUPER_ADMIN", "MANAGER", "MAINTENANCE"];
 export const SA_MG_TN: readonly Role[] = ["SUPER_ADMIN", "MANAGER", "TENANT"];
 export const SA_MG_AC_TN: readonly Role[] = ["SUPER_ADMIN", "MANAGER", "ACCOUNTANT", "TENANT"];
-export const ALL: readonly Role[] = ["SUPER_ADMIN", "MANAGER", "ACCOUNTANT", "MAINTENANCE", "TENANT"];
+export const ALL: readonly Role[] = [
+  "SUPER_ADMIN",
+  "MANAGER",
+  "ACCOUNTANT",
+  "MAINTENANCE",
+  "TENANT",
+];

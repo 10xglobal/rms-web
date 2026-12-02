@@ -27,7 +27,8 @@ describe("seed data", () => {
 
   it("has leases expiring in 30, 60 and 90 days", () => {
     const live = db.leases.filter((l) => l.status === "ACTIVE");
-    const within = (min: number, max: number) => live.filter((l) => l.daysToExpiry > min && l.daysToExpiry <= max).length;
+    const within = (min: number, max: number) =>
+      live.filter((l) => l.daysToExpiry > min && l.daysToExpiry <= max).length;
     expect(within(-1, 30)).toBeGreaterThan(0);
     expect(within(30, 60)).toBeGreaterThan(0);
     expect(within(60, 90)).toBeGreaterThan(0);
@@ -55,7 +56,11 @@ describe("seed data", () => {
   });
 
   it("uses well formed ISO timestamps", () => {
-    const stamps = [...db.payments.map((p) => p.paidAt), ...db.ledger.map((e) => e.createdAt), ...db.notifications.map((n) => n.createdAt)];
+    const stamps = [
+      ...db.payments.map((p) => p.paidAt),
+      ...db.ledger.map((e) => e.createdAt),
+      ...db.notifications.map((n) => n.createdAt),
+    ];
     expect(stamps.every((s) => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+05:30$/.test(s))).toBe(true);
   });
 
@@ -72,7 +77,9 @@ describe("seed data", () => {
   it("applied the annual 10 percent rent increase on anniversaries", () => {
     expect(db.revisions.length).toBeGreaterThan(0);
     for (const r of db.revisions) {
-      expect(r.newRentCents).toBe(r.oldRentCents + Math.round((r.oldRentCents * r.rateBps) / 10_000));
+      expect(r.newRentCents).toBe(
+        r.oldRentCents + Math.round((r.oldRentCents * r.rateBps) / 10_000),
+      );
     }
   });
 
@@ -87,7 +94,11 @@ describe("seed data", () => {
   it("settlements follow deposit - rent - penalties - maintenance - damages", () => {
     for (const s of db.settlements) {
       expect(s.refundCents).toBe(
-        s.depositCents - s.outstandingRentCents - s.penaltiesCents - s.maintenanceCents - s.damagesCents,
+        s.depositCents -
+          s.outstandingRentCents -
+          s.penaltiesCents -
+          s.maintenanceCents -
+          s.damagesCents,
       );
     }
   });

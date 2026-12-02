@@ -17,11 +17,17 @@ export function useTenantStatement(query: TenantStatementQuery | null) {
 }
 
 export function useIncomeExpenseReport(query: IncomeExpenseQuery) {
-  return useQuery({ queryKey: ["reports", "income-expense", query], queryFn: () => reportsApi.incomeExpense(query) });
+  return useQuery({
+    queryKey: ["reports", "income-expense", query],
+    queryFn: () => reportsApi.incomeExpense(query),
+  });
 }
 
 export function useProfitLossReport(query: ProfitLossQuery) {
-  return useQuery({ queryKey: ["reports", "profit-loss", query], queryFn: () => reportsApi.profitLoss(query) });
+  return useQuery({
+    queryKey: ["reports", "profit-loss", query],
+    queryFn: () => reportsApi.profitLoss(query),
+  });
 }
 
 export function useArrearsReport() {

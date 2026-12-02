@@ -1,10 +1,5 @@
 import { client, type DownloadedFile } from "../client";
-import type {
-  Id,
-  Paginated,
-  Receipt,
-  ReceiptFilters,
-} from "../types";
+import type { Id, Paginated, Receipt, ReceiptFilters } from "../types";
 
 export const receiptsApi = {
   list: (query?: ReceiptFilters) => client.get<Paginated<Receipt>>("/receipts", query),

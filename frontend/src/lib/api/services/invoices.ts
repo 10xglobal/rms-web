@@ -19,5 +19,6 @@ export const invoicesApi = {
   void: (id: Id, body: VoidInvoiceRequest) => client.post<Invoice>(`/invoices/${id}/void`, body),
   pdf: (id: Id): Promise<DownloadedFile> => client.download(`/invoices/${id}/pdf`),
   /** Runs the generate-invoices job for a period on demand. Idempotent. */
-  generate: (body: GenerateInvoicesRequest) => client.post<GenerateInvoicesResponse>("/invoices/generate", body),
+  generate: (body: GenerateInvoicesRequest) =>
+    client.post<GenerateInvoicesResponse>("/invoices/generate", body),
 };

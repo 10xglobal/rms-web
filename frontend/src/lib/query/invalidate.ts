@@ -49,7 +49,8 @@ export const MONEY_ROOTS: QueryRoot[] = [
 export function useInvalidate() {
   const queryClient = useQueryClient();
   return useCallback(
-    (...roots: QueryRoot[]) => Promise.all(roots.map((root) => queryClient.invalidateQueries({ queryKey: [root] }))),
+    (...roots: QueryRoot[]) =>
+      Promise.all(roots.map((root) => queryClient.invalidateQueries({ queryKey: [root] }))),
     [queryClient],
   );
 }

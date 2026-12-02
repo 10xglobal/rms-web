@@ -59,11 +59,24 @@ export type LeaseStatus = (typeof LEASE_STATUSES)[number];
 export const INVOICE_TYPES = ["RENT", "MAINTENANCE", "PENALTY"] as const;
 export type InvoiceType = (typeof INVOICE_TYPES)[number];
 
-export const INVOICE_STATUSES = ["DRAFT", "SENT", "PARTLY_PAID", "PAID", "OVERDUE", "VOID"] as const;
+export const INVOICE_STATUSES = [
+  "DRAFT",
+  "SENT",
+  "PARTLY_PAID",
+  "PAID",
+  "OVERDUE",
+  "VOID",
+] as const;
 export type InvoiceStatus = (typeof INVOICE_STATUSES)[number];
 
 /** DEPOSIT_ADJUSTMENT is created by the system when a settlement is completed, never by staff. */
-export const PAYMENT_METHODS = ["CASH", "BANK_TRANSFER", "CHEQUE", "CARD", "DEPOSIT_ADJUSTMENT"] as const;
+export const PAYMENT_METHODS = [
+  "CASH",
+  "BANK_TRANSFER",
+  "CHEQUE",
+  "CARD",
+  "DEPOSIT_ADJUSTMENT",
+] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
 export const ALLOCATION_TARGETS = ["PENALTY", "INVOICE"] as const;
@@ -383,7 +396,14 @@ export interface Tenant {
 
 export type CreateTenantRequest = Pick<
   Tenant,
-  "fullName" | "idType" | "idNumber" | "phone" | "email" | "whatsapp" | "address" | "emergencyContact"
+  | "fullName"
+  | "idType"
+  | "idNumber"
+  | "phone"
+  | "email"
+  | "whatsapp"
+  | "address"
+  | "emergencyContact"
 >;
 export type UpdateTenantRequest = Partial<CreateTenantRequest & Pick<Tenant, "status">>;
 
@@ -1109,8 +1129,39 @@ export interface ExpiringLease {
   daysToExpiry: number;
 }
 
+export interface MonthlyIncomeExpense {
+  /** "2026-11" */
+  month: string;
+  /** Cash received in the month (rent, maintenance and penalties). */
+  incomeCents: Cents;
+  expensesCents: Cents;
+}
+
+export interface OverdueTenant {
+  leaseId: Id;
+  tenantId: Id;
+  tenantName: string;
+  unitNo: string;
+  /** Unpaid balance on overdue invoices plus unpaid penalties. */
+  overdueCents: Cents;
+  overdueInvoiceCount: number;
+  /** Due date of the oldest unpaid overdue invoice. */
+  oldestDueDate: IsoDate;
+  daysOverdue: number;
+}
+
+/** Query for GET /dashboard/summary. Both are months, "YYYY-MM", inclusive. */
+export interface DashboardQuery {
+  /** Default: 11 months before `to`. */
+  from?: string;
+  /** Default: the current month. */
+  to?: string;
+}
+
 export interface DashboardSummary {
   asOf: IsoDateTime;
+  /** The month window the charts and the recent payments list cover. */
+  range: { from: string; to: string };
   units: {
     total: number;
     occupied: number;
@@ -1128,7 +1179,10 @@ export interface DashboardSummary {
   outstanding: {
     totalCents: Cents;
     overdueCents: Cents;
+    /** Unpaid penalties across live leases. */
     penaltiesCents: Cents;
+    /** Penalties charged during the current month. */
+    penaltiesThisMonthCents: Cents;
     overdueInvoiceCount: number;
   };
   expiringLeases: {
@@ -1139,8 +1193,16 @@ export interface DashboardSummary {
     upcoming: ExpiringLease[];
   };
   openMaintenanceJobs: number;
-  /** Last 12 months, oldest first. */
+  /** Open jobs, urgent first then oldest first, at most 5. */
+  openMaintenance: MaintenanceJob[];
+  /** One row per month in `range`, oldest first. */
   monthlyCollections: MonthlyCollection[];
+  /** One row per month in `range`, oldest first. */
+  monthlyIncomeExpense: MonthlyIncomeExpense[];
+  /** Largest overdue balances first, at most 5. */
+  topOverdueTenants: OverdueTenant[];
+  /** Newest first, at most 5, paid within `range`. */
+  recentPayments: Payment[];
   recentActivity: ActivityItem[];
 }
 

@@ -36,7 +36,10 @@ describe("late penalty", () => {
 
   it("is simple, so the same balance gives the same daily charge", () => {
     const balance = rs(100_000);
-    const tenDays = Array.from({ length: 10 }, () => dailyPenalty(balance)).reduce((a, b) => a + b, 0);
+    const tenDays = Array.from({ length: 10 }, () => dailyPenalty(balance)).reduce(
+      (a, b) => a + b,
+      0,
+    );
     expect(tenDays).toBe(rs(10_000));
   });
 
@@ -47,10 +50,38 @@ describe("late penalty", () => {
 
 describe("payment allocation", () => {
   const charges: Charge[] = [
-    { kind: "RENT", targetType: "INVOICE", id: "inv_2", date: "2026-11-05", outstandingCents: rs(100_000), label: "Rent 2026-11" },
-    { kind: "RENT", targetType: "INVOICE", id: "inv_1", date: "2026-10-05", outstandingCents: rs(100_000), label: "Rent 2026-10" },
-    { kind: "MAINTENANCE", targetType: "INVOICE", id: "inv_m", date: "2026-09-01", outstandingCents: rs(8_000), label: "Maintenance" },
-    { kind: "PENALTY", targetType: "PENALTY", id: "pen_1", date: "2026-11-20", outstandingCents: rs(3_000), label: "Penalty" },
+    {
+      kind: "RENT",
+      targetType: "INVOICE",
+      id: "inv_2",
+      date: "2026-11-05",
+      outstandingCents: rs(100_000),
+      label: "Rent 2026-11",
+    },
+    {
+      kind: "RENT",
+      targetType: "INVOICE",
+      id: "inv_1",
+      date: "2026-10-05",
+      outstandingCents: rs(100_000),
+      label: "Rent 2026-10",
+    },
+    {
+      kind: "MAINTENANCE",
+      targetType: "INVOICE",
+      id: "inv_m",
+      date: "2026-09-01",
+      outstandingCents: rs(8_000),
+      label: "Maintenance",
+    },
+    {
+      kind: "PENALTY",
+      targetType: "PENALTY",
+      id: "pen_1",
+      date: "2026-11-20",
+      outstandingCents: rs(3_000),
+      label: "Penalty",
+    },
   ];
 
   it("clears penalties first, then rent oldest first, then maintenance", () => {
@@ -113,11 +144,20 @@ describe("invoice status", () => {
 
   it("is overdue once past due with a balance, even when partly paid", () => {
     expect(deriveInvoiceStatus({ ...base, current: "SENT", today: "2026-12-06" })).toBe("OVERDUE");
-    expect(deriveInvoiceStatus({ ...base, paidCents: rs(40), current: "PARTLY_PAID", today: "2026-12-06" })).toBe("OVERDUE");
+    expect(
+      deriveInvoiceStatus({
+        ...base,
+        paidCents: rs(40),
+        current: "PARTLY_PAID",
+        today: "2026-12-06",
+      }),
+    ).toBe("OVERDUE");
   });
 
   it("is paid when fully settled and keeps VOID", () => {
-    expect(deriveInvoiceStatus({ ...base, paidCents: rs(100), current: "OVERDUE", today: "2026-12-06" })).toBe("PAID");
+    expect(
+      deriveInvoiceStatus({ ...base, paidCents: rs(100), current: "OVERDUE", today: "2026-12-06" }),
+    ).toBe("PAID");
     expect(deriveInvoiceStatus({ ...base, current: "VOID", today: "2026-12-06" })).toBe("VOID");
   });
 });

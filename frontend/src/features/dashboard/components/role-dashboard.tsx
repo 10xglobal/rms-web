@@ -2,7 +2,6 @@
 
 import { Home } from "lucide-react";
 import { ModulePlaceholder } from "@/components/common/module-placeholder";
-import { PageHeader } from "@/components/common/page-header";
 import { useAuth } from "@/lib/auth";
 import { DashboardOverview } from "./dashboard-overview";
 
@@ -28,12 +27,6 @@ export function RoleDashboard() {
   }
 
   return (
-    <>
-      <PageHeader
-        title={`Good day, ${user?.name.split(" ")[0] ?? ""}`}
-        description="Here is how the complex is doing today."
-      />
-      <DashboardOverview />
-    </>
+    <DashboardOverview firstName={user?.name.split(" ")[0] ?? ""} role={user?.role ?? "MANAGER"} />
   );
 }

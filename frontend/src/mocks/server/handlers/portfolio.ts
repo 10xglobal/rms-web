@@ -80,7 +80,9 @@ export const portfolioHandlers = [
   route("get", "/properties", STAFF, (ctx) =>
     respondList(ctx, ctx.db.properties, { search: (p) => [p.name, p.city], defaultSort: "name" }),
   ),
-  route("get", "/properties/:id", STAFF, (ctx) => mustFind(ctx.db.properties, ctx.params.id, "Property")),
+  route("get", "/properties/:id", STAFF, (ctx) =>
+    mustFind(ctx.db.properties, ctx.params.id, "Property"),
+  ),
   route("post", "/properties", SA_MG, async (ctx) => {
     const body = await ctx.json(propertyBody);
     const property: Property = { id: nextId(ctx.db, "prp"), ...body, totalUnits: 0 };
@@ -99,7 +101,9 @@ export const portfolioHandlers = [
   // Units
   route("get", "/units", ALL, (ctx) => {
     const own = scopedLeaseIds(ctx);
-    const ownUnits = own ? new Set(ctx.db.leases.filter((l) => own.has(l.id)).map((l) => l.unitId)) : null;
+    const ownUnits = own
+      ? new Set(ctx.db.leases.filter((l) => own.has(l.id)).map((l) => l.unitId))
+      : null;
     const q = ctx.query;
     const floor = q.get("floor");
     const items = ctx.db.units.filter(
@@ -110,7 +114,10 @@ export const portfolioHandlers = [
         (!q.get("type") || u.type === q.get("type")) &&
         (floor === null || u.floor === Number(floor)),
     );
-    return respondList(ctx, items, { search: (u) => [u.unitNo, u.currentTenantName], defaultSort: "unitNo" });
+    return respondList(ctx, items, {
+      search: (u) => [u.unitNo, u.currentTenantName],
+      defaultSort: "unitNo",
+    });
   }),
   route("get", "/units/:id", ALL, (ctx) => {
     const unit = mustFind(ctx.db.units, ctx.params.id, "Unit");
@@ -121,7 +128,12 @@ export const portfolioHandlers = [
   route("post", "/units", SA_MG, async (ctx) => {
     const body = await ctx.json(unitBody);
     mustFind(ctx.db.properties, body.propertyId, "Property");
-    if (ctx.db.units.some((u) => u.propertyId === body.propertyId && u.unitNo.toLowerCase() === body.unitNo.toLowerCase())) {
+    if (
+      ctx.db.units.some(
+        (u) =>
+          u.propertyId === body.propertyId && u.unitNo.toLowerCase() === body.unitNo.toLowerCase(),
+      )
+    ) {
       throw conflict(`Unit ${body.unitNo} already exists`);
     }
     const unit: Unit = {
@@ -137,12 +149,17 @@ export const portfolioHandlers = [
   }),
   route("patch", "/units/:id", SA_MG, async (ctx) => {
     const unit = mustFind(ctx.db.units, ctx.params.id, "Unit");
-    const body = await ctx.json(unitBody.partial().extend({ status: z.enum(UNIT_STATUSES).optional() }));
+    const body = await ctx.json(
+      unitBody.partial().extend({ status: z.enum(UNIT_STATUSES).optional() }),
+    );
     if (body.status && body.status !== unit.status && unit.currentLeaseId) {
       throw conflict("The unit has a live lease. Move the tenant out before changing its status");
     }
     const before = { status: unit.status, baseRentCents: unit.baseRentCents };
-    Object.assign(unit, Object.fromEntries(Object.entries(body).filter(([, v]) => v !== undefined)));
+    Object.assign(
+      unit,
+      Object.fromEntries(Object.entries(body).filter(([, v]) => v !== undefined)),
+    );
     ctx.audit("UPDATE", "Unit", unit.id, { ...body }, before);
     return unit;
   }),
@@ -151,7 +168,9 @@ export const portfolioHandlers = [
   route("get", "/tenants", SA_MG_AC_TN, (ctx) => {
     const status = ctx.query.get("status");
     const items = ctx.db.tenants.filter(
-      (t) => (ctx.user?.role !== "TENANT" || t.id === ctx.user.tenantId) && (!status || t.status === status),
+      (t) =>
+        (ctx.user?.role !== "TENANT" || t.id === ctx.user.tenantId) &&
+        (!status || t.status === status),
     );
     return respondList(ctx, items, {
       search: (t) => [t.fullName, t.idNumber, t.email, t.phone, t.currentUnitNo],
@@ -181,9 +200,14 @@ export const portfolioHandlers = [
   }),
   route("patch", "/tenants/:id", SA_MG, async (ctx) => {
     const tenant = mustFind(ctx.db.tenants, ctx.params.id, "Tenant");
-    const body = await ctx.json(tenantBody.partial().extend({ status: z.enum(TENANT_STATUSES).optional() }));
+    const body = await ctx.json(
+      tenantBody.partial().extend({ status: z.enum(TENANT_STATUSES).optional() }),
+    );
     const before = { fullName: tenant.fullName, status: tenant.status };
-    Object.assign(tenant, Object.fromEntries(Object.entries(body).filter(([, v]) => v !== undefined)));
+    Object.assign(
+      tenant,
+      Object.fromEntries(Object.entries(body).filter(([, v]) => v !== undefined)),
+    );
     ctx.audit("UPDATE", "Tenant", tenant.id, { ...body }, before);
     return tenant;
   }),
@@ -199,9 +223,13 @@ export const portfolioHandlers = [
         (!q.get("status") || l.status === q.get("status")) &&
         (!q.get("tenantId") || l.tenantId === q.get("tenantId")) &&
         (!q.get("unitId") || l.unitId === q.get("unitId")) &&
-        (!within || (l.status === "ACTIVE" && l.daysToExpiry >= 0 && l.daysToExpiry <= Number(within))),
+        (!within ||
+          (l.status === "ACTIVE" && l.daysToExpiry >= 0 && l.daysToExpiry <= Number(within))),
     );
-    return respondList(ctx, items, { search: (l) => [l.unitNo, l.tenantName], defaultSort: "endDate" });
+    return respondList(ctx, items, {
+      search: (l) => [l.unitNo, l.tenantName],
+      defaultSort: "endDate",
+    });
   }),
   route("get", "/leases/:id", SA_MG_AC_TN, (ctx) => {
     assertLeaseAccess(ctx, ctx.params.id);
@@ -212,9 +240,12 @@ export const portfolioHandlers = [
     const unit = mustFind(ctx.db.units, body.unitId, "Unit");
     const tenant = mustFind(ctx.db.tenants, body.tenantId, "Tenant");
     if (body.endDate <= body.startDate) {
-      throw invalid("The end date must be after the start date", { endDate: ["Choose a later date"] });
+      throw invalid("The end date must be after the start date", {
+        endDate: ["Choose a later date"],
+      });
     }
-    if (activeLeaseForUnit(ctx.db, unit.id)) throw conflict(`Unit ${unit.unitNo} already has a live lease`);
+    if (activeLeaseForUnit(ctx.db, unit.id))
+      throw conflict(`Unit ${unit.unitNo} already has a live lease`);
     if (unit.status === "MAINTENANCE") throw conflict(`Unit ${unit.unitNo} is under maintenance`);
     const lease: Lease = {
       id: nextId(ctx.db, "lse"),
@@ -252,10 +283,19 @@ export const portfolioHandlers = [
       }),
     );
     if (body.endDate && body.endDate <= lease.startDate) {
-      throw invalid("The end date must be after the start date", { endDate: ["Choose a later date"] });
+      throw invalid("The end date must be after the start date", {
+        endDate: ["Choose a later date"],
+      });
     }
-    const before = { endDate: lease.endDate, dueDay: lease.dueDay, depositCents: lease.depositCents };
-    Object.assign(lease, Object.fromEntries(Object.entries(body).filter(([, v]) => v !== undefined)));
+    const before = {
+      endDate: lease.endDate,
+      dueDay: lease.dueDay,
+      depositCents: lease.depositCents,
+    };
+    Object.assign(
+      lease,
+      Object.fromEntries(Object.entries(body).filter(([, v]) => v !== undefined)),
+    );
     ctx.audit("UPDATE", "Lease", lease.id, { ...body }, before);
     return lease;
   }),
@@ -269,9 +309,15 @@ export const portfolioHandlers = [
   }),
   route("post", "/leases/:id/terminate", SA_MG, async (ctx) => {
     const lease = mustFind(ctx.db.leases, ctx.params.id, "Lease");
-    const body = await ctx.json(z.object({ moveOutDate: isoDate, reason: z.string().min(2, "Give a reason") }));
+    const body = await ctx.json(
+      z.object({ moveOutDate: isoDate, reason: z.string().min(2, "Give a reason") }),
+    );
     startMoveOut(lease, body.moveOutDate);
-    ctx.audit("UPDATE", "Lease", lease.id, { status: "MOVE_OUT", moveOutDate: body.moveOutDate, reason: body.reason });
+    ctx.audit("UPDATE", "Lease", lease.id, {
+      status: "MOVE_OUT",
+      moveOutDate: body.moveOutDate,
+      reason: body.reason,
+    });
     return lease;
   }),
   route("get", "/leases/:id/balance", SA_MG_AC_TN, (ctx) => {
@@ -284,7 +330,9 @@ export const portfolioHandlers = [
     mustFind(ctx.db.leases, ctx.params.id, "Lease");
     const from = ctx.query.get("from");
     const to = ctx.query.get("to");
-    const items = ctx.db.ledger.filter((e) => e.leaseId === ctx.params.id && inRange(e.createdAt, from, to));
+    const items = ctx.db.ledger.filter(
+      (e) => e.leaseId === ctx.params.id && inRange(e.createdAt, from, to),
+    );
     return respondList(ctx, items, { search: (e) => [e.description], defaultSort: "-createdAt" });
   }),
 
@@ -292,15 +340,21 @@ export const portfolioHandlers = [
   route("get", "/leases/:id/agreements", SA_MG_AC_TN, (ctx) => {
     assertLeaseAccess(ctx, ctx.params.id);
     mustFind(ctx.db.leases, ctx.params.id, "Lease");
-    return ctx.db.agreements.filter((a) => a.leaseId === ctx.params.id).sort((a, b) => b.version - a.version);
+    return ctx.db.agreements
+      .filter((a) => a.leaseId === ctx.params.id)
+      .sort((a, b) => b.version - a.version);
   }),
   route("post", "/leases/:id/agreements", SA_MG, async (ctx) => {
     const lease = mustFind(ctx.db.leases, ctx.params.id, "Lease");
     const form = await ctx.form();
     const file = readFormFile(form);
     if (!file) throw invalid("Attach the signed agreement", { file: ["A file is required"] });
-    if (file.size > 10 * 1024 * 1024) throw invalid("The file is larger than 10 MB", { file: ["Maximum size is 10 MB"] });
-    const version = ctx.db.agreements.filter((a) => a.leaseId === lease.id).reduce((m, a) => Math.max(m, a.version), 0) + 1;
+    if (file.size > 10 * 1024 * 1024)
+      throw invalid("The file is larger than 10 MB", { file: ["Maximum size is 10 MB"] });
+    const version =
+      ctx.db.agreements
+        .filter((a) => a.leaseId === lease.id)
+        .reduce((m, a) => Math.max(m, a.version), 0) + 1;
     const notes = form.get("notes");
     const agreement: AgreementDocument = {
       id: nextId(ctx.db, "agr"),
@@ -341,7 +395,9 @@ export const portfolioHandlers = [
   route("get", "/leases/:id/rent-revisions", SA_MG_AC_TN, (ctx) => {
     assertLeaseAccess(ctx, ctx.params.id);
     mustFind(ctx.db.leases, ctx.params.id, "Lease");
-    return ctx.db.revisions.filter((r) => r.leaseId === ctx.params.id).sort((a, b) => b.effectiveDate.localeCompare(a.effectiveDate));
+    return ctx.db.revisions
+      .filter((r) => r.leaseId === ctx.params.id)
+      .sort((a, b) => b.effectiveDate.localeCompare(a.effectiveDate));
   }),
   route("post", "/leases/:id/rent-revisions", SA_MG, async (ctx) => {
     const lease = mustFind(ctx.db.leases, ctx.params.id, "Lease");
@@ -359,7 +415,10 @@ export const portfolioHandlers = [
         (!q.get("leaseId") || r.leaseId === q.get("leaseId")) &&
         inRange(r.effectiveDate, q.get("from"), q.get("to")),
     );
-    return respondList(ctx, items, { search: (r) => [r.unitNo, r.tenantName], defaultSort: "-effectiveDate" });
+    return respondList(ctx, items, {
+      search: (r) => [r.unitNo, r.tenantName],
+      defaultSort: "-effectiveDate",
+    });
   }),
   route("get", "/rent-revisions/:id/notice/pdf", SA_MG_AC_TN, (ctx) => {
     const revision = mustFind(ctx.db.revisions, ctx.params.id, "Rent revision");

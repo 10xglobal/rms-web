@@ -12,5 +12,6 @@ export const propertiesApi = {
   list: (query?: ListQuery) => client.get<Paginated<Property>>("/properties", query),
   get: (id: Id) => client.get<Property>(`/properties/${id}`),
   create: (body: CreatePropertyRequest) => client.post<Property>("/properties", body),
-  update: (id: Id, body: UpdatePropertyRequest) => client.patch<Property>(`/properties/${id}`, body),
+  update: (id: Id, body: UpdatePropertyRequest) =>
+    client.patch<Property>(`/properties/${id}`, body),
 };

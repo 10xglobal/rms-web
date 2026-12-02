@@ -9,7 +9,8 @@ import type {
 } from "../types";
 
 export const authApi = {
-  login: (body: LoginRequest) => client.post<LoginResponse>("/auth/login", body, { anonymous: true }),
+  login: (body: LoginRequest) =>
+    client.post<LoginResponse>("/auth/login", body, { anonymous: true }),
   logout: () => client.post<void>("/auth/logout"),
   me: () => client.get<User>("/auth/me"),
   forgotPassword: (body: ForgotPasswordRequest) =>

@@ -184,7 +184,8 @@ export function leaseBalance(db: Db, leaseId: Id): LeaseBalance {
     totalOutstandingCents: rentDueCents + penaltiesDueCents + maintenanceDueCents,
     creditCents: Math.max(0, -ledgerBalanceCents),
     ledgerBalanceCents,
-    overdueInvoiceCount: db.invoices.filter((i) => i.leaseId === leaseId && i.status === "OVERDUE").length,
+    overdueInvoiceCount: db.invoices.filter((i) => i.leaseId === leaseId && i.status === "OVERDUE")
+      .length,
   };
 }
 
@@ -206,10 +207,13 @@ export function generateInvoices(
     if (!LIVE_LEASE.has(lease.status)) continue;
     const coversPeriod =
       lease.startDate <= to &&
-      (lease.moveOutDate ? lease.moveOutDate >= from : lease.endDate >= from || lease.status === "EXPIRED");
+      (lease.moveOutDate
+        ? lease.moveOutDate >= from
+        : lease.endDate >= from || lease.status === "EXPIRED");
     if (!coversPeriod) continue;
     const exists = db.invoices.some(
-      (i) => i.leaseId === lease.id && i.type === "RENT" && i.period === period && i.status !== "VOID",
+      (i) =>
+        i.leaseId === lease.id && i.type === "RENT" && i.period === period && i.status !== "VOID",
     );
     if (exists) {
       skipped++;
@@ -276,9 +280,16 @@ export function createInvoice(
   return invoice;
 }
 
-export function voidInvoice(db: Db, invoice: Invoice, reason: string, date: IsoDate, today: IsoDate): Invoice {
+export function voidInvoice(
+  db: Db,
+  invoice: Invoice,
+  reason: string,
+  date: IsoDate,
+  today: IsoDate,
+): Invoice {
   if (invoice.status === "VOID") throw conflict("Invoice is already void");
-  if (invoice.paidCents > 0) throw conflict("Reverse the payment allocations before voiding a paid invoice");
+  if (invoice.paidCents > 0)
+    throw conflict("Reverse the payment allocations before voiding a paid invoice");
   const outstanding = invoice.amountCents - invoice.paidCents;
   invoice.status = "VOID";
   syncInvoice(invoice, today);
@@ -320,7 +331,11 @@ export function accruePenalties(db: Db, date: IsoDate): Penalty[] {
   for (const inv of db.invoices) {
     if (inv.type !== "RENT" || inv.status === "VOID") continue;
     const lease = db.leases.find((l) => l.id === inv.leaseId);
-    if (!lease || (lease.status !== "ACTIVE" && lease.status !== "MOVE_OUT" && lease.status !== "EXPIRED")) continue;
+    if (
+      !lease ||
+      (lease.status !== "ACTIVE" && lease.status !== "MOVE_OUT" && lease.status !== "EXPIRED")
+    )
+      continue;
     const balance = inv.amountCents - inv.paidCents;
     if (balance <= 0) continue;
     if (diffDays(date, inv.dueDate) <= penaltyGraceDays) continue;
@@ -418,7 +433,12 @@ export function applyRentRevisions(db: Db, date: IsoDate): RentRevision[] {
   return created;
 }
 
-export function createRevision(db: Db, lease: Lease, effectiveDate: IsoDate, rateBps: number): RentRevision {
+export function createRevision(
+  db: Db,
+  lease: Lease,
+  effectiveDate: IsoDate,
+  rateBps: number,
+): RentRevision {
   const oldRentCents = lease.monthlyRentCents;
   const newRentCents = revisedRent(oldRentCents, rateBps);
   const id = nextId(db, "rev");
@@ -480,10 +500,15 @@ export interface RecordPaymentInput {
 }
 
 /** Records a payment, allocates it, posts the ledger credit and issues the receipt. */
-export function recordPayment(db: Db, input: RecordPaymentInput): { payment: PaymentDetail; receipt: Receipt | null } {
+export function recordPayment(
+  db: Db,
+  input: RecordPaymentInput,
+): { payment: PaymentDetail; receipt: Receipt | null } {
   const lease = mustFind(db.leases, input.leaseId, "Lease");
   if (!Number.isInteger(input.amountCents) || input.amountCents <= 0) {
-    throw invalid("Amount must be a positive whole number of cents", { amountCents: ["Enter an amount above zero"] });
+    throw invalid("Amount must be a positive whole number of cents", {
+      amountCents: ["Enter an amount above zero"],
+    });
   }
   const charges = outstandingCharges(db, lease.id);
   const paidDate = dateOf(input.paidAt);
@@ -494,14 +519,18 @@ export function recordPayment(db: Db, input: RecordPaymentInput): { payment: Pay
     const manual = input.allocations ?? [];
     const total = manual.reduce((sum, a) => sum + a.amountCents, 0);
     if (total > input.amountCents) {
-      throw invalid("Allocations exceed the payment amount", { allocations: ["Total allocated is more than the payment"] });
+      throw invalid("Allocations exceed the payment amount", {
+        allocations: ["Total allocated is more than the payment"],
+      });
     }
     planned = manual.map((a) => {
       const targetId = a.targetType === "PENALTY" ? a.penaltyId : a.invoiceId;
       const charge = charges.find((c) => c.targetType === a.targetType && c.id === targetId);
       if (!charge) throw invalid("An allocation target is not payable on this lease");
       if (a.amountCents <= 0 || a.amountCents > charge.outstandingCents) {
-        throw invalid(`Allocation to ${charge.label} must be between 1 and ${charge.outstandingCents} cents`);
+        throw invalid(
+          `Allocation to ${charge.label} must be between 1 and ${charge.outstandingCents} cents`,
+        );
       }
       return { charge, amountCents: a.amountCents };
     });
@@ -615,7 +644,14 @@ export function sendReminders(db: Db, date: IsoDate): void {
     const relatedRef = { type: "INVOICE", id: inv.id };
     if (offset === db.settings.reminderDaysBeforeDue) {
       notify(db, { event: "PAYMENT_REMINDER", channel: "SMS", tenant, date, vars, relatedRef });
-      notify(db, { event: "PAYMENT_REMINDER", channel: "WHATSAPP", tenant, date, vars, relatedRef });
+      notify(db, {
+        event: "PAYMENT_REMINDER",
+        channel: "WHATSAPP",
+        tenant,
+        date,
+        vars,
+        relatedRef,
+      });
     } else if (offset === 0) {
       notify(db, { event: "PAYMENT_DUE_TODAY", channel: "SMS", tenant, date, vars, relatedRef });
     } else if (offset === -1) {
@@ -630,7 +666,14 @@ export function sendExpiryAlerts(db: Db, date: IsoDate): void {
   for (const lease of db.leases) {
     if (lease.status !== "ACTIVE") continue;
     const left = diffDays(lease.endDate, date);
-    const event = left === 90 ? "LEASE_EXPIRY_90" : left === 60 ? "LEASE_EXPIRY_60" : left === 30 ? "LEASE_EXPIRY_30" : null;
+    const event =
+      left === 90
+        ? "LEASE_EXPIRY_90"
+        : left === 60
+          ? "LEASE_EXPIRY_60"
+          : left === 30
+            ? "LEASE_EXPIRY_30"
+            : null;
     const tenant = db.tenants.find((t) => t.id === lease.tenantId);
     if (!event || !tenant) continue;
     notify(db, {
@@ -639,7 +682,12 @@ export function sendExpiryAlerts(db: Db, date: IsoDate): void {
       tenant,
       date,
       relatedRef: { type: "LEASE", id: lease.id },
-      vars: { tenantName: tenant.fullName, unitNo: lease.unitNo, endDate: lease.endDate, days: String(left) },
+      vars: {
+        tenantName: tenant.fullName,
+        unitNo: lease.unitNo,
+        endDate: lease.endDate,
+        days: String(left),
+      },
     });
   }
 }
@@ -656,7 +704,9 @@ export function createMaintenanceJob(
 ): MaintenanceJob {
   const unit = mustFind(db.units, input.unitId, "Unit");
   const lease = activeLeaseForUnit(db, unit.id);
-  const assignee = input.assignedToId ? mustFind(db.users, input.assignedToId, "Assigned user") : null;
+  const assignee = input.assignedToId
+    ? mustFind(db.users, input.assignedToId, "Assigned user")
+    : null;
   const job: MaintenanceJob = {
     id: nextId(db, "job"),
     number: nextNumber(db, "MJ", reportedAt.slice(0, 4), 4),
@@ -684,7 +734,8 @@ export function createMaintenanceJob(
 export function addCostLine(db: Db, job: MaintenanceJob, input: CreateCostLineRequest): CostLine {
   if (job.status === "CANCELLED") throw conflict("Cannot add costs to a cancelled job");
   if (job.invoiceId) throw conflict("The maintenance invoice has been issued, costs are locked");
-  if (input.quantity <= 0 || input.unitCostCents < 0) throw invalid("Quantity and unit cost must be positive");
+  if (input.quantity <= 0 || input.unitCostCents < 0)
+    throw invalid("Quantity and unit cost must be positive");
   const line: CostLine = {
     id: nextId(db, "cst"),
     jobId: job.id,
@@ -695,7 +746,9 @@ export function addCostLine(db: Db, job: MaintenanceJob, input: CreateCostLineRe
     totalCents: Math.round(input.quantity * input.unitCostCents),
   };
   db.costLines.push(line);
-  job.totalCostCents = db.costLines.filter((c) => c.jobId === job.id).reduce((sum, c) => sum + c.totalCents, 0);
+  job.totalCostCents = db.costLines
+    .filter((c) => c.jobId === job.id)
+    .reduce((sum, c) => sum + c.totalCents, 0);
   return line;
 }
 
@@ -704,14 +757,22 @@ export function removeCostLine(db: Db, job: MaintenanceJob, lineId: Id): void {
   const index = db.costLines.findIndex((c) => c.id === lineId && c.jobId === job.id);
   if (index < 0) throw notFound("Cost line");
   db.costLines.splice(index, 1);
-  job.totalCostCents = db.costLines.filter((c) => c.jobId === job.id).reduce((sum, c) => sum + c.totalCents, 0);
+  job.totalCostCents = db.costLines
+    .filter((c) => c.jobId === job.id)
+    .reduce((sum, c) => sum + c.totalCents, 0);
 }
 
 /**
  * Completing a job locks its costs. A chargeable job with a lease gets a maintenance invoice
  * (due in 14 days). A non chargeable job posts a Repairs expense for what it cost.
  */
-export function completeJob(db: Db, job: MaintenanceJob, at: IsoDateTime, today: IsoDate, userId: Id): MaintenanceJob {
+export function completeJob(
+  db: Db,
+  job: MaintenanceJob,
+  at: IsoDateTime,
+  today: IsoDate,
+  userId: Id,
+): MaintenanceJob {
   if (job.status === "COMPLETED") throw conflict("Job is already completed");
   if (job.status === "CANCELLED") throw conflict("A cancelled job cannot be completed");
   job.status = "COMPLETED";
@@ -739,7 +800,12 @@ export function completeJob(db: Db, job: MaintenanceJob, at: IsoDateTime, today:
   return job;
 }
 
-export function generateMaintenanceInvoice(db: Db, job: MaintenanceJob, date: IsoDate, today: IsoDate): Invoice {
+export function generateMaintenanceInvoice(
+  db: Db,
+  job: MaintenanceJob,
+  date: IsoDate,
+  today: IsoDate,
+): Invoice {
   if (!job.leaseId) throw conflict("The job has no lease to bill");
   if (!job.chargeableToTenant) throw conflict("The job is not chargeable to the tenant");
   if (job.invoiceId) throw conflict("A maintenance invoice already exists for this job");
@@ -770,7 +836,13 @@ export function generateMaintenanceInvoice(db: Db, job: MaintenanceJob, date: Is
 
 export function createInspection(
   db: Db,
-  input: { leaseId: Id; type: InspectionType; date: IsoDate; inspectorId: Id; notes: string | null },
+  input: {
+    leaseId: Id;
+    type: InspectionType;
+    date: IsoDate;
+    inspectorId: Id;
+    notes: string | null;
+  },
   today: IsoDate,
 ): { inspection: Inspection; lines: InspectionLine[] } {
   const lease = mustFind(db.leases, input.leaseId, "Lease");
@@ -778,7 +850,10 @@ export function createInspection(
   const open = db.inspections.some(
     (i) => i.leaseId === lease.id && i.type === input.type && i.status !== "SIGNED",
   );
-  if (open) throw conflict(`An unfinished ${input.type === "MOVE_IN" ? "move-in" : "move-out"} inspection already exists`);
+  if (open)
+    throw conflict(
+      `An unfinished ${input.type === "MOVE_IN" ? "move-in" : "move-out"} inspection already exists`,
+    );
   const inspection: Inspection = {
     id: nextId(db, "ins"),
     leaseId: lease.id,
@@ -816,7 +891,9 @@ export function createInspection(
 export function recalcInspection(db: Db, inspection: Inspection): void {
   inspection.totalDeductionCents =
     inspection.type === "MOVE_OUT"
-      ? db.inspectionLines.filter((l) => l.inspectionId === inspection.id).reduce((s, l) => s + l.deductionCents, 0)
+      ? db.inspectionLines
+          .filter((l) => l.inspectionId === inspection.id)
+          .reduce((s, l) => s + l.deductionCents, 0)
       : 0;
 }
 
@@ -828,7 +905,8 @@ export function updateInspectionLine(
 ): InspectionLine {
   if (inspection.status === "SIGNED") throw conflict("A signed inspection cannot be changed");
   if (patch.quantityFound !== undefined) {
-    if (!Number.isInteger(patch.quantityFound) || patch.quantityFound < 0) throw invalid("Quantity found must be zero or more");
+    if (!Number.isInteger(patch.quantityFound) || patch.quantityFound < 0)
+      throw invalid("Quantity found must be zero or more");
     line.quantityFound = patch.quantityFound;
   }
   if (patch.condition !== undefined) line.condition = patch.condition;
@@ -851,7 +929,8 @@ export function updateInspectionLine(
 }
 
 export function completeInspection(db: Db, inspection: Inspection): Inspection {
-  if (inspection.status === "COMPLETED" || inspection.status === "SIGNED") throw conflict("Inspection is already completed");
+  if (inspection.status === "COMPLETED" || inspection.status === "SIGNED")
+    throw conflict("Inspection is already completed");
   inspection.status = "COMPLETED";
   recalcInspection(db, inspection);
   return inspection;
@@ -870,7 +949,10 @@ export function addSignature(
   },
 ): Signature {
   const existing = db.signatures.find(
-    (s) => s.subjectType === input.subjectType && s.subjectId === input.subjectId && s.signerType === input.signerType,
+    (s) =>
+      s.subjectType === input.subjectType &&
+      s.subjectId === input.subjectId &&
+      s.signerType === input.signerType,
   );
   if (existing) throw conflict(`The ${input.signerType.toLowerCase()} has already signed`);
   const signature: Signature = {
@@ -895,7 +977,9 @@ export function addSignature(
 /** After a signature, an inspection or settlement with both signatures moves forward. */
 export function bothSigned(db: Db, subjectType: SignatureSubject, subjectId: Id): boolean {
   const kinds = new Set(
-    db.signatures.filter((s) => s.subjectType === subjectType && s.subjectId === subjectId).map((s) => s.signerType),
+    db.signatures
+      .filter((s) => s.subjectType === subjectType && s.subjectId === subjectId)
+      .map((s) => s.signerType),
   );
   return kinds.has("TENANT") && kinds.has("MANAGER");
 }
@@ -911,9 +995,12 @@ export function bothSigned(db: Db, subjectType: SignatureSubject, subjectId: Id)
  */
 export function calculateSettlement(db: Db, leaseId: Id, at: IsoDateTime): DepositSettlement {
   const lease = mustFind(db.leases, leaseId, "Lease");
-  if (lease.status !== "MOVE_OUT") throw conflict("Start the move-out first: the lease must be in MOVE_OUT status");
+  if (lease.status !== "MOVE_OUT")
+    throw conflict("Start the move-out first: the lease must be in MOVE_OUT status");
   const balance = leaseBalance(db, leaseId);
-  const moveOut = [...db.inspections].reverse().find((i) => i.leaseId === leaseId && i.type === "MOVE_OUT");
+  const moveOut = [...db.inspections]
+    .reverse()
+    .find((i) => i.leaseId === leaseId && i.type === "MOVE_OUT");
   const damagesCents = moveOut ? moveOut.totalDeductionCents : 0;
   const figures = {
     depositCents: lease.depositCents,
@@ -976,7 +1063,8 @@ export function completeSettlement(
   user: { id: Id; name: string },
   at: IsoDateTime,
 ): DepositSettlement {
-  if (settlement.status !== "APPROVED") throw conflict("Only an approved settlement can be completed");
+  if (settlement.status !== "APPROVED")
+    throw conflict("Only an approved settlement can be completed");
   const lease = mustFind(db.leases, settlement.leaseId, "Lease");
   const date = dateOf(at);
   if (settlement.damagesCents > 0) {
@@ -991,7 +1079,10 @@ export function completeSettlement(
     });
   }
   const totalOwed =
-    settlement.outstandingRentCents + settlement.penaltiesCents + settlement.maintenanceCents + settlement.damagesCents;
+    settlement.outstandingRentCents +
+    settlement.penaltiesCents +
+    settlement.maintenanceCents +
+    settlement.damagesCents;
   const applied = Math.min(settlement.depositCents, totalOwed);
   if (applied > 0) {
     recordPayment(db, {
@@ -1046,15 +1137,20 @@ export function completeSettlement(
 // ---------------------------------------------------------------------------
 
 export function startMoveOut(lease: Lease, moveOutDate: IsoDate): Lease {
-  if (lease.status !== "ACTIVE" && lease.status !== "EXPIRED") throw conflict("Only an active lease can move out");
+  if (lease.status !== "ACTIVE" && lease.status !== "EXPIRED")
+    throw conflict("Only an active lease can move out");
   lease.status = "MOVE_OUT";
   lease.moveOutDate = moveOutDate;
   return lease;
 }
 
 export function renewLease(lease: Lease, endDate: IsoDate, monthlyRentCents?: Cents): Lease {
-  if (lease.status !== "ACTIVE" && lease.status !== "EXPIRED") throw conflict("Only an active or expired lease can be renewed");
-  if (endDate <= lease.endDate) throw invalid("The new end date must be after the current end date", { endDate: ["Choose a later date"] });
+  if (lease.status !== "ACTIVE" && lease.status !== "EXPIRED")
+    throw conflict("Only an active or expired lease can be renewed");
+  if (endDate <= lease.endDate)
+    throw invalid("The new end date must be after the current end date", {
+      endDate: ["Choose a later date"],
+    });
   lease.endDate = endDate;
   lease.status = "ACTIVE";
   if (monthlyRentCents !== undefined) lease.monthlyRentCents = monthlyRentCents;
@@ -1074,7 +1170,6 @@ export function recordAudit(
   addAudit(db, { user, action, entity, entityId, at, after, before });
 }
 
-
 export interface SignInput {
   signerType: SignerType;
   signerName: string;
@@ -1086,7 +1181,11 @@ export interface SignInput {
 /** Signs a completed inspection. When both parties have signed it becomes SIGNED. */
 export function signInspection(db: Db, inspection: Inspection, input: SignInput): Signature {
   if (inspection.status !== "COMPLETED") throw conflict("Complete the inspection before signing");
-  const signature = addSignature(db, { subjectType: "INSPECTION", subjectId: inspection.id, ...input });
+  const signature = addSignature(db, {
+    subjectType: "INSPECTION",
+    subjectId: inspection.id,
+    ...input,
+  });
   if (bothSigned(db, "INSPECTION", inspection.id)) inspection.status = "SIGNED";
   return signature;
 }
@@ -1096,7 +1195,11 @@ export function signSettlement(db: Db, settlement: DepositSettlement, input: Sig
   if (settlement.status !== "DRAFT" && settlement.status !== "PENDING_APPROVAL") {
     throw conflict("The settlement is no longer open for signatures");
   }
-  const signature = addSignature(db, { subjectType: "SETTLEMENT", subjectId: settlement.id, ...input });
+  const signature = addSignature(db, {
+    subjectType: "SETTLEMENT",
+    subjectId: settlement.id,
+    ...input,
+  });
   if (settlement.status === "DRAFT" && bothSigned(db, "SETTLEMENT", settlement.id)) {
     settlement.status = "PENDING_APPROVAL";
   }

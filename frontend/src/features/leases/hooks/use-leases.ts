@@ -29,11 +29,19 @@ export function useExpiringLeases(days: 30 | 60 | 90) {
 }
 
 export function useLease(id: Id | undefined) {
-  return useQuery({ queryKey: ["leases", "detail", id], queryFn: () => leasesApi.get(id as Id), enabled: !!id });
+  return useQuery({
+    queryKey: ["leases", "detail", id],
+    queryFn: () => leasesApi.get(id as Id),
+    enabled: !!id,
+  });
 }
 
 export function useLeaseBalance(id: Id | undefined) {
-  return useQuery({ queryKey: ["leases", "balance", id], queryFn: () => leasesApi.balance(id as Id), enabled: !!id });
+  return useQuery({
+    queryKey: ["leases", "balance", id],
+    queryFn: () => leasesApi.balance(id as Id),
+    enabled: !!id,
+  });
 }
 
 export function useLeaseLedger(id: Id | undefined, filters: LedgerFilters = {}) {
@@ -62,7 +70,10 @@ export function useLeaseRentRevisions(id: Id | undefined) {
 }
 
 export function useRentRevisions(filters: RentRevisionFilters = ALL_ROWS) {
-  return useQuery({ queryKey: ["rent-revisions", "list", filters], queryFn: () => rentRevisionsApi.list(filters) });
+  return useQuery({
+    queryKey: ["rent-revisions", "list", filters],
+    queryFn: () => rentRevisionsApi.list(filters),
+  });
 }
 
 const LEASE_AFFECTED = ["leases", "units", "tenants", "dashboard"] as const;
@@ -94,7 +105,8 @@ export function useRenewLease() {
 export function useTerminateLease() {
   const invalidate = useInvalidate();
   return useMutation({
-    mutationFn: ({ id, body }: { id: Id; body: TerminateLeaseRequest }) => leasesApi.terminate(id, body),
+    mutationFn: ({ id, body }: { id: Id; body: TerminateLeaseRequest }) =>
+      leasesApi.terminate(id, body),
     onSuccess: () => invalidate(...LEASE_AFFECTED, "settlements"),
   });
 }

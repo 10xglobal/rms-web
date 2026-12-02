@@ -26,7 +26,8 @@ export const inspectionsApi = {
   addLinePhoto: (id: Id, lineId: Id, form: FormData) =>
     client.upload<FileRef>(`/inspections/${id}/lines/${lineId}/photos`, form),
   complete: (id: Id) => client.post<Inspection>(`/inspections/${id}/complete`),
-  sign: (id: Id, body: CreateSignatureRequest) => client.post<Signature>(`/inspections/${id}/signatures`, body),
+  sign: (id: Id, body: CreateSignatureRequest) =>
+    client.post<Signature>(`/inspections/${id}/signatures`, body),
   /** Move-in versus move-out comparison, valid for a move-out inspection. */
   compare: (id: Id) => client.get<InspectionComparison>(`/inspections/${id}/compare`),
   pdf: (id: Id): Promise<DownloadedFile> => client.download(`/inspections/${id}/pdf`),

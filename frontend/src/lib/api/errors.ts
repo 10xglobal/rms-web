@@ -10,7 +10,12 @@ export class ApiError extends Error {
   /** Field level messages keyed by field path, ready for React Hook Form `setError`. */
   readonly fieldErrors: Record<string, string[]>;
 
-  constructor(status: number, message: string, code = "UNKNOWN", fieldErrors: Record<string, string[]> = {}) {
+  constructor(
+    status: number,
+    message: string,
+    code = "UNKNOWN",
+    fieldErrors: Record<string, string[]> = {},
+  ) {
     super(message);
     this.name = "ApiError";
     this.status = status;
@@ -60,7 +65,12 @@ export async function errorFromResponse(response: Response): Promise<ApiError> {
   }
   const message =
     body?.message ?? STATUS_MESSAGES[response.status] ?? response.statusText ?? "Request failed.";
-  return new ApiError(response.status, message, body?.code ?? `HTTP_${response.status}`, body?.errors);
+  return new ApiError(
+    response.status,
+    message,
+    body?.code ?? `HTTP_${response.status}`,
+    body?.errors,
+  );
 }
 
 export function networkError(): ApiError {

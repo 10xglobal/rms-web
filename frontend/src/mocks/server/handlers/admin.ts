@@ -6,7 +6,17 @@ import { DomainError, conflict, invalid, mustFind } from "../../domain/engine";
 import { dashboardSummary } from "../../domain/analytics";
 import { SA, SA_MG_AC, STAFF } from "../access";
 import { getBlob } from "../blobs";
-import { TOKEN_PREFIX, bps, fileResponse, inRange, pdfResponse, respondList, roleSchema, route, userFromRequest } from "../http";
+import {
+  TOKEN_PREFIX,
+  bps,
+  fileResponse,
+  inRange,
+  pdfResponse,
+  respondList,
+  roleSchema,
+  route,
+  userFromRequest,
+} from "../http";
 
 const TOKEN_TTL_SECONDS = 900;
 
@@ -50,16 +60,31 @@ export const adminHandlers = [
       throw new DomainError(401, "INVALID_CREDENTIALS", "Incorrect email or password.");
     }
     if (user.status !== "ACTIVE") {
-      throw new DomainError(403, "ACCOUNT_DISABLED", "This account has been disabled. Contact an administrator.");
+      throw new DomainError(
+        403,
+        "ACCOUNT_DISABLED",
+        "This account has been disabled. Contact an administrator.",
+      );
     }
     user.lastLoginAt = ctx.now;
-    addAudit(ctx.db, { user: { id: user.id, name: user.name }, action: "LOGIN", entity: "User", entityId: user.id, at: ctx.now });
+    addAudit(ctx.db, {
+      user: { id: user.id, name: user.name },
+      action: "LOGIN",
+      entity: "User",
+      entityId: user.id,
+      at: ctx.now,
+    });
     return { user, accessToken: `${TOKEN_PREFIX}${user.id}`, expiresIn: TOKEN_TTL_SECONDS };
   }),
   route("post", "/auth/refresh", "PUBLIC", (ctx) => {
     // The real backend reads an HTTP-only cookie. The mock accepts the previous bearer token instead.
     const user = userFromRequest(ctx.request, ctx.db);
-    if (!user) throw new DomainError(401, "UNAUTHENTICATED", "Your session has expired. Please sign in again.");
+    if (!user)
+      throw new DomainError(
+        401,
+        "UNAUTHENTICATED",
+        "Your session has expired. Please sign in again.",
+      );
     return { accessToken: `${TOKEN_PREFIX}${user.id}`, expiresIn: TOKEN_TTL_SECONDS };
   }),
   route("post", "/auth/logout", "ANY", (ctx) => {
@@ -71,13 +96,22 @@ export const adminHandlers = [
     // Always succeeds so the endpoint cannot be used to discover which emails exist.
   }),
   route("post", "/auth/reset-password", "PUBLIC", async (ctx) => {
-    await ctx.json(z.object({ token: z.string().min(1), password: z.string().min(8, "Use at least 8 characters") }));
+    await ctx.json(
+      z.object({
+        token: z.string().min(1),
+        password: z.string().min(8, "Use at least 8 characters"),
+      }),
+    );
   }),
   route("post", "/auth/change-password", "ANY", async (ctx) => {
     const body = await ctx.json(
-      z.object({ currentPassword: z.string().min(1), newPassword: z.string().min(8, "Use at least 8 characters") }),
+      z.object({
+        currentPassword: z.string().min(1),
+        newPassword: z.string().min(8, "Use at least 8 characters"),
+      }),
     );
-    if (body.currentPassword.length < 4) throw invalid("Current password is incorrect", { currentPassword: ["Incorrect password"] });
+    if (body.currentPassword.length < 4)
+      throw invalid("Current password is incorrect", { currentPassword: ["Incorrect password"] });
     ctx.audit("UPDATE", "User", ctx.user?.id ?? null, { passwordChanged: true });
   }),
 
@@ -85,8 +119,13 @@ export const adminHandlers = [
   route("get", "/users", SA, (ctx) => {
     const role = ctx.query.get("role");
     const status = ctx.query.get("status");
-    const items = ctx.db.users.filter((u) => (!role || u.role === role) && (!status || u.status === status));
-    return respondList(ctx, items, { search: (u) => [u.name, u.email, u.phone], defaultSort: "name" });
+    const items = ctx.db.users.filter(
+      (u) => (!role || u.role === role) && (!status || u.status === status),
+    );
+    return respondList(ctx, items, {
+      search: (u) => [u.name, u.email, u.phone],
+      defaultSort: "name",
+    });
   }),
   route("get", "/users/:id", SA, (ctx) => mustFind(ctx.db.users, ctx.params.id, "User")),
   route("post", "/users", SA, async (ctx) => {
@@ -95,7 +134,10 @@ export const adminHandlers = [
       throw conflict("A user with this email already exists");
     }
     if (body.role === "TENANT") {
-      if (!body.tenantId) throw invalid("Pick the tenant this login belongs to", { tenantId: ["Required for tenant logins"] });
+      if (!body.tenantId)
+        throw invalid("Pick the tenant this login belongs to", {
+          tenantId: ["Required for tenant logins"],
+        });
       mustFind(ctx.db.tenants, body.tenantId, "Tenant");
     }
     const user: User = {
@@ -116,11 +158,17 @@ export const adminHandlers = [
   route("patch", "/users/:id", SA, async (ctx) => {
     const user = mustFind(ctx.db.users, ctx.params.id, "User");
     const body = await ctx.json(updateUserBody);
-    if (user.id === ctx.user?.id && (body.status === "DISABLED" || (body.role && body.role !== user.role))) {
+    if (
+      user.id === ctx.user?.id &&
+      (body.status === "DISABLED" || (body.role && body.role !== user.role))
+    ) {
       throw conflict("You cannot disable or change the role of your own account");
     }
     const before = { name: user.name, role: user.role, status: user.status };
-    Object.assign(user, Object.fromEntries(Object.entries(body).filter(([, v]) => v !== undefined)));
+    Object.assign(
+      user,
+      Object.fromEntries(Object.entries(body).filter(([, v]) => v !== undefined)),
+    );
     ctx.audit("UPDATE", "User", user.id, { ...body }, before);
     return user;
   }),
@@ -143,7 +191,8 @@ export const adminHandlers = [
     const entity = ctx.query.get("entity");
     const from = ctx.query.get("from");
     const to = ctx.query.get("to");
-    if (action && !(AUDIT_ACTIONS as readonly string[]).includes(action)) throw invalid("Unknown audit action");
+    if (action && !(AUDIT_ACTIONS as readonly string[]).includes(action))
+      throw invalid("Unknown audit action");
     const items = ctx.db.auditLogs.filter(
       (a: AuditLog) =>
         (!userId || a.userId === userId) &&
@@ -151,7 +200,10 @@ export const adminHandlers = [
         (!entity || a.entity === entity) &&
         inRange(a.createdAt, from, to),
     );
-    return respondList(ctx, items, { search: (a) => [a.userName, a.entity, a.entityId], defaultSort: "-createdAt" });
+    return respondList(ctx, items, {
+      search: (a) => [a.userName, a.entity, a.entityId],
+      defaultSort: "-createdAt",
+    });
   }),
 
   // Settings
@@ -165,7 +217,9 @@ export const adminHandlers = [
   }),
 
   // Dashboard
-  route("get", "/dashboard/summary", STAFF, (ctx) => dashboardSummary(ctx.db, ctx.today)),
+  route("get", "/dashboard/summary", STAFF, (ctx) =>
+    dashboardSummary(ctx.db, ctx.today, { from: ctx.query.get("from"), to: ctx.query.get("to") }),
+  ),
 
   // Stored files (agreements, receipts, photos, signatures). PUBLIC because the real
   // backend serves these from signed, time limited URLs that an <img> tag can load.

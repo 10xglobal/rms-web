@@ -15,10 +15,30 @@ import { nextId } from "../domain/db";
 export const STAFF: Pick<User, "name" | "email" | "role" | "phone">[] = [
   { name: "Nimal Perera", email: "admin@rms.lk", role: "SUPER_ADMIN", phone: "+94 77 312 4401" },
   { name: "Sanduni Fernando", email: "manager@rms.lk", role: "MANAGER", phone: "+94 71 450 2290" },
-  { name: "Kasun Jayasuriya", email: "accountant@rms.lk", role: "ACCOUNTANT", phone: "+94 76 884 1120" },
-  { name: "Ruwan Silva", email: "maintenance@rms.lk", role: "MAINTENANCE", phone: "+94 70 221 9087" },
-  { name: "Chaminda Rathnayake", email: "chaminda@rms.lk", role: "MAINTENANCE", phone: "+94 78 660 3315" },
-  { name: "Harini Abeywickrama", email: "harini@rms.lk", role: "MANAGER", phone: "+94 72 905 6643" },
+  {
+    name: "Kasun Jayasuriya",
+    email: "accountant@rms.lk",
+    role: "ACCOUNTANT",
+    phone: "+94 76 884 1120",
+  },
+  {
+    name: "Ruwan Silva",
+    email: "maintenance@rms.lk",
+    role: "MAINTENANCE",
+    phone: "+94 70 221 9087",
+  },
+  {
+    name: "Chaminda Rathnayake",
+    email: "chaminda@rms.lk",
+    role: "MAINTENANCE",
+    phone: "+94 78 660 3315",
+  },
+  {
+    name: "Harini Abeywickrama",
+    email: "harini@rms.lk",
+    role: "MANAGER",
+    phone: "+94 72 905 6643",
+  },
 ];
 
 const ROLE_DEFS: Record<Role, { name: string; description: string; permissions: string[] }> = {
@@ -60,7 +80,8 @@ const ROLE_DEFS: Record<Role, { name: string; description: string; permissions: 
   },
   ACCOUNTANT: {
     name: "Accountant",
-    description: "Billing, payments, expenses and financial reports. Read only on tenants and leases.",
+    description:
+      "Billing, payments, expenses and financial reports. Read only on tenants and leases.",
     permissions: [
       "tenants:read",
       "leases:read",
@@ -76,7 +97,12 @@ const ROLE_DEFS: Record<Role, { name: string; description: string; permissions: 
   MAINTENANCE: {
     name: "Maintenance",
     description: "Works on assigned maintenance jobs and updates inventory and inspections.",
-    permissions: ["maintenance:update-assigned", "inventory:update", "inspections:update", "units:read"],
+    permissions: [
+      "maintenance:update-assigned",
+      "inventory:update",
+      "inspections:update",
+      "units:read",
+    ],
   },
   TENANT: {
     name: "Tenant",
@@ -93,9 +119,11 @@ const ROLE_DEFS: Record<Role, { name: string; description: string; permissions: 
 };
 
 export function seedRoles(db: Db): void {
-  db.roles = (Object.keys(ROLE_DEFS) as Role[]).map(
-    (code): RoleRecord => ({ id: nextId(db, "role"), code, ...ROLE_DEFS[code] }),
-  );
+  db.roles = (Object.keys(ROLE_DEFS) as Role[]).map((code): RoleRecord => ({
+    id: nextId(db, "role"),
+    code,
+    ...ROLE_DEFS[code],
+  }));
 }
 
 export const EXPENSE_CATEGORY_DEFS: Omit<ExpenseCategory, "id">[] = [

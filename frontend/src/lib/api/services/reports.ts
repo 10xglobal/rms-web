@@ -13,8 +13,10 @@ import type {
 export const reportsApi = {
   tenantStatement: (query: TenantStatementQuery) =>
     client.get<TenantStatementReport>("/reports/tenant-statement", query),
-  incomeExpense: (query: IncomeExpenseQuery) => client.get<IncomeExpenseReport>("/reports/income-expense", query),
-  profitLoss: (query: ProfitLossQuery) => client.get<ProfitLossReport>("/reports/profit-loss", query),
+  incomeExpense: (query: IncomeExpenseQuery) =>
+    client.get<IncomeExpenseReport>("/reports/income-expense", query),
+  profitLoss: (query: ProfitLossQuery) =>
+    client.get<ProfitLossReport>("/reports/profit-loss", query),
   arrears: () => client.get<ArrearsReport>("/reports/arrears"),
   export: (
     report: "tenant-statement" | "income-expense" | "profit-loss" | "arrears",

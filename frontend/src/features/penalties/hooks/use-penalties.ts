@@ -1,5 +1,11 @@
 import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
-import { ALL_ROWS, penaltiesApi, type Id, type PenaltyFilters, type WaivePenaltyRequest } from "@/lib/api";
+import {
+  ALL_ROWS,
+  penaltiesApi,
+  type Id,
+  type PenaltyFilters,
+  type WaivePenaltyRequest,
+} from "@/lib/api";
 import { MONEY_ROOTS, useInvalidate } from "@/lib/query/invalidate";
 
 export function usePenalties(filters: PenaltyFilters = ALL_ROWS) {
@@ -14,7 +20,8 @@ export function usePenalties(filters: PenaltyFilters = ALL_ROWS) {
 export function useWaivePenalty() {
   const invalidate = useInvalidate();
   return useMutation({
-    mutationFn: ({ id, body }: { id: Id; body: WaivePenaltyRequest }) => penaltiesApi.waive(id, body),
+    mutationFn: ({ id, body }: { id: Id; body: WaivePenaltyRequest }) =>
+      penaltiesApi.waive(id, body),
     onSuccess: () => invalidate(...MONEY_ROOTS),
   });
 }

@@ -212,13 +212,15 @@ Template placeholders use `{{name}}`. Supported: `tenantName, unitNo, amount, du
 
 | Method | Path | Roles | Query | Request body | Response |
 | ------ | ---- | ----- | ----- | ------------ | -------- |
-| GET | /dashboard/summary | SA,MG,AC,MT | none | none | `DashboardSummary` |
+| GET | /dashboard/summary | SA,MG,AC,MT | from, to (months `YYYY-MM`, inclusive; default is the 12 months ending this month) | none | `DashboardSummary` |
 | GET | /reports/tenant-statement | SA,MG,AC,TN | leaseId (required), from, to, format | none | `TenantStatementReport`, or a file when `format` is pdf or xlsx |
 | GET | /reports/income-expense | SA,MG,AC | month (required, `YYYY-MM`), format | none | `IncomeExpenseReport`, or a file |
 | GET | /reports/profit-loss | SA,MG,AC | year (required), format | none | `ProfitLossReport`, or a file |
 | GET | /reports/arrears | SA,MG,AC | format | none | `ArrearsReport`, or a file |
 
 `format` is `json` (default), `pdf` or `xlsx`. The mock returns CSV for xlsx.
+
+`/dashboard/summary` notes: KPI figures (`units`, `collections`, `outstanding`, `expiringLeases`) always describe today and the current month. Only `range`, `monthlyCollections`, `monthlyIncomeExpense` and `recentPayments` follow `from` and `to`. `monthlyIncomeExpense.incomeCents` is cash received in the month, the same basis as `IncomeExpenseReport.income.totalCents`. `topOverdueTenants` (max 5, largest `overdueCents` first), `openMaintenance` (max 5, urgent first) and `expiringLeases.upcoming` (max 10, within 90 days) are capped lists.
 
 ### 2.13 Files
 

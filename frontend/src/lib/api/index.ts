@@ -5,7 +5,14 @@
  */
 export * from "./types";
 export { ApiError, errorMessage } from "./errors";
-export { client, saveFile, setUnauthorizedHandler, USE_MOCKS, API_ORIGIN, API_PREFIX } from "./client";
+export {
+  client,
+  saveFile,
+  setUnauthorizedHandler,
+  USE_MOCKS,
+  API_ORIGIN,
+  API_PREFIX,
+} from "./client";
 export type { DownloadedFile } from "./client";
 export { getStoredToken, storeToken, clearToken } from "./token";
 export { ALL_ROWS, MAX_PAGE_SIZE, buildQueryString, toSearchParams } from "./query";

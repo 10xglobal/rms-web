@@ -16,7 +16,8 @@ const columns: ColumnDef<Tenant, unknown>[] = [
   {
     accessorKey: "currentUnitNo",
     header: "Unit",
-    cell: ({ row }) => row.original.currentUnitNo ?? <span className="text-muted-foreground">None</span>,
+    cell: ({ row }) =>
+      row.original.currentUnitNo ?? <span className="text-muted-foreground">None</span>,
   },
   { accessorKey: "phone", header: "Phone" },
   { accessorKey: "email", header: "Email" },

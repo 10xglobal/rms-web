@@ -62,7 +62,12 @@ function buildHeaders(options: RequestOptions, isForm: boolean): Headers {
 }
 
 /** Sends the request, refreshing the token once on a 401. Returns the raw Response when ok. */
-async function send(method: string, path: string, options: RequestOptions, retried = false): Promise<Response> {
+async function send(
+  method: string,
+  path: string,
+  options: RequestOptions,
+  retried = false,
+): Promise<Response> {
   const isForm = typeof FormData !== "undefined" && options.body instanceof FormData;
   const url = `${API_ORIGIN}${API_PREFIX}${path}${buildQueryString(options.query)}`;
 
@@ -118,7 +123,8 @@ async function download(path: string, query?: object): Promise<DownloadedFile> {
 
 /** Typed REST helpers. Paths are relative to /api/v1. */
 export const client = {
-  get: <T>(path: string, query?: object, signal?: AbortSignal) => request<T>("GET", path, { query, signal }),
+  get: <T>(path: string, query?: object, signal?: AbortSignal) =>
+    request<T>("GET", path, { query, signal }),
   post: <T>(path: string, body?: unknown, options?: { anonymous?: boolean }) =>
     request<T>("POST", path, { body, anonymous: options?.anonymous }),
   put: <T>(path: string, body?: unknown) => request<T>("PUT", path, { body }),
