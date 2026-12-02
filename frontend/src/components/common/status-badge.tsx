@@ -37,6 +37,25 @@ export const STATUS_REGISTRY: Record<string, StatusDefinition> = {
   FORMER: { label: "Former", tone: "slate" },
   EXPIRING: { label: "Expiring", tone: "orange" },
   ENDED: { label: "Ended", tone: "slate" },
+  // Ledger entry types
+  INVOICE: { label: "Invoice", tone: "blue" },
+  PENALTY: { label: "Penalty", tone: "red" },
+  PAYMENT: { label: "Payment", tone: "green" },
+  WAIVER: { label: "Waiver", tone: "purple" },
+  ADJUSTMENT: { label: "Adjustment", tone: "slate" },
+  REVERSAL: { label: "Reversal", tone: "orange" },
+  // Inventory conditions
+  NEW: { label: "New", tone: "blue" },
+  GOOD: { label: "Good", tone: "green" },
+  FAIR: { label: "Fair", tone: "orange" },
+  POOR: { label: "Poor", tone: "orange" },
+  DAMAGED: { label: "Damaged", tone: "red" },
+  MISSING: { label: "Missing", tone: "red" },
+  // Maintenance priorities
+  LOW: { label: "Low", tone: "slate" },
+  MEDIUM: { label: "Medium", tone: "blue" },
+  HIGH: { label: "High", tone: "orange" },
+  URGENT: { label: "Urgent", tone: "red" },
   // Generic workflow
   PENDING: { label: "Pending", tone: "orange" },
   PENDING_APPROVAL: { label: "Pending approval", tone: "orange" },
