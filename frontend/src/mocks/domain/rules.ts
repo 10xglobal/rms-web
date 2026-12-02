@@ -47,6 +47,18 @@ export interface AllocationResult {
   unallocatedCents: Cents;
 }
 
+/** Payable charges in allocation order: kind, then date, then id for a stable result. */
+export function orderedCharges(charges: readonly Charge[]): Charge[] {
+  return [...charges]
+    .filter((c) => c.outstandingCents > 0)
+    .sort(
+      (a, b) =>
+        KIND_ORDER[a.kind] - KIND_ORDER[b.kind] ||
+        a.date.localeCompare(b.date) ||
+        a.id.localeCompare(b.id),
+    );
+}
+
 /**
  * 6.4 Payment allocation: oldest first, penalties then rent then maintenance.
  * Charges are ordered by kind, then by date, then by id for a stable result.
@@ -55,14 +67,7 @@ export function allocateOldestFirst(
   charges: readonly Charge[],
   paymentCents: Cents,
 ): AllocationResult {
-  const ordered = [...charges]
-    .filter((c) => c.outstandingCents > 0)
-    .sort(
-      (a, b) =>
-        KIND_ORDER[a.kind] - KIND_ORDER[b.kind] ||
-        a.date.localeCompare(b.date) ||
-        a.id.localeCompare(b.id),
-    );
+  const ordered = orderedCharges(charges);
   let remaining = paymentCents;
   const allocations: AllocationResult["allocations"] = [];
   for (const charge of ordered) {

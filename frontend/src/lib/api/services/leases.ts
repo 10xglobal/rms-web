@@ -9,6 +9,7 @@ import type {
   LeaseFilters,
   LedgerEntry,
   LedgerFilters,
+  OutstandingCharge,
   Paginated,
   RenewLeaseRequest,
   RentRevision,
@@ -25,6 +26,9 @@ export const leasesApi = {
   terminate: (id: Id, body: TerminateLeaseRequest) =>
     client.post<Lease>(`/leases/${id}/terminate`, body),
   balance: (id: Id) => client.get<LeaseBalance>(`/leases/${id}/balance`),
+  /** Unpaid items a payment can be applied to, in AUTO allocation order. */
+  outstandingCharges: (id: Id) =>
+    client.get<OutstandingCharge[]>(`/leases/${id}/outstanding-charges`),
   ledger: (id: Id, query?: LedgerFilters) =>
     client.get<Paginated<LedgerEntry>>(`/leases/${id}/ledger`, query),
 

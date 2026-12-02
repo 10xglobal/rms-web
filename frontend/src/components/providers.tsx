@@ -39,7 +39,7 @@ export function Providers({ children }: { children: ReactNode }) {
       {mocksReady ? (
         <AuthProvider>
           <TooltipProvider delayDuration={150}>{children}</TooltipProvider>
-          <Toaster position="top-right" richColors closeButton />
+          <Toaster position="top-right" richColors closeButton className="print:hidden" />
         </AuthProvider>
       ) : null}
     </QueryClientProvider>

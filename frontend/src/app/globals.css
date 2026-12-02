@@ -217,3 +217,13 @@
     display: none;
   }
 }
+
+@media print {
+  html,
+  body {
+    background: #fff !important;
+  }
+  @page {
+    margin: 12mm;
+  }
+}

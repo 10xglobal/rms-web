@@ -32,6 +32,7 @@ Web-based Rental Management System (RMS) for a housing complex. These rules are 
 
 - The frontend talks to the backend ONLY through the typed API layer in frontend/src/lib/api. Until the backend exists, that layer is backed by mock data so the UI is fully clickable.
 - Keep the API contract in frontend/src/lib/api/types.ts and docs/api-contract.md in sync. This is the contract Dasun will implement.
+- After any change to types.ts, mocks or api-contract.md, append a dated entry to docs/backend-notes.md.
 
 ## Mobile-first
 

@@ -2,7 +2,7 @@
 
 import { Suspense } from "react";
 import Link from "next/link";
-import { FilePlus2, Pencil, UserX } from "lucide-react";
+import { FilePlus2, HandCoins, Pencil, UserX } from "lucide-react";
 import { BackLink } from "@/components/common/back-link";
 import { EmptyState } from "@/components/common/empty-state";
 import { PageHeader } from "@/components/common/page-header";
@@ -14,6 +14,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ALL_ROWS, type Id, type Tenant } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useTabParam } from "@/hooks/use-tab-param";
+import { recordPaymentHref } from "@/features/billing/lib/links";
 import { useLeases } from "@/features/leases/hooks/use-leases";
 import { useTenant } from "../hooks/use-tenants";
 import {
@@ -88,6 +89,7 @@ export function TenantDetail({ id }: { id: Id }) {
   const { user } = useAuth();
   const { data: tenant, isLoading, isError } = useTenant(id);
   const canWrite = user?.role === "SUPER_ADMIN" || user?.role === "MANAGER";
+  const canRecord = user?.role === "SUPER_ADMIN" || user?.role === "ACCOUNTANT";
 
   if (isLoading) {
     return (
@@ -123,18 +125,29 @@ export function TenantDetail({ id }: { id: Id }) {
           tenant.currentUnitNo ? `Unit ${tenant.currentUnitNo}` : "No unit at the moment"
         }
         actions={
-          canWrite && (
+          (canWrite || canRecord) && (
             <>
-              <Button asChild variant="accent">
-                <Link href={`/leases?new=1&tenantId=${tenant.id}`}>
-                  <FilePlus2 /> New lease
-                </Link>
-              </Button>
-              <Button asChild variant="outline">
-                <Link href={`/tenants/${tenant.id}/edit`}>
-                  <Pencil /> Edit
-                </Link>
-              </Button>
+              {canRecord && (
+                <Button asChild>
+                  <Link href={recordPaymentHref({ tenantId: tenant.id })}>
+                    <HandCoins /> Record payment
+                  </Link>
+                </Button>
+              )}
+              {canWrite && (
+                <>
+                  <Button asChild variant="accent">
+                    <Link href={`/leases?new=1&tenantId=${tenant.id}`}>
+                      <FilePlus2 /> New lease
+                    </Link>
+                  </Button>
+                  <Button asChild variant="outline">
+                    <Link href={`/tenants/${tenant.id}/edit`}>
+                      <Pencil /> Edit
+                    </Link>
+                  </Button>
+                </>
+              )}
             </>
           )
         }

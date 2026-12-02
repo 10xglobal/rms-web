@@ -67,12 +67,15 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="min-h-dvh">
       <DesktopSidebar role={user.role} collapsed={collapsed} />
       <div
-        className={cn("transition-[padding] duration-200", collapsed ? "lg:pl-[76px]" : "lg:pl-64")}
+        className={cn(
+          "transition-[padding] duration-200 print:pl-0",
+          collapsed ? "lg:pl-[76px]" : "lg:pl-64",
+        )}
       >
         <Topbar collapsed={collapsed} onToggleCollapsed={toggleCollapsed} />
         <PullToRefresh onRefresh={() => queryClient.refetchQueries({ type: "active" })}>
           {/* Bottom padding keeps content clear of the fixed tab bar on phones and tablets. */}
-          <main className="mx-auto max-w-[1400px] p-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:p-6 md:pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-6">
+          <main className="mx-auto max-w-[1400px] p-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:p-6 md:pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-6 print:max-w-none print:p-0">
             {allowed ? (
               children
             ) : (

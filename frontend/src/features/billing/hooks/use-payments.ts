@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 import {
   ALL_ROWS,
+  leasesApi,
   paymentsApi,
   receiptsApi,
   type CreatePaymentRequest,
@@ -40,5 +41,23 @@ export function useReceipts(filters: ReceiptFilters = ALL_ROWS) {
     queryKey: ["receipts", "list", filters],
     queryFn: () => receiptsApi.list(filters),
     placeholderData: keepPreviousData,
+  });
+}
+
+export function useReceipt(id: Id | undefined) {
+  return useQuery({
+    queryKey: ["receipts", "detail", id],
+    queryFn: () => receiptsApi.get(id as Id),
+    enabled: !!id,
+  });
+}
+
+/** Unpaid items on a lease in allocation order. Refetched after every money change. */
+export function useOutstandingCharges(leaseId: Id | undefined) {
+  return useQuery({
+    // Under the "leases" root so MONEY_ROOTS invalidation refreshes it.
+    queryKey: ["leases", "outstanding", leaseId],
+    queryFn: () => leasesApi.outstandingCharges(leaseId as Id),
+    enabled: !!leaseId,
   });
 }
