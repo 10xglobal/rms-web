@@ -58,7 +58,7 @@ export function ExpiringLeasesCard({ data }: { data: DashboardSummary["expiringL
               aria-controls="expiry-panel"
               onClick={() => setWindow(w)}
               className={cn(
-                "rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40",
+                "min-h-11 rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40 lg:min-h-0",
                 window === w
                   ? "bg-card text-navy-800 shadow-xs"
                   : "text-muted-foreground hover:text-foreground",

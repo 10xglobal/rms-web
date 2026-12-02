@@ -6,6 +6,8 @@ import type { Tone } from "@/components/ui/tones";
 
 interface QuickAction {
   label: string;
+  /** Shown under the tile on phones where the full label does not fit. */
+  shortLabel: string;
   href: string;
   icon: LucideIcon;
   tone: Tone;
@@ -16,6 +18,7 @@ interface QuickAction {
 const ACTIONS: QuickAction[] = [
   {
     label: "Record Payment",
+    shortLabel: "Payment",
     href: "/billing/payments?new=1",
     icon: HandCoins,
     tone: "blue",
@@ -23,6 +26,7 @@ const ACTIONS: QuickAction[] = [
   },
   {
     label: "New Lease",
+    shortLabel: "Lease",
     href: "/leases?new=1",
     icon: FilePlus2,
     tone: "teal",
@@ -30,6 +34,7 @@ const ACTIONS: QuickAction[] = [
   },
   {
     label: "New Maintenance Job",
+    shortLabel: "Job",
     href: "/maintenance?new=1",
     icon: Wrench,
     tone: "orange",
@@ -37,6 +42,7 @@ const ACTIONS: QuickAction[] = [
   },
   {
     label: "Add Expense",
+    shortLabel: "Expense",
     href: "/expenses?new=1",
     icon: Receipt,
     tone: "purple",
@@ -50,15 +56,22 @@ export function QuickActions({ role }: { role: Role }) {
   if (actions.length === 0) return null;
 
   return (
-    <nav aria-label="Quick actions" className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+    <nav
+      aria-label="Quick actions"
+      className="grid grid-cols-[repeat(auto-fit,minmax(4.5rem,1fr))] gap-2 md:gap-4 lg:grid-cols-4"
+    >
       {actions.map((a) => (
         <Link
           key={a.label}
           href={a.href}
-          className="group flex items-center gap-3 rounded-2xl border border-border bg-card p-3 shadow-soft transition-colors outline-none hover:border-info/40 hover:bg-info-soft/40 focus-visible:ring-[3px] focus-visible:ring-ring/40 sm:p-4"
+          aria-label={a.label}
+          className="group flex min-h-[5.25rem] flex-col items-center justify-center gap-2 rounded-2xl border border-border bg-card p-3 text-center shadow-soft transition-colors outline-none hover:border-info/40 hover:bg-info-soft/40 focus-visible:ring-[3px] focus-visible:ring-ring/40 active:bg-info-soft/60 lg:flex-row lg:justify-start lg:gap-3 lg:p-4 lg:text-left"
         >
           <IconTile icon={a.icon} tone={a.tone} />
-          <span className="text-sm font-semibold text-navy-800">{a.label}</span>
+          <span className="text-xs font-semibold text-navy-800 lg:text-sm">
+            <span className="lg:hidden">{a.shortLabel}</span>
+            <span className="hidden lg:inline">{a.label}</span>
+          </span>
         </Link>
       ))}
     </nav>

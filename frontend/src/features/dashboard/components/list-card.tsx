@@ -44,7 +44,7 @@ export function ListCard({
         {viewAllHref && (
           <Link
             href={viewAllHref}
-            className="shrink-0 text-sm font-semibold text-info hover:underline"
+            className="-my-3 -mr-2 inline-flex min-h-11 shrink-0 items-center px-2 text-sm font-semibold text-info hover:underline"
           >
             View all
           </Link>

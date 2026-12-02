@@ -50,7 +50,7 @@ export function ConfirmDialog({
 
   return (
     <Dialog open={open} onOpenChange={(next) => !pending && onOpenChange(next)}>
-      <DialogContent hideClose className="max-w-md">
+      <DialogContent hideClose className="md:max-w-md">
         <DialogHeader className="items-start gap-3">
           <IconTile
             icon={AlertTriangle}

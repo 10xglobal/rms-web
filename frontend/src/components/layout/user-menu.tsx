@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ROLE_LABELS, useAuth } from "@/lib/auth";
 
-function initials(name: string): string {
+export function initials(name: string): string {
   return name
     .split(" ")
     .filter(Boolean)
@@ -29,15 +29,15 @@ export function UserMenu() {
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger className="flex items-center gap-2.5 rounded-xl p-1.5 outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/40 sm:pr-2.5">
+      <DropdownMenuTrigger className="flex min-h-11 min-w-11 items-center justify-center gap-2.5 rounded-xl p-1.5 outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/40 lg:justify-start lg:pr-2.5">
         <Avatar>
           <AvatarFallback>{initials(user.name)}</AvatarFallback>
         </Avatar>
-        <span className="hidden text-left leading-tight sm:block">
+        <span className="hidden text-left leading-tight lg:block">
           <span className="block text-sm font-semibold">{user.name}</span>
           <span className="block text-xs text-muted-foreground">{ROLE_LABELS[user.role]}</span>
         </span>
-        <ChevronDown className="hidden size-4 text-muted-foreground sm:block" />
+        <ChevronDown className="hidden size-4 text-muted-foreground lg:block" />
       </DropdownMenuTrigger>
       <DropdownMenuContent className="w-60">
         <DropdownMenuLabel className="font-normal">

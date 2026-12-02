@@ -64,9 +64,13 @@ export function LoginForm() {
           <Input
             id="email"
             type="email"
+            inputMode="email"
             autoComplete="email"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
             placeholder="you@example.com"
-            className="pl-9"
+            className="h-12 pl-9 lg:h-11"
             aria-invalid={!!errors.email}
             {...register("email")}
           />
@@ -83,7 +87,7 @@ export function LoginForm() {
             type={showPassword ? "text" : "password"}
             autoComplete="current-password"
             placeholder="Enter your password"
-            className="pr-11 pl-9"
+            className="h-12 pr-12 pl-9 lg:h-11"
             aria-invalid={!!errors.password}
             {...register("password")}
           />
@@ -92,7 +96,7 @@ export function LoginForm() {
             onClick={() => setShowPassword((v) => !v)}
             aria-label={showPassword ? "Hide password" : "Show password"}
             aria-pressed={showPassword}
-            className="absolute top-1/2 right-2 -translate-y-1/2 rounded-lg p-1.5 text-muted-foreground hover:text-foreground"
+            className="absolute top-1/2 right-0.5 flex size-11 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground"
           >
             {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
           </button>
@@ -100,8 +104,8 @@ export function LoginForm() {
         {errors.password && <p className="text-xs text-danger-strong">{errors.password.message}</p>}
       </div>
 
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex min-h-11 items-center gap-3">
           <Controller
             control={control}
             name="rememberMe"
@@ -113,11 +117,14 @@ export function LoginForm() {
               />
             )}
           />
-          <Label htmlFor="remember" className="font-normal">
+          <Label htmlFor="remember" className="flex min-h-11 items-center font-normal">
             Remember me
           </Label>
         </div>
-        <Link href="/forgot-password" className="text-sm font-medium text-info hover:underline">
+        <Link
+          href="/forgot-password"
+          className="flex min-h-11 items-center text-sm font-medium text-info hover:underline"
+        >
           Forgot password?
         </Link>
       </div>

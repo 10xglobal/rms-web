@@ -203,3 +203,55 @@ export const ROLE_LABELS: Record<Role, string> = {
   MAINTENANCE: "Maintenance",
   TENANT: "Tenant",
 };
+
+/** One slot in the mobile bottom tab bar. */
+export interface MobileTab {
+  label: string;
+  href: string;
+  icon: LucideIcon;
+}
+
+const HOME_TAB: MobileTab = { label: "Home", href: "/dashboard", icon: LayoutDashboard };
+
+/**
+ * The three role specific tabs that sit between Home and More on phones. Everything a role can
+ * open that is not here is listed in the More sheet. Every href must be a page the role can access.
+ */
+export const MOBILE_TABS: Record<Role, readonly MobileTab[]> = {
+  SUPER_ADMIN: [
+    { label: "Units", href: "/units", icon: Building2 },
+    { label: "Billing", href: "/billing/invoices", icon: Wallet },
+    { label: "Jobs", href: "/maintenance", icon: Wrench },
+  ],
+  MANAGER: [
+    { label: "Units", href: "/units", icon: Building2 },
+    { label: "Billing", href: "/billing/invoices", icon: Wallet },
+    { label: "Jobs", href: "/maintenance", icon: Wrench },
+  ],
+  ACCOUNTANT: [
+    { label: "Invoices", href: "/billing/invoices", icon: FileText },
+    { label: "Payments", href: "/billing/payments", icon: BadgeDollarSign },
+    { label: "Expenses", href: "/expenses", icon: Receipt },
+  ],
+  MAINTENANCE: [
+    { label: "Jobs", href: "/maintenance", icon: Wrench },
+    { label: "Units", href: "/units", icon: Building2 },
+    { label: "Inspect", href: "/inventory", icon: ClipboardCheck },
+  ],
+  TENANT: [
+    { label: "Lease", href: "/leases", icon: FileSignature },
+    { label: "Billing", href: "/billing/invoices", icon: Wallet },
+    { label: "Requests", href: "/maintenance", icon: Wrench },
+  ],
+};
+
+/** Home plus the three role tabs. The More button is added by the tab bar itself. */
+export function mobileTabsForRole(role: Role): MobileTab[] {
+  return [HOME_TAB, ...MOBILE_TABS[role]];
+}
+
+/** Pages reachable from the More sheet: every page the role can open that has no tab. */
+export function moreItemsForRole(role: Role): NavItem[] {
+  const tabHrefs = new Set(mobileTabsForRole(role).map((t) => t.href));
+  return flatten(navForRole(role)).filter((item) => item.href && !tabHrefs.has(item.href));
+}
