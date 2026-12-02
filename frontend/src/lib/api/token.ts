@@ -11,7 +11,8 @@ export function getStoredToken(): string | null {
   if (memoryToken) return memoryToken;
   if (typeof window === "undefined") return null;
   try {
-    memoryToken = window.localStorage.getItem(TOKEN_KEY) ?? window.sessionStorage.getItem(TOKEN_KEY);
+    memoryToken =
+      window.localStorage.getItem(TOKEN_KEY) ?? window.sessionStorage.getItem(TOKEN_KEY);
   } catch {
     memoryToken = null;
   }

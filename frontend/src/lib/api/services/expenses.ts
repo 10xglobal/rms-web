@@ -13,7 +13,8 @@ import type {
 
 export const expenseCategoriesApi = {
   list: () => client.get<ExpenseCategory[]>("/expense-categories"),
-  create: (body: CreateExpenseCategoryRequest) => client.post<ExpenseCategory>("/expense-categories", body),
+  create: (body: CreateExpenseCategoryRequest) =>
+    client.post<ExpenseCategory>("/expense-categories", body),
 };
 
 export const expensesApi = {
@@ -23,5 +24,6 @@ export const expensesApi = {
   update: (id: Id, body: UpdateExpenseRequest) => client.patch<Expense>(`/expenses/${id}`, body),
   remove: (id: Id) => client.delete(`/expenses/${id}`),
   /** Form field: `file`. */
-  uploadReceipt: (id: Id, form: FormData) => client.upload<FileRef>(`/expenses/${id}/receipt`, form),
+  uploadReceipt: (id: Id, form: FormData) =>
+    client.upload<FileRef>(`/expenses/${id}/receipt`, form),
 };
