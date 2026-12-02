@@ -10,6 +10,7 @@ import { MoneyText } from "@/components/common/money-text";
 import { CardSkeleton, KpiCardSkeleton } from "@/components/common/skeletons";
 import { Timeline, type TimelineItem } from "@/components/common/timeline";
 import { Button } from "@/components/ui/button";
+import { formatMoney } from "@/lib/utils";
 import { useDashboardSummary } from "../hooks/use-dashboard-summary";
 import { CollectionRateDonut } from "./collection-rate-donut";
 import { CollectionsChart } from "./collections-chart";
@@ -49,8 +50,7 @@ export function DashboardOverview() {
     );
   }
 
-  const occupancyPct = Math.round((data.occupiedUnits / data.totalUnits) * 100);
-  const activity: TimelineItem[] = data.recentActivity.map((a) => ({
+    const activity: TimelineItem[] = data.recentActivity.map((a) => ({
     id: a.id,
     title: a.title,
     description: a.description,
@@ -63,26 +63,25 @@ export function DashboardOverview() {
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <KpiCard
           label="Occupied units"
-          value={`${data.occupiedUnits} / ${data.totalUnits}`}
+          value={`${data.units.occupied} / ${data.units.total}`}
           icon={Building2}
           tone="green"
-          hint={`${occupancyPct}% occupancy`}
+          hint={`${Math.round(data.units.occupancyPct)}% occupancy`}
         />
-        <KpiCard label="Vacant units" value={data.vacantUnits} icon={DoorOpen} tone="blue" />
+        <KpiCard label="Vacant units" value={data.units.vacant} icon={DoorOpen} tone="blue" />
         <KpiCard
           label="Collected this month"
-          value={<MoneyText cents={data.collectedThisMonthCents} />}
+          value={<MoneyText cents={data.collections.collectedCents} />}
           icon={Wallet}
           tone="amber"
-          delta={12}
+          hint={`of ${formatMoney(data.collections.billedCents)} billed`}
         />
         <KpiCard
           label="Outstanding balance"
-          value={<MoneyText cents={data.outstandingCents} />}
+          value={<MoneyText cents={data.outstanding.totalCents} />}
           icon={AlertCircle}
           tone="red"
-          delta={4.5}
-          deltaInverted
+          hint={`${data.outstanding.overdueInvoiceCount} overdue invoices`}
         />
       </div>
 
@@ -91,7 +90,7 @@ export function DashboardOverview() {
           <CardHeader>
             <div>
               <CardTitle>Rent collections</CardTitle>
-              <CardDescription>Billed versus collected, last 6 months</CardDescription>
+              <CardDescription>Billed versus collected, last 12 months</CardDescription>
             </div>
             <Link href="/reports" className="text-sm font-semibold text-info hover:underline">
               View all
@@ -107,15 +106,15 @@ export function DashboardOverview() {
             <CardTitle>Collection rate</CardTitle>
           </CardHeader>
           <CardContent className="space-y-5">
-            <CollectionRateDonut pct={data.collectionRatePct} />
+            <CollectionRateDonut pct={data.collections.collectionRatePct} />
             <div className="space-y-2">
               <div className="flex items-center justify-between text-sm">
                 <span className="flex items-center gap-1.5 text-muted-foreground">
                   <CalendarClock className="size-4" /> Expiring leases (30 days)
                 </span>
-                <span className="font-semibold">{data.expiringLeases}</span>
+                <span className="font-semibold">{data.expiringLeases.within30}</span>
               </div>
-              <Progress value={(data.expiringLeases / data.totalUnits) * 100} tone="warning" />
+              <Progress value={(data.expiringLeases.within30 / Math.max(1, data.units.total)) * 100} tone="warning" />
             </div>
           </CardContent>
         </Card>

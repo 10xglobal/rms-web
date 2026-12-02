@@ -14,13 +14,13 @@ const columns: ColumnDef<Tenant, unknown>[] = [
     cell: ({ row }) => <span className="font-semibold">{row.original.fullName}</span>,
   },
   {
-    accessorKey: "unitCode",
+    accessorKey: "currentUnitNo",
     header: "Unit",
-    cell: ({ row }) => row.original.unitCode ?? <span className="text-muted-foreground">None</span>,
+    cell: ({ row }) => row.original.currentUnitNo ?? <span className="text-muted-foreground">None</span>,
   },
   { accessorKey: "phone", header: "Phone" },
   { accessorKey: "email", header: "Email" },
-  { accessorKey: "nationalId", header: "National ID" },
+  { accessorKey: "idNumber", header: "NIC or passport" },
   {
     accessorKey: "status",
     header: "Status",
@@ -42,7 +42,7 @@ export function TenantsTable() {
           label: "Status",
           options: [
             { label: "Active", value: "ACTIVE" },
-            { label: "Notice given", value: "NOTICE" },
+            { label: "Prospect", value: "PROSPECT" },
             { label: "Former", value: "FORMER" },
           ],
         },

@@ -1,65 +1,33 @@
-import { createMockApi } from "@/mocks/api";
-import { http, USE_MOCKS } from "./http";
-import type {
-  DashboardSummary,
-  ForgotPasswordRequest,
-  Invoice,
-  ListParams,
-  LoginRequest,
-  LoginResponse,
-  Paginated,
-  Tenant,
-  Unit,
-  User,
-} from "./types";
-
-export * from "./types";
-export { ApiError, getStoredToken, storeToken, clearToken, USE_MOCKS } from "./http";
-
 /**
- * The only way the UI talks to the backend. Each method maps to one REST
- * endpoint documented in docs/api-contract.md.
+ * The only way the UI talks to the backend. Import services from here:
+ * `import { unitsApi, invoicesApi } from "@/lib/api"`.
+ * Each service method maps to one endpoint under /api/v1, see docs/api-contract.md.
  */
-export interface RmsApi {
-  auth: {
-    login(request: LoginRequest): Promise<LoginResponse>;
-    me(): Promise<User>;
-    forgotPassword(request: ForgotPasswordRequest): Promise<void>;
-  };
-  dashboard: {
-    summary(): Promise<DashboardSummary>;
-  };
-  units: {
-    list(params?: ListParams): Promise<Paginated<Unit>>;
-  };
-  tenants: {
-    list(params?: ListParams): Promise<Paginated<Tenant>>;
-  };
-  invoices: {
-    list(params?: ListParams): Promise<Paginated<Invoice>>;
-  };
-}
+export * from "./types";
+export { ApiError, errorMessage } from "./errors";
+export { client, saveFile, setUnauthorizedHandler, USE_MOCKS, API_ORIGIN, API_PREFIX } from "./client";
+export type { DownloadedFile } from "./client";
+export { getStoredToken, storeToken, clearToken } from "./token";
+export { ALL_ROWS, MAX_PAGE_SIZE, buildQueryString, toSearchParams } from "./query";
 
-function createHttpApi(): RmsApi {
-  return {
-    auth: {
-      login: (request) => http.post<LoginResponse>("/auth/login", request),
-      me: () => http.get<User>("/auth/me"),
-      forgotPassword: (request) => http.post<void>("/auth/forgot-password", request),
-    },
-    dashboard: {
-      summary: () => http.get<DashboardSummary>("/dashboard/summary"),
-    },
-    units: {
-      list: (params) => http.get<Paginated<Unit>>("/units", { ...params }),
-    },
-    tenants: {
-      list: (params) => http.get<Paginated<Tenant>>("/tenants", { ...params }),
-    },
-    invoices: {
-      list: (params) => http.get<Paginated<Invoice>>("/invoices", { ...params }),
-    },
-  };
-}
-
-export const api: RmsApi = USE_MOCKS ? createMockApi() : createHttpApi();
+export * from "./services/audit-logs";
+export * from "./services/auth";
+export * from "./services/dashboard";
+export * from "./services/expenses";
+export * from "./services/inspections";
+export * from "./services/inventory";
+export * from "./services/invoices";
+export * from "./services/leases";
+export * from "./services/maintenance";
+export * from "./services/notifications";
+export * from "./services/payments";
+export * from "./services/penalties";
+export * from "./services/properties";
+export * from "./services/receipts";
+export * from "./services/rent-revisions";
+export * from "./services/reports";
+export * from "./services/settings";
+export * from "./services/settlements";
+export * from "./services/tenants";
+export * from "./services/units";
+export * from "./services/users";

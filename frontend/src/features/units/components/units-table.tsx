@@ -4,17 +4,28 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { MoneyText } from "@/components/common/money-text";
 import { DataTable } from "@/components/common/data-table";
 import { StatusBadge } from "@/components/common/status-badge";
-import type { Unit } from "@/lib/api/types";
+import type { Unit, UnitType } from "@/lib/api/types";
 import { useUnits } from "../hooks/use-units";
+
+const TYPE_LABELS: Record<UnitType, string> = {
+  STUDIO: "Studio",
+  ONE_BED: "1 bedroom",
+  TWO_BED: "2 bedroom",
+  THREE_BED: "3 bedroom",
+};
 
 const columns: ColumnDef<Unit, unknown>[] = [
   {
-    accessorKey: "code",
+    accessorKey: "unitNo",
     header: "Unit",
     enableHiding: false,
-    cell: ({ row }) => <span className="font-semibold">{row.original.code}</span>,
+    cell: ({ row }) => <span className="font-semibold">{row.original.unitNo}</span>,
   },
-  { accessorKey: "block", header: "Block" },
+  {
+    accessorKey: "type",
+    header: "Type",
+    cell: ({ row }) => TYPE_LABELS[row.original.type],
+  },
   { accessorKey: "floor", header: "Floor" },
   { accessorKey: "bedrooms", header: "Bedrooms" },
   {
@@ -23,9 +34,9 @@ const columns: ColumnDef<Unit, unknown>[] = [
     cell: ({ row }) => <StatusBadge status={row.original.status} />,
   },
   {
-    accessorKey: "monthlyRentCents",
+    accessorKey: "baseRentCents",
     header: "Monthly rent",
-    cell: ({ row }) => <MoneyText cents={row.original.monthlyRentCents} />,
+    cell: ({ row }) => <MoneyText cents={row.original.baseRentCents} />,
   },
 ];
 
@@ -36,7 +47,7 @@ export function UnitsTable() {
       columns={columns}
       data={data?.items ?? []}
       isLoading={isLoading}
-      searchPlaceholder="Search by unit or block"
+      searchPlaceholder="Search by unit or tenant"
       filters={[
         {
           columnId: "status",
@@ -45,7 +56,6 @@ export function UnitsTable() {
             { label: "Occupied", value: "OCCUPIED" },
             { label: "Vacant", value: "VACANT" },
             { label: "Maintenance", value: "MAINTENANCE" },
-            { label: "Reserved", value: "RESERVED" },
           ],
         },
       ]}
