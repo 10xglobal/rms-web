@@ -4,6 +4,9 @@ export {
   ROLE_LABELS,
   canAccessPath,
   findNavTrail,
+  mobileTabsForRole,
+  moreItemsForRole,
   navForRole,
+  type MobileTab,
   type NavItem,
 } from "./navigation";

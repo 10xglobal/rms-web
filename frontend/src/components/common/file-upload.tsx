@@ -10,6 +10,8 @@ export interface FileUploadProps {
   /** Same format as the input accept attribute, for example "image/*,.pdf". */
   accept?: string;
   multiple?: boolean;
+  /** Opens the camera directly on phones. Use with accept="image/*" for inspection and job photos. */
+  capture?: "environment" | "user";
   maxSizeMb?: number;
   className?: string;
 }
@@ -38,6 +40,7 @@ export function FileUpload({
   onChange,
   accept,
   multiple = true,
+  capture,
   maxSizeMb = 10,
   className,
 }: FileUploadProps) {
@@ -82,7 +85,7 @@ export function FileUpload({
           addFiles(e.dataTransfer.files);
         }}
         className={cn(
-          "flex cursor-pointer flex-col items-center gap-2 rounded-2xl border-2 border-dashed px-6 py-8 text-center transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40",
+          "flex min-h-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed px-6 py-8 text-center transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40",
           dragging ? "border-info bg-info-soft" : "border-input bg-card hover:bg-muted/50",
         )}
       >
@@ -90,7 +93,8 @@ export function FileUpload({
           <UploadCloud className="size-5" />
         </span>
         <p className="text-sm font-medium">
-          Drag and drop files here, or <span className="text-info">browse</span>
+          <span className="hidden md:inline">Drag and drop files here, or </span>
+          <span className="text-info">{capture ? "Take a photo or browse" : "Browse files"}</span>
         </p>
         <p className="text-xs text-muted-foreground">Up to {maxSizeMb} MB each</p>
         <input
@@ -98,6 +102,7 @@ export function FileUpload({
           type="file"
           hidden
           accept={accept}
+          capture={capture}
           multiple={multiple}
           onChange={(e) => {
             if (e.target.files) addFiles(e.target.files);

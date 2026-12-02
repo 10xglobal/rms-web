@@ -15,13 +15,15 @@ import {
 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
+import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/common/empty-state";
 import { KpiCard } from "@/components/common/kpi-card";
 import { MoneyText } from "@/components/common/money-text";
 import { PageHeader } from "@/components/common/page-header";
 import { CardSkeleton, KpiCardSkeleton } from "@/components/common/skeletons";
 import type { DashboardSummary, Role } from "@/lib/api/types";
-import { cn, formatMoney } from "@/lib/utils";
+import { cn, formatDate, formatMoney, nowInColombo } from "@/lib/utils";
 import { useDashboardSummary } from "../hooks/use-dashboard-summary";
 import { DEFAULT_RANGE, rangeFor, rangeLabel, type RangeId } from "../lib/range";
 import {
@@ -39,6 +41,67 @@ interface DashboardOverviewProps {
   role: Role;
 }
 
+function greeting(): string {
+  const hour = nowInColombo().getHours();
+  if (hour < 12) return "Good morning";
+  if (hour < 18) return "Good afternoon";
+  return "Good evening";
+}
+
+/** Phone only header: greeting, the featured collections figure and the period selector. */
+function MobileHero({
+  firstName,
+  data,
+  rangeId,
+  onRangeChange,
+}: {
+  firstName: string;
+  data?: DashboardSummary;
+  rangeId: RangeId;
+  onRangeChange: (id: RangeId) => void;
+}) {
+  const collections = data?.collections;
+  return (
+    <section className="relative overflow-hidden rounded-3xl bg-navy-800 p-5 text-white shadow-soft md:hidden">
+      <div className="pointer-events-none absolute -top-16 -right-12 size-44 rounded-full bg-amber-500/15" />
+      <div className="relative">
+        <p className="text-sm text-white/70">{formatDate(new Date())}</p>
+        <h1 className="mt-0.5 text-xl font-bold text-white!">
+          {greeting()}
+          {firstName ? `, ${firstName}` : ""}
+        </h1>
+
+        <p className="mt-5 text-xs font-medium text-white/70">Collected this month</p>
+        {collections ? (
+          <>
+            <p className="tabular mt-1 text-3xl font-bold text-amber-500">
+              <MoneyText cents={collections.collectedCents} />
+            </p>
+            <Progress
+              value={collections.collectionRatePct}
+              tone="amber"
+              className="mt-3 h-2 bg-white/15"
+              aria-label="Collection rate"
+            />
+            <p className="mt-2 text-xs text-white/70">
+              {collections.collectionRatePct}% of {formatMoney(collections.billedCents)} billed
+            </p>
+          </>
+        ) : (
+          <div className="mt-2 space-y-3">
+            <Skeleton className="h-9 w-48 bg-white/15" />
+            <Skeleton className="h-2 w-full bg-white/15" />
+          </div>
+        )}
+
+        <div className="mt-4">
+          <DateRangeFilter value={rangeId} onChange={onRangeChange} />
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export function DashboardOverview({ firstName, role }: DashboardOverviewProps) {
   const [rangeId, setRangeId] = useState<RangeId>(DEFAULT_RANGE);
   const range = useMemo(() => rangeFor(rangeId), [rangeId]);
@@ -46,12 +109,14 @@ export function DashboardOverview({ firstName, role }: DashboardOverviewProps) {
 
   return (
     <>
+      <MobileHero firstName={firstName} data={data} rangeId={rangeId} onRangeChange={setRangeId} />
       <PageHeader
-        title={`Good day, ${firstName}`}
+        className="hidden md:flex"
+        title={`${greeting()}, ${firstName}`}
         description="Here is how the complex is doing today."
         actions={<DateRangeFilter value={rangeId} onChange={setRangeId} />}
       />
-      <div className="space-y-6">
+      <div className="mt-4 space-y-4 md:mt-0 md:space-y-6">
         <QuickActions role={role} />
         {isLoading ? (
           <DashboardSkeleton />
@@ -67,7 +132,7 @@ export function DashboardOverview({ firstName, role }: DashboardOverviewProps) {
           </Card>
         ) : (
           <div
-            className={cn("space-y-6 transition-opacity", isFetching && "opacity-60")}
+            className={cn("space-y-4 transition-opacity md:space-y-6", isFetching && "opacity-60")}
             aria-busy={isFetching}
           >
             <DashboardContent data={data} rangeText={rangeLabel(rangeId)} />
@@ -77,6 +142,11 @@ export function DashboardOverview({ firstName, role }: DashboardOverviewProps) {
     </>
   );
 }
+
+/** Phones scroll the KPI cards sideways, tablets and desktops show a grid. */
+const KPI_ROW =
+  "no-scrollbar -mx-4 flex scroll-px-4 snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 md:mx-0 md:grid md:grid-cols-2 md:gap-4 xl:grid-cols-4 md:overflow-visible md:px-0 md:pb-0";
+const KPI_CARD = "w-44 shrink-0 snap-start md:w-auto";
 
 function DashboardContent({ data, rangeText }: { data: DashboardSummary; rangeText: string }) {
   const { units, collections, outstanding } = data;
@@ -89,29 +159,51 @@ function DashboardContent({ data, rangeText }: { data: DashboardSummary; rangeTe
 
   return (
     <>
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        <KpiCard label="Total units" value={units.total} icon={Building2} tone="navy" />
-        <KpiCard label="Occupied" value={units.occupied} icon={Home} tone="green" />
+      <div className={KPI_ROW}>
+        <KpiCard
+          label="Total units"
+          value={units.total}
+          icon={Building2}
+          tone="navy"
+          className={KPI_CARD}
+        />
+        <KpiCard
+          label="Occupied"
+          value={units.occupied}
+          icon={Home}
+          tone="green"
+          className={KPI_CARD}
+        />
         <KpiCard
           label="Vacant"
           value={units.vacant}
           icon={DoorOpen}
           tone="blue"
           hint={units.maintenance > 0 ? `${units.maintenance} under maintenance` : undefined}
+          className={KPI_CARD}
         />
-        <KpiCard label="Occupancy" value={`${units.occupancyPct}%`} icon={Percent} tone="amber" />
+        <KpiCard
+          label="Occupancy"
+          value={`${units.occupancyPct}%`}
+          icon={Percent}
+          tone="amber"
+          className={KPI_CARD}
+        />
+        {/* On phones this figure is the featured number in the hero above. */}
         <KpiCard
           label="Collected this month"
           value={<MoneyText cents={collections.collectedCents} />}
           icon={Wallet}
           tone="green"
           hint={`${collections.collectionRatePct}% of ${formatMoney(collections.billedCents)} billed`}
+          className="hidden md:flex"
         />
         <KpiCard
           label="Outstanding balance"
           value={<MoneyText cents={outstanding.totalCents} />}
           icon={Scale}
           tone="orange"
+          className={KPI_CARD}
         />
         <KpiCard
           label="Overdue invoices"
@@ -119,16 +211,18 @@ function DashboardContent({ data, rangeText }: { data: DashboardSummary; rangeTe
           icon={FileWarning}
           tone="red"
           hint={formatMoney(outstanding.overdueCents)}
+          className={KPI_CARD}
         />
         <KpiCard
           label="Penalties this month"
           value={<MoneyText cents={outstanding.penaltiesThisMonthCents} />}
           icon={Gavel}
           tone="purple"
+          className={KPI_CARD}
         />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3 [&>*]:min-w-0">
+      <div className="grid gap-4 md:gap-6 lg:grid-cols-3 [&>*]:min-w-0">
         <Card className="lg:col-span-2">
           <CardHeader>
             <div>
@@ -136,7 +230,7 @@ function DashboardContent({ data, rangeText }: { data: DashboardSummary; rangeTe
               <CardDescription>Billed versus collected, {rangeText}</CardDescription>
             </div>
           </CardHeader>
-          <CardContent>
+          <CardContent className="px-2 sm:px-5">
             {hasCollections ? (
               <CollectionsChart data={data.monthlyCollections} />
             ) : (
@@ -179,7 +273,7 @@ function DashboardContent({ data, rangeText }: { data: DashboardSummary; rangeTe
         </Card>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3 [&>*]:min-w-0">
+      <div className="grid gap-4 md:gap-6 lg:grid-cols-3 [&>*]:min-w-0">
         <Card className="lg:col-span-2">
           <CardHeader>
             <div>
@@ -187,7 +281,7 @@ function DashboardContent({ data, rangeText }: { data: DashboardSummary; rangeTe
               <CardDescription>Cash received and money spent, {rangeText}</CardDescription>
             </div>
           </CardHeader>
-          <CardContent>
+          <CardContent className="px-2 sm:px-5">
             {hasIncomeExpense ? (
               <IncomeExpenseChart data={data.monthlyIncomeExpense} />
             ) : (
@@ -203,7 +297,7 @@ function DashboardContent({ data, rangeText }: { data: DashboardSummary; rangeTe
         <ExpiringLeasesCard data={data.expiringLeases} />
       </div>
 
-      <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3 [&>*]:min-w-0">
+      <div className="grid gap-4 md:grid-cols-2 md:gap-6 xl:grid-cols-3 [&>*]:min-w-0">
         <TopOverdueCard tenants={data.topOverdueTenants} />
         <RecentPaymentsCard payments={data.recentPayments} />
         <OpenMaintenanceCard jobs={data.openMaintenance} totalOpen={data.openMaintenanceJobs} />
@@ -214,28 +308,24 @@ function DashboardContent({ data, rangeText }: { data: DashboardSummary; rangeTe
 
 function DashboardSkeleton() {
   return (
-    <div className="space-y-6" aria-busy="true" aria-label="Loading dashboard">
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        {Array.from({ length: 8 }, (_, i) => (
-          <KpiCardSkeleton key={i} />
+    <div className="space-y-4 md:space-y-6" aria-busy="true" aria-label="Loading dashboard">
+      <div className={KPI_ROW}>
+        {Array.from({ length: 7 }, (_, i) => (
+          <div key={i} className={KPI_CARD}>
+            <KpiCardSkeleton />
+          </div>
         ))}
       </div>
-      <div className="grid gap-6 lg:grid-cols-3 [&>*]:min-w-0">
+      <div className="grid gap-4 md:gap-6 lg:grid-cols-3 [&>*]:min-w-0">
         <div className="lg:col-span-2">
-          <CardSkeleton height="h-64" />
+          <CardSkeleton height="h-44 md:h-64" />
         </div>
-        <CardSkeleton height="h-64" />
+        <CardSkeleton height="h-44 md:h-64" />
       </div>
-      <div className="grid gap-6 lg:grid-cols-3 [&>*]:min-w-0">
-        <div className="lg:col-span-2">
-          <CardSkeleton height="h-64" />
-        </div>
-        <CardSkeleton height="h-64" />
-      </div>
-      <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3 [&>*]:min-w-0">
-        <CardSkeleton height="h-56" />
-        <CardSkeleton height="h-56" />
-        <CardSkeleton height="h-56" />
+      <div className="grid gap-4 md:grid-cols-2 md:gap-6 xl:grid-cols-3 [&>*]:min-w-0">
+        <CardSkeleton height="h-40 md:h-56" />
+        <CardSkeleton height="h-40 md:h-56" />
+        <CardSkeleton height="h-40 md:h-56" />
       </div>
     </div>
   );
