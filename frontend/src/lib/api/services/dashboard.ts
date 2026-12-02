@@ -1,8 +1,6 @@
 import { client } from "../client";
-import type {
-  DashboardSummary,
-} from "../types";
+import type { DashboardQuery, DashboardSummary } from "../types";
 
 export const dashboardApi = {
-  summary: () => client.get<DashboardSummary>("/dashboard/summary"),
+  summary: (query?: DashboardQuery) => client.get<DashboardSummary>("/dashboard/summary", query),
 };

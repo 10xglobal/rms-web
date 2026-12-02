@@ -35,7 +35,7 @@ export function KpiCard({
       <div className="min-w-0">
         <p className="text-xs font-medium text-muted-foreground sm:text-sm">{label}</p>
         <div className="mt-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-          <p className="tabular text-xl font-bold text-navy-800 sm:text-2xl">{value}</p>
+          <p className="tabular text-lg font-bold text-navy-800 sm:text-xl">{value}</p>
           {delta !== undefined && (
             <span
               className={cn(

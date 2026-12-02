@@ -8,10 +8,20 @@ import type {
   Id,
   IsoDate,
   MonthlyCollection,
+  MonthlyIncomeExpense,
+  OverdueTenant,
   ProfitLossReport,
   TenantStatementReport,
 } from "@/lib/api/types";
-import { addPeriods, dateOf, diffDays, firstOfMonth, lastOfMonth, monthOf, nowColombo } from "../util/dates";
+import {
+  addPeriods,
+  dateOf,
+  diffDays,
+  firstOfMonth,
+  lastOfMonth,
+  monthOf,
+  nowColombo,
+} from "../util/dates";
 import type { Db } from "./db";
 import { leaseBalance, mustFind, syncInvoice } from "./engine";
 import { formatMoney } from "@/lib/utils/money";
@@ -54,8 +64,20 @@ function collectedInMonth(db: Db, month: string): Cents {
     .reduce((sum, p) => sum + p.amountCents, 0);
 }
 
-export function dashboardSummary(db: Db, today: IsoDate): DashboardSummary {
+const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
+const PRIORITY_RANK = { URGENT: 0, HIGH: 1, MEDIUM: 2, LOW: 3 } as const;
+
+export function dashboardSummary(
+  db: Db,
+  today: IsoDate,
+  range: { from?: string | null; to?: string | null } = {},
+): DashboardSummary {
   const month = monthOf(today);
+  let to = range.to && MONTH_RE.test(range.to) ? range.to : month;
+  let from = range.from && MONTH_RE.test(range.from) ? range.from : addPeriods(to, -11);
+  if (from > to) [from, to] = [to, from];
+  const monthCount = Math.min(36, diffMonths(to, from) + 1);
+  from = addPeriods(to, -(monthCount - 1));
   const occupied = db.units.filter((u) => u.status === "OCCUPIED").length;
   const vacant = db.units.filter((u) => u.status === "VACANT").length;
   const maintenance = db.units.filter((u) => u.status === "MAINTENANCE").length;
@@ -75,7 +97,8 @@ export function dashboardSummary(db: Db, today: IsoDate): DashboardSummary {
   const overdue = db.invoices.filter((i) => i.status === "OVERDUE" && i.type !== "PENALTY");
 
   const active = db.leases.filter((l) => l.status === "ACTIVE");
-  const within = (days: number) => active.filter((l) => l.daysToExpiry >= 0 && l.daysToExpiry <= days);
+  const within = (days: number) =>
+    active.filter((l) => l.daysToExpiry >= 0 && l.daysToExpiry <= days);
   const upcoming = within(90)
     .sort((a, b) => a.daysToExpiry - b.daysToExpiry)
     .slice(0, 10)
@@ -87,13 +110,40 @@ export function dashboardSummary(db: Db, today: IsoDate): DashboardSummary {
       daysToExpiry: l.daysToExpiry,
     }));
 
-  const monthlyCollections: MonthlyCollection[] = Array.from({ length: 12 }, (_, i) => {
-    const m = addPeriods(month, i - 11);
-    return { month: m, billedCents: billedInMonth(db, m), collectedCents: collectedInMonth(db, m) };
-  });
+  const months = Array.from({ length: monthCount }, (_, i) => addPeriods(from, i));
+  const monthlyCollections: MonthlyCollection[] = months.map((m) => ({
+    month: m,
+    billedCents: billedInMonth(db, m),
+    collectedCents: collectedInMonth(db, m),
+  }));
+  const monthlyIncomeExpense: MonthlyIncomeExpense[] = months.map((m) => ({
+    month: m,
+    incomeCents: incomeForMonth(db, m).totalCents,
+    expensesCents: expensesForRange(db, firstOfMonth(m), lastOfMonth(m)).total,
+  }));
+
+  const recentPayments = db.payments
+    .filter(
+      (p) =>
+        p.method !== "DEPOSIT_ADJUSTMENT" &&
+        monthOf(dateOf(p.paidAt)) >= from &&
+        monthOf(dateOf(p.paidAt)) <= to,
+    )
+    .sort((a, b) => b.paidAt.localeCompare(a.paidAt))
+    .slice(0, 5);
+
+  const openMaintenance = db.jobs
+    .filter((j) => j.status !== "COMPLETED" && j.status !== "CANCELLED")
+    .sort(
+      (a, b) =>
+        PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority] ||
+        a.reportedAt.localeCompare(b.reportedAt),
+    )
+    .slice(0, 5);
 
   return {
     asOf: nowColombo(),
+    range: { from, to },
     units: {
       total,
       occupied,
@@ -111,6 +161,9 @@ export function dashboardSummary(db: Db, today: IsoDate): DashboardSummary {
       totalCents: outstandingTotal,
       overdueCents: overdue.reduce((sum, i) => sum + i.balanceCents, 0),
       penaltiesCents: penaltiesTotal,
+      penaltiesThisMonthCents: db.penalties
+        .filter((p) => p.status !== "WAIVED" && monthOf(p.date) === month)
+        .reduce((sum, p) => sum + p.amountCents, 0),
       overdueInvoiceCount: overdue.length,
     },
     expiringLeases: {
@@ -119,10 +172,48 @@ export function dashboardSummary(db: Db, today: IsoDate): DashboardSummary {
       within90: within(90).length,
       upcoming,
     },
-    openMaintenanceJobs: db.jobs.filter((j) => j.status !== "COMPLETED" && j.status !== "CANCELLED").length,
+    openMaintenanceJobs: db.jobs.filter((j) => j.status !== "COMPLETED" && j.status !== "CANCELLED")
+      .length,
+    openMaintenance,
     monthlyCollections,
+    monthlyIncomeExpense,
+    topOverdueTenants: topOverdueTenants(db, today),
+    recentPayments,
     recentActivity: recentActivity(db),
   };
+}
+
+function diffMonths(a: string, b: string): number {
+  const [ay, am] = a.split("-").map(Number);
+  const [by, bm] = b.split("-").map(Number);
+  return (ay - by) * 12 + (am - bm);
+}
+
+function topOverdueTenants(db: Db, today: IsoDate): OverdueTenant[] {
+  const rows: OverdueTenant[] = [];
+  for (const lease of db.leases) {
+    if (!LIVE.has(lease.status)) continue;
+    const overdue = db.invoices.filter(
+      (i) => i.leaseId === lease.id && i.status === "OVERDUE" && i.type !== "PENALTY",
+    );
+    if (overdue.length === 0) continue;
+    const oldest = overdue.reduce(
+      (min, i) => (i.dueDate < min ? i.dueDate : min),
+      overdue[0].dueDate,
+    );
+    const penalties = leaseBalance(db, lease.id).penaltiesDueCents;
+    rows.push({
+      leaseId: lease.id,
+      tenantId: lease.tenantId,
+      tenantName: lease.tenantName,
+      unitNo: lease.unitNo,
+      overdueCents: overdue.reduce((s, i) => s + i.balanceCents, 0) + penalties,
+      overdueInvoiceCount: overdue.length,
+      oldestDueDate: oldest,
+      daysOverdue: diffDays(today, oldest),
+    });
+  }
+  return rows.sort((a, b) => b.overdueCents - a.overdueCents).slice(0, 5);
 }
 
 function recentActivity(db: Db): ActivityItem[] {
@@ -166,7 +257,12 @@ function recentActivity(db: Db): ActivityItem[] {
   return items.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 8);
 }
 
-export function tenantStatement(db: Db, leaseId: Id, from: IsoDate, to: IsoDate): TenantStatementReport {
+export function tenantStatement(
+  db: Db,
+  leaseId: Id,
+  from: IsoDate,
+  to: IsoDate,
+): TenantStatementReport {
   const lease = mustFind(db.leases, leaseId, "Lease");
   const tenant = mustFind(db.tenants, lease.tenantId, "Tenant");
   const all = db.ledger.filter((e) => e.leaseId === leaseId);
@@ -206,14 +302,23 @@ function incomeForMonth(db: Db, month: string) {
     else if (invoice?.type === "MAINTENANCE") maintenanceCents += a.amountCents;
     else penaltiesCents += a.amountCents;
   }
-  return { rentCents, maintenanceCents, penaltiesCents, totalCents: rentCents + maintenanceCents + penaltiesCents };
+  return {
+    rentCents,
+    maintenanceCents,
+    penaltiesCents,
+    totalCents: rentCents + maintenanceCents + penaltiesCents,
+  };
 }
 
 function expensesForRange(db: Db, from: IsoDate, to: IsoDate) {
   const byCategory = new Map<Id, { categoryId: Id; categoryName: string; amountCents: Cents }>();
   for (const e of db.expenses) {
     if (e.date < from || e.date > to) continue;
-    const row = byCategory.get(e.categoryId) ?? { categoryId: e.categoryId, categoryName: e.categoryName, amountCents: 0 };
+    const row = byCategory.get(e.categoryId) ?? {
+      categoryId: e.categoryId,
+      categoryName: e.categoryName,
+      amountCents: 0,
+    };
     row.amountCents += e.amountCents;
     byCategory.set(e.categoryId, row);
   }
@@ -279,7 +384,11 @@ export function arrearsReport(db: Db, today: IsoDate): ArrearsReport {
     }
     row.penaltiesCents = leaseBalance(db, lease.id).penaltiesDueCents;
     row.totalCents =
-      row.currentCents + row.days1to30Cents + row.days31to60Cents + row.days61PlusCents + row.penaltiesCents;
+      row.currentCents +
+      row.days1to30Cents +
+      row.days31to60Cents +
+      row.days61PlusCents +
+      row.penaltiesCents;
     if (row.totalCents > 0) rows.push(row);
   }
   rows.sort((a, b) => b.totalCents - a.totalCents);
