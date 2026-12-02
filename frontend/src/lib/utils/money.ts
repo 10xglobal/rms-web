@@ -3,7 +3,9 @@
  * money: convert user input with `parseMoneyToCents` and do arithmetic on cents.
  */
 
-export type Cents = number;
+import type { Cents } from "@/lib/api/types";
+
+export type { Cents };
 
 const CURRENCY_PREFIX = "Rs.";
 

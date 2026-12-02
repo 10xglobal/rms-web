@@ -8,7 +8,7 @@ import { ArrowLeft, CheckCircle2, Loader2, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { api } from "@/lib/api";
+import { authApi } from "@/lib/api";
 import { forgotPasswordSchema, type ForgotPasswordValues } from "../schemas/login";
 
 export function ForgotPasswordForm() {
@@ -23,7 +23,7 @@ export function ForgotPasswordForm() {
   });
 
   async function onSubmit(values: ForgotPasswordValues) {
-    await api.auth.forgotPassword(values);
+    await authApi.forgotPassword(values);
     setSentTo(values.email);
   }
 

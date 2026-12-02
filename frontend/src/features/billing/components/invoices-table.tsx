@@ -16,7 +16,7 @@ const columns: ColumnDef<Invoice, unknown>[] = [
     cell: ({ row }) => <span className="font-semibold">{row.original.number}</span>,
   },
   { accessorKey: "tenantName", header: "Tenant" },
-  { accessorKey: "unitCode", header: "Unit" },
+  { accessorKey: "unitNo", header: "Unit" },
   {
     accessorKey: "dueDate",
     header: "Due date",
@@ -57,6 +57,7 @@ export function InvoicesTable() {
             { label: "Partly paid", value: "PARTLY_PAID" },
             { label: "Paid", value: "PAID" },
             { label: "Overdue", value: "OVERDUE" },
+            { label: "Void", value: "VOID" },
           ],
         },
       ]}
