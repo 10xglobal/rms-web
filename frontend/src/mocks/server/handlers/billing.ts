@@ -13,7 +13,17 @@ import {
 } from "../../domain/engine";
 import { formatMoney } from "@/lib/utils/money";
 import { SA, SA_AC, SA_MG_AC_TN } from "../access";
-import { assertLeaseAccess, cents, created, inRange, isoDate, pdfResponse, respondList, route, scopedLeaseIds } from "../http";
+import {
+  assertLeaseAccess,
+  cents,
+  created,
+  inRange,
+  isoDate,
+  pdfResponse,
+  respondList,
+  route,
+  scopedLeaseIds,
+} from "../http";
 
 const createInvoiceBody = z.object({
   leaseId: z.string().min(1),
@@ -22,13 +32,19 @@ const createInvoiceBody = z.object({
   amountCents: cents.refine((v) => v > 0, "Amount must be above zero"),
   issueDate: isoDate,
   dueDate: isoDate,
-  period: z.string().regex(/^\d{4}-\d{2}$/).nullable().optional(),
+  period: z
+    .string()
+    .regex(/^\d{4}-\d{2}$/)
+    .nullable()
+    .optional(),
 });
 
 const createPaymentBody = z.object({
   leaseId: z.string().min(1),
   amountCents: cents.refine((v) => v > 0, "Amount must be above zero"),
-  method: z.enum(PAYMENT_METHODS).refine((m) => m !== "DEPOSIT_ADJUSTMENT", "Deposit adjustments are created by settlements"),
+  method: z
+    .enum(PAYMENT_METHODS)
+    .refine((m) => m !== "DEPOSIT_ADJUSTMENT", "Deposit adjustments are created by settlements"),
   reference: z.string().nullable().optional(),
   paidAt: z.string().optional(),
   allocationMode: z.enum(["AUTO", "MANUAL"]),
@@ -54,7 +70,9 @@ export const billingHandlers = [
     const own = scopedLeaseIds(ctx);
     const q = ctx.query;
     const unitId = q.get("unitId");
-    const unitLeaseIds = unitId ? new Set(ctx.db.leases.filter((l) => l.unitId === unitId).map((l) => l.id)) : null;
+    const unitLeaseIds = unitId
+      ? new Set(ctx.db.leases.filter((l) => l.unitId === unitId).map((l) => l.id))
+      : null;
     const items = ctx.db.invoices.filter(
       (i) =>
         (!own || own.has(i.leaseId)) &&
@@ -66,7 +84,10 @@ export const billingHandlers = [
         (!q.get("period") || i.period === q.get("period")) &&
         inRange(i.dueDate, q.get("dueFrom"), q.get("dueTo")),
     );
-    return respondList(ctx, items, { search: (i) => [i.number, i.tenantName, i.unitNo, i.description], defaultSort: "-dueDate" });
+    return respondList(ctx, items, {
+      search: (i) => [i.number, i.tenantName, i.unitNo, i.description],
+      defaultSort: "-dueDate",
+    });
   }),
   route("get", "/invoices/:id", SA_MG_AC_TN, (ctx): InvoiceDetail => {
     const invoice = mustFind(ctx.db.invoices, ctx.params.id, "Invoice");
@@ -80,13 +101,19 @@ export const billingHandlers = [
   route("post", "/invoices", SA_AC, async (ctx) => {
     const body = await ctx.json(createInvoiceBody);
     const lease = mustFind(ctx.db.leases, body.leaseId, "Lease");
-    if (body.dueDate < body.issueDate) throw invalid("The due date is before the issue date", { dueDate: ["Choose a later date"] });
+    if (body.dueDate < body.issueDate)
+      throw invalid("The due date is before the issue date", { dueDate: ["Choose a later date"] });
     const invoice = createInvoice(ctx.db, lease, body, ctx.today, false);
-    ctx.audit("CREATE", "Invoice", invoice.id, { number: invoice.number, amountCents: invoice.amountCents });
+    ctx.audit("CREATE", "Invoice", invoice.id, {
+      number: invoice.number,
+      amountCents: invoice.amountCents,
+    });
     return created(invoice);
   }),
   route("post", "/invoices/generate", SA_AC, async (ctx) => {
-    const body = await ctx.json(z.object({ period: z.string().regex(/^\d{4}-\d{2}$/, "Use the format YYYY-MM") }));
+    const body = await ctx.json(
+      z.object({ period: z.string().regex(/^\d{4}-\d{2}$/, "Use the format YYYY-MM") }),
+    );
     const { created: made, skipped } = generateInvoices(ctx.db, body.period, ctx.today, ctx.today);
     ctx.audit("CREATE", "Invoice", null, { period: body.period, created: made.length, skipped });
     return { period: body.period, created: made.length, skipped };
@@ -137,7 +164,10 @@ export const billingHandlers = [
         (!q.get("method") || p.method === q.get("method")) &&
         inRange(p.paidAt, q.get("from"), q.get("to")),
     );
-    return respondList(ctx, items, { search: (p) => [p.tenantName, p.unitNo, p.reference], defaultSort: "-paidAt" });
+    return respondList(ctx, items, {
+      search: (p) => [p.tenantName, p.unitNo, p.reference],
+      defaultSort: "-paidAt",
+    });
   }),
   route("get", "/payments/:id", SA_MG_AC_TN, (ctx) => {
     const payment = mustFind(ctx.db.payments, ctx.params.id, "Payment");
@@ -147,7 +177,9 @@ export const billingHandlers = [
   route("post", "/payments", SA_AC, async (ctx) => {
     const body = await ctx.json(createPaymentBody);
     if (body.allocationMode === "MANUAL" && !body.allocations?.length) {
-      throw invalid("Choose what this payment covers", { allocations: ["Add at least one allocation"] });
+      throw invalid("Choose what this payment covers", {
+        allocations: ["Add at least one allocation"],
+      });
     }
     const result = recordPayment(ctx.db, {
       leaseId: body.leaseId,
@@ -159,7 +191,10 @@ export const billingHandlers = [
       allocations: body.allocations,
       recordedBy: { id: ctx.user?.id ?? "", name: ctx.user?.name ?? "" },
     });
-    ctx.audit("PAYMENT", "Payment", result.payment.id, { amountCents: body.amountCents, method: body.method });
+    ctx.audit("PAYMENT", "Payment", result.payment.id, {
+      amountCents: body.amountCents,
+      method: body.method,
+    });
     return created(result);
   }),
 
@@ -175,7 +210,10 @@ export const billingHandlers = [
           ctx.db.leases.find((l) => l.id === r.leaseId)?.tenantId === q.get("tenantId")) &&
         inRange(r.issuedAt, q.get("from"), q.get("to")),
     );
-    return respondList(ctx, items, { search: (r) => [r.number, r.tenantName, r.unitNo], defaultSort: "-issuedAt" });
+    return respondList(ctx, items, {
+      search: (r) => [r.number, r.tenantName, r.unitNo],
+      defaultSort: "-issuedAt",
+    });
   }),
   route("get", "/receipts/:id", SA_MG_AC_TN, (ctx) => {
     const receipt = mustFind(ctx.db.receipts, ctx.params.id, "Receipt");
@@ -205,7 +243,9 @@ export const billingHandlers = [
     const own = scopedLeaseIds(ctx);
     const q = ctx.query;
     const tenantId = q.get("tenantId");
-    const leaseIds = tenantId ? new Set(ctx.db.leases.filter((l) => l.tenantId === tenantId).map((l) => l.id)) : null;
+    const leaseIds = tenantId
+      ? new Set(ctx.db.leases.filter((l) => l.tenantId === tenantId).map((l) => l.id))
+      : null;
     const items = ctx.db.penalties.filter(
       (p) =>
         (!own || own.has(p.leaseId)) &&
@@ -215,7 +255,10 @@ export const billingHandlers = [
         (!q.get("status") || p.status === q.get("status")) &&
         inRange(p.date, q.get("from"), q.get("to")),
     );
-    return respondList(ctx, items, { search: (p) => [p.tenantName, p.unitNo, p.invoiceNumber], defaultSort: "-date" });
+    return respondList(ctx, items, {
+      search: (p) => [p.tenantName, p.unitNo, p.invoiceNumber],
+      defaultSort: "-date",
+    });
   }),
   route("get", "/penalties/:id", SA_MG_AC_TN, (ctx) => {
     const penalty = mustFind(ctx.db.penalties, ctx.params.id, "Penalty");
@@ -225,7 +268,13 @@ export const billingHandlers = [
   route("post", "/penalties/:id/waive", SA, async (ctx) => {
     const penalty = mustFind(ctx.db.penalties, ctx.params.id, "Penalty");
     const body = await ctx.json(z.object({ reason: z.string().min(2, "Give a reason") }));
-    const waived = waivePenalty(ctx.db, penalty, body.reason, { id: ctx.user?.id ?? "", name: ctx.user?.name ?? "" }, ctx.now);
+    const waived = waivePenalty(
+      ctx.db,
+      penalty,
+      body.reason,
+      { id: ctx.user?.id ?? "", name: ctx.user?.name ?? "" },
+      ctx.now,
+    );
     ctx.audit("WAIVE", "Penalty", penalty.id, { reason: body.reason });
     return waived;
   }),

@@ -19,7 +19,11 @@ export function usePayments(filters: PaymentFilters = ALL_ROWS) {
 }
 
 export function usePayment(id: Id | undefined) {
-  return useQuery({ queryKey: ["payments", "detail", id], queryFn: () => paymentsApi.get(id as Id), enabled: !!id });
+  return useQuery({
+    queryKey: ["payments", "detail", id],
+    queryFn: () => paymentsApi.get(id as Id),
+    enabled: !!id,
+  });
 }
 
 /** Records a payment. Allocation is AUTO (oldest first) or MANUAL, see CreatePaymentRequest. */

@@ -27,7 +27,14 @@ function readDocRows(): DocRow[] {
     const cells = line.split("|").map((c) => c.trim());
     const [, method, path, roles] = cells;
     if (!/^(GET|POST|PUT|PATCH|DELETE)$/.test(method ?? "")) continue;
-    rows.push({ key: `${method} ${normalize(path)}`, roles: roles.split(",").map((r) => r.trim()).sort().join(",") });
+    rows.push({
+      key: `${method} ${normalize(path)}`,
+      roles: roles
+        .split(",")
+        .map((r) => r.trim())
+        .sort()
+        .join(","),
+    });
   }
   return rows;
 }
@@ -35,7 +42,10 @@ function readDocRows(): DocRow[] {
 function routeRoles(access: (typeof ROUTES)[number]["access"]): string {
   return typeof access === "string"
     ? access
-    : access.map((role) => CODES[role]).sort().join(",");
+    : access
+        .map((role) => CODES[role])
+        .sort()
+        .join(",");
 }
 
 describe("docs/api-contract.md", () => {

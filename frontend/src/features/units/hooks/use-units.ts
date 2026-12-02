@@ -23,7 +23,11 @@ export function useUnits(filters: UnitFilters = ALL_ROWS) {
 }
 
 export function useUnit(id: Id | undefined) {
-  return useQuery({ queryKey: ["units", "detail", id], queryFn: () => unitsApi.get(id as Id), enabled: !!id });
+  return useQuery({
+    queryKey: ["units", "detail", id],
+    queryFn: () => unitsApi.get(id as Id),
+    enabled: !!id,
+  });
 }
 
 export function useCreateUnit() {
@@ -43,7 +47,10 @@ export function useUpdateUnit() {
 }
 
 export function useProperties(query: ListQuery = ALL_ROWS) {
-  return useQuery({ queryKey: ["properties", "list", query], queryFn: () => propertiesApi.list(query) });
+  return useQuery({
+    queryKey: ["properties", "list", query],
+    queryFn: () => propertiesApi.list(query),
+  });
 }
 
 export function useCreateProperty() {
@@ -57,7 +64,8 @@ export function useCreateProperty() {
 export function useUpdateProperty() {
   const invalidate = useInvalidate();
   return useMutation({
-    mutationFn: ({ id, body }: { id: Id; body: UpdatePropertyRequest }) => propertiesApi.update(id, body),
+    mutationFn: ({ id, body }: { id: Id; body: UpdatePropertyRequest }) =>
+      propertiesApi.update(id, body),
     onSuccess: () => invalidate("properties"),
   });
 }

@@ -33,14 +33,18 @@ export function useCreateInventoryItem() {
 export function useUpdateInventoryItem() {
   const invalidate = useInvalidate();
   return useMutation({
-    mutationFn: ({ id, body }: { id: Id; body: UpdateInventoryItemRequest }) => inventoryApi.update(id, body),
+    mutationFn: ({ id, body }: { id: Id; body: UpdateInventoryItemRequest }) =>
+      inventoryApi.update(id, body),
     onSuccess: () => invalidate("inventory"),
   });
 }
 
 export function useRemoveInventoryItem() {
   const invalidate = useInvalidate();
-  return useMutation({ mutationFn: (id: Id) => inventoryApi.remove(id), onSuccess: () => invalidate("inventory") });
+  return useMutation({
+    mutationFn: (id: Id) => inventoryApi.remove(id),
+    onSuccess: () => invalidate("inventory"),
+  });
 }
 
 export function useInspections(filters: InspectionFilters = ALL_ROWS) {
@@ -104,7 +108,8 @@ export function useCompleteInspection() {
 export function useSignInspection() {
   const invalidate = useInvalidate();
   return useMutation({
-    mutationFn: ({ id, body }: { id: Id; body: CreateSignatureRequest }) => inspectionsApi.sign(id, body),
+    mutationFn: ({ id, body }: { id: Id; body: CreateSignatureRequest }) =>
+      inspectionsApi.sign(id, body),
     onSuccess: () => invalidate("inspections"),
   });
 }

@@ -3,14 +3,7 @@
  * can be unit tested and handed to the backend team as worked examples.
  * All money is integer cents and all rates are integer basis points (100 = 1%).
  */
-import type {
-  Bps,
-  Cents,
-  Id,
-  InvoiceStatus,
-  ItemCondition,
-  IsoDate,
-} from "@/lib/api/types";
+import type { Bps, Cents, Id, InvoiceStatus, ItemCondition, IsoDate } from "@/lib/api/types";
 import { diffDays } from "../util/dates";
 
 /** Integer division rounding half up, for non negative values. */
@@ -58,12 +51,17 @@ export interface AllocationResult {
  * 6.4 Payment allocation: oldest first, penalties then rent then maintenance.
  * Charges are ordered by kind, then by date, then by id for a stable result.
  */
-export function allocateOldestFirst(charges: readonly Charge[], paymentCents: Cents): AllocationResult {
+export function allocateOldestFirst(
+  charges: readonly Charge[],
+  paymentCents: Cents,
+): AllocationResult {
   const ordered = [...charges]
     .filter((c) => c.outstandingCents > 0)
     .sort(
       (a, b) =>
-        KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || a.date.localeCompare(b.date) || a.id.localeCompare(b.id),
+        KIND_ORDER[a.kind] - KIND_ORDER[b.kind] ||
+        a.date.localeCompare(b.date) ||
+        a.id.localeCompare(b.id),
     );
   let remaining = paymentCents;
   const allocations: AllocationResult["allocations"] = [];
@@ -146,4 +144,3 @@ export function deriveInvoiceStatus(input: {
   if (input.paidCents > 0) return "PARTLY_PAID";
   return input.sent ? "SENT" : "DRAFT";
 }
-

@@ -24,7 +24,12 @@ function specsFor(unit: Pick<Unit, "bedrooms" | "type">): ItemSpec[] {
     { category: "FITTING", name: "LED light fittings", quantity: 4 + 2 * beds, costRupees: 2500 },
     { category: "FITTING", name: "Curtain rods and rings", quantity: beds + 1, costRupees: 6000 },
     { category: "FIXTURE", name: "Kitchen sink with tap", quantity: 1, costRupees: 28000 },
-    { category: "FIXTURE", name: "Bathroom set (WC, basin, shower)", quantity: bathrooms, costRupees: 85000 },
+    {
+      category: "FIXTURE",
+      name: "Bathroom set (WC, basin, shower)",
+      quantity: bathrooms,
+      costRupees: 85000,
+    },
     { category: "APPLIANCE", name: "Water heater (geyser)", quantity: 1, costRupees: 45000 },
     { category: "APPLIANCE", name: "Refrigerator", quantity: 1, costRupees: 120000 },
     { category: "APPLIANCE", name: "Gas cooker with regulator", quantity: 1, costRupees: 38000 },
@@ -33,7 +38,12 @@ function specsFor(unit: Pick<Unit, "bedrooms" | "type">): ItemSpec[] {
     { category: "FURNITURE", name: "Wardrobe", quantity: beds, costRupees: 70000 },
   ];
   if (unit.type !== "STUDIO") {
-    specs.push({ category: "FURNITURE", name: "Sofa set (3+1+1)", quantity: 1, costRupees: 150000 });
+    specs.push({
+      category: "FURNITURE",
+      name: "Sofa set (3+1+1)",
+      quantity: 1,
+      costRupees: 150000,
+    });
   }
   if (unit.bedrooms >= 2) {
     specs.push(
@@ -61,7 +71,10 @@ function pickCondition(rng: Rng): ItemCondition {
 }
 
 /** Inventory list for one unit, as create requests. */
-export function inventoryFor(unit: Pick<Unit, "id" | "bedrooms" | "type">, rng: Rng): CreateInventoryItemRequest[] {
+export function inventoryFor(
+  unit: Pick<Unit, "id" | "bedrooms" | "type">,
+  rng: Rng,
+): CreateInventoryItemRequest[] {
   return specsFor(unit).map((spec) => {
     const condition = pickCondition(rng);
     return {
@@ -70,7 +83,8 @@ export function inventoryFor(unit: Pick<Unit, "id" | "bedrooms" | "type">, rng: 
       name: spec.name,
       quantity: spec.quantity,
       condition,
-      remarks: condition === "FAIR" || condition === "POOR" || rng.chance(0.1) ? rng.pick(REMARKS) : null,
+      remarks:
+        condition === "FAIR" || condition === "POOR" || rng.chance(0.1) ? rng.pick(REMARKS) : null,
       replacementCostCents: spec.costRupees * 100,
     };
   });

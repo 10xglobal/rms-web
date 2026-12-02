@@ -1,5 +1,11 @@
 import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
-import { ALL_ROWS, settlementsApi, type CreateSignatureRequest, type Id, type SettlementFilters } from "@/lib/api";
+import {
+  ALL_ROWS,
+  settlementsApi,
+  type CreateSignatureRequest,
+  type Id,
+  type SettlementFilters,
+} from "@/lib/api";
 import { MONEY_ROOTS, useInvalidate } from "@/lib/query/invalidate";
 
 export function useSettlements(filters: SettlementFilters = ALL_ROWS) {
@@ -30,7 +36,8 @@ export function useCalculateSettlement() {
 export function useSignSettlement() {
   const invalidate = useInvalidate();
   return useMutation({
-    mutationFn: ({ id, body }: { id: Id; body: CreateSignatureRequest }) => settlementsApi.sign(id, body),
+    mutationFn: ({ id, body }: { id: Id; body: CreateSignatureRequest }) =>
+      settlementsApi.sign(id, body),
     onSuccess: () => invalidate("settlements"),
   });
 }

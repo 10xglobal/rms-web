@@ -111,12 +111,17 @@ const signatureBody = z.object({
 });
 
 /** True when the caller may see the job: staff see all, maintenance their own, tenants their own unit. */
-function canSeeJob(ctx: Ctx, job: { leaseId: string | null; requestedById: string | null; assignedToId: string | null }): boolean {
+function canSeeJob(
+  ctx: Ctx,
+  job: { leaseId: string | null; requestedById: string | null; assignedToId: string | null },
+): boolean {
   const role = ctx.user?.role;
   if (role === "MAINTENANCE") return job.assignedToId === ctx.user?.id;
   if (role === "TENANT") {
     const own = scopedLeaseIds(ctx);
-    return (job.leaseId !== null && own?.has(job.leaseId) === true) || job.requestedById === ctx.user?.id;
+    return (
+      (job.leaseId !== null && own?.has(job.leaseId) === true) || job.requestedById === ctx.user?.id
+    );
   }
   return true;
 }
@@ -133,17 +138,29 @@ function inspectionDetail(ctx: Ctx, id: string): InspectionDetail {
   return {
     ...inspection,
     lines: ctx.db.inspectionLines.filter((l) => l.inspectionId === id),
-    signatures: ctx.db.signatures.filter((s) => s.subjectType === "INSPECTION" && s.subjectId === id),
+    signatures: ctx.db.signatures.filter(
+      (s) => s.subjectType === "INSPECTION" && s.subjectId === id,
+    ),
   };
 }
 
 function settlementDetail(ctx: Ctx, id: string): SettlementDetail {
   const settlement = mustFind(ctx.db.settlements, id, "Settlement");
   assertLeaseAccess(ctx, settlement.leaseId);
-  return { ...settlement, signatures: ctx.db.signatures.filter((s) => s.subjectType === "SETTLEMENT" && s.subjectId === id) };
+  return {
+    ...settlement,
+    signatures: ctx.db.signatures.filter(
+      (s) => s.subjectType === "SETTLEMENT" && s.subjectId === id,
+    ),
+  };
 }
 
-function changeOf(inQty: number, inCond: (typeof ITEM_CONDITIONS)[number], outQty: number, outCond: (typeof ITEM_CONDITIONS)[number]): ComparisonChange {
+function changeOf(
+  inQty: number,
+  inCond: (typeof ITEM_CONDITIONS)[number],
+  outQty: number,
+  outCond: (typeof ITEM_CONDITIONS)[number],
+): ComparisonChange {
   if (outCond === "MISSING" || outQty < inQty) return "MISSING";
   if (outCond === "DAMAGED") return "DAMAGED";
   const delta = conditionRank(outCond) - conditionRank(inCond);
@@ -152,8 +169,12 @@ function changeOf(inQty: number, inCond: (typeof ITEM_CONDITIONS)[number], outQt
 
 function compare(ctx: Ctx, id: string): InspectionComparison {
   const moveOut = mustFind(ctx.db.inspections, id, "Inspection");
-  if (moveOut.type !== "MOVE_OUT") throw invalid("Comparison is only available for move-out inspections");
-  const moveIn = [...ctx.db.inspections].reverse().find((i) => i.leaseId === moveOut.leaseId && i.type === "MOVE_IN") ?? null;
+  if (moveOut.type !== "MOVE_OUT")
+    throw invalid("Comparison is only available for move-out inspections");
+  const moveIn =
+    [...ctx.db.inspections]
+      .reverse()
+      .find((i) => i.leaseId === moveOut.leaseId && i.type === "MOVE_IN") ?? null;
   const inLines = moveIn ? ctx.db.inspectionLines.filter((l) => l.inspectionId === moveIn.id) : [];
   const lines: InspectionComparisonLine[] = ctx.db.inspectionLines
     .filter((l) => l.inspectionId === moveOut.id)
@@ -211,7 +232,10 @@ export const operationsHandlers = [
         (!q.get("assignedToId") || j.assignedToId === q.get("assignedToId")) &&
         (chargeable === null || j.chargeableToTenant === (chargeable === "true")),
     );
-    return respondList(ctx, items, { search: (j) => [j.number, j.title, j.unitNo, j.tenantName], defaultSort: "-reportedAt" });
+    return respondList(ctx, items, {
+      search: (j) => [j.number, j.title, j.unitNo, j.tenantName],
+      defaultSort: "-reportedAt",
+    });
   }),
   route("get", "/maintenance-jobs/:id", MAINTENANCE_ROLES, (ctx) => jobDetail(ctx, ctx.params.id)),
   route("post", "/maintenance-jobs", [...SA_MG, "TENANT"], async (ctx) => {
@@ -231,13 +255,19 @@ export const operationsHandlers = [
     const job = mustFind(ctx.db.jobs, ctx.params.id, "Maintenance job");
     if (!canSeeJob(ctx, job)) throw forbidden();
     const body = await ctx.json(updateJobBody);
-    if (body.status === "COMPLETED") throw invalid("Use the complete action so costs are locked and billed");
-    if (ctx.user?.role === "MAINTENANCE" && (body.assignedToId !== undefined || body.chargeableToTenant !== undefined)) {
+    if (body.status === "COMPLETED")
+      throw invalid("Use the complete action so costs are locked and billed");
+    if (
+      ctx.user?.role === "MAINTENANCE" &&
+      (body.assignedToId !== undefined || body.chargeableToTenant !== undefined)
+    ) {
       throw forbidden();
     }
     if (job.status === "COMPLETED") throw conflict("A completed job cannot be edited");
     if (body.assignedToId !== undefined) {
-      const assignee = body.assignedToId ? mustFind(ctx.db.users, body.assignedToId, "Assigned user") : null;
+      const assignee = body.assignedToId
+        ? mustFind(ctx.db.users, body.assignedToId, "Assigned user")
+        : null;
       job.assignedToId = assignee?.id ?? null;
       job.assignedToName = assignee?.name ?? null;
       if (assignee && job.status === "REQUESTED") job.status = "APPROVED";
@@ -253,7 +283,10 @@ export const operationsHandlers = [
     const job = mustFind(ctx.db.jobs, ctx.params.id, "Maintenance job");
     if (!canSeeJob(ctx, job)) throw forbidden();
     const line = addCostLine(ctx.db, job, await ctx.json(costLineBody));
-    ctx.audit("UPDATE", "MaintenanceJob", job.id, { addedCostLine: line.description, totalCents: line.totalCents });
+    ctx.audit("UPDATE", "MaintenanceJob", job.id, {
+      addedCostLine: line.description,
+      totalCents: line.totalCents,
+    });
     return created(line);
   }),
   route("delete", "/maintenance-jobs/:id/cost-lines/:lineId", SA_MG_MT, (ctx) => {
@@ -280,7 +313,9 @@ export const operationsHandlers = [
   // Expenses
   route("get", "/expense-categories", SA_MG_AC, (ctx) => ctx.db.expenseCategories),
   route("post", "/expense-categories", SA_AC, async (ctx) => {
-    const body = await ctx.json(z.object({ name: z.string().min(2), recurringDefault: z.boolean() }));
+    const body = await ctx.json(
+      z.object({ name: z.string().min(2), recurringDefault: z.boolean() }),
+    );
     if (ctx.db.expenseCategories.some((c) => c.name.toLowerCase() === body.name.toLowerCase())) {
       throw conflict("This category already exists");
     }
@@ -298,9 +333,14 @@ export const operationsHandlers = [
         (recurring === null || e.recurring === (recurring === "true")) &&
         inRange(e.date, q.get("from"), q.get("to")),
     );
-    return respondList(ctx, items, { search: (e) => [e.vendor, e.description, e.categoryName], defaultSort: "-date" });
+    return respondList(ctx, items, {
+      search: (e) => [e.vendor, e.description, e.categoryName],
+      defaultSort: "-date",
+    });
   }),
-  route("get", "/expenses/:id", SA_MG_AC, (ctx) => mustFind(ctx.db.expenses, ctx.params.id, "Expense")),
+  route("get", "/expenses/:id", SA_MG_AC, (ctx) =>
+    mustFind(ctx.db.expenses, ctx.params.id, "Expense"),
+  ),
   route("post", "/expenses", SA_AC, async (ctx) => {
     const body = await ctx.json(expenseBody);
     const category = mustFind(ctx.db.expenseCategories, body.categoryId, "Category");
@@ -312,15 +352,22 @@ export const operationsHandlers = [
       createdById: ctx.user?.id ?? "",
     };
     ctx.db.expenses.push(expense);
-    ctx.audit("CREATE", "Expense", expense.id, { amountCents: expense.amountCents, category: category.name });
+    ctx.audit("CREATE", "Expense", expense.id, {
+      amountCents: expense.amountCents,
+      category: category.name,
+    });
     return created(expense);
   }),
   route("patch", "/expenses/:id", SA_AC, async (ctx) => {
     const expense = mustFind(ctx.db.expenses, ctx.params.id, "Expense");
     const body = await ctx.json(expenseBody.partial());
     const before = { amountCents: expense.amountCents, categoryId: expense.categoryId };
-    Object.assign(expense, Object.fromEntries(Object.entries(body).filter(([, v]) => v !== undefined)));
-    if (body.categoryId) expense.categoryName = mustFind(ctx.db.expenseCategories, body.categoryId, "Category").name;
+    Object.assign(
+      expense,
+      Object.fromEntries(Object.entries(body).filter(([, v]) => v !== undefined)),
+    );
+    if (body.categoryId)
+      expense.categoryName = mustFind(ctx.db.expenseCategories, body.categoryId, "Category").name;
     ctx.audit("UPDATE", "Expense", expense.id, { ...body }, before);
     return expense;
   }),
@@ -363,7 +410,10 @@ export const operationsHandlers = [
     const item = mustFind(ctx.db.inventory, ctx.params.id, "Inventory item");
     const body = await ctx.json(inventoryBody.omit({ unitId: true }).partial());
     const before = { condition: item.condition, quantity: item.quantity };
-    Object.assign(item, Object.fromEntries(Object.entries(body).filter(([, v]) => v !== undefined)));
+    Object.assign(
+      item,
+      Object.fromEntries(Object.entries(body).filter(([, v]) => v !== undefined)),
+    );
     ctx.audit("UPDATE", "InventoryItem", item.id, { ...body }, before);
     return item;
   }),
@@ -387,9 +437,14 @@ export const operationsHandlers = [
         (!q.get("type") || i.type === q.get("type")) &&
         (!q.get("status") || i.status === q.get("status")),
     );
-    return respondList(ctx, items, { search: (i) => [i.unitNo, i.tenantName, i.inspectorName], defaultSort: "-date" });
+    return respondList(ctx, items, {
+      search: (i) => [i.unitNo, i.tenantName, i.inspectorName],
+      defaultSort: "-date",
+    });
   }),
-  route("get", "/inspections/:id", [...STAFF, "TENANT"], (ctx) => inspectionDetail(ctx, ctx.params.id)),
+  route("get", "/inspections/:id", [...STAFF, "TENANT"], (ctx) =>
+    inspectionDetail(ctx, ctx.params.id),
+  ),
   route("post", "/inspections", SA_MG, async (ctx) => {
     const body = await ctx.json(
       z.object({
@@ -405,7 +460,10 @@ export const operationsHandlers = [
       { ...body, inspectorId: body.inspectorId ?? ctx.user?.id ?? "", notes: body.notes ?? null },
       ctx.today,
     );
-    ctx.audit("CREATE", "Inspection", inspection.id, { type: inspection.type, unitNo: inspection.unitNo });
+    ctx.audit("CREATE", "Inspection", inspection.id, {
+      type: inspection.type,
+      unitNo: inspection.unitNo,
+    });
     return created(inspectionDetail(ctx, inspection.id));
   }),
   route("patch", "/inspections/:id/lines/:lineId", SA_MG_MT, async (ctx) => {
@@ -443,7 +501,11 @@ export const operationsHandlers = [
   route("post", "/inspections/:id/signatures", SA_MG_TN, async (ctx) => {
     const inspection = mustFind(ctx.db.inspections, ctx.params.id, "Inspection");
     assertLeaseAccess(ctx, inspection.leaseId);
-    const signature = signInspection(ctx.db, inspection, signInput(ctx, await ctx.json(signatureBody)));
+    const signature = signInspection(
+      ctx.db,
+      inspection,
+      signInput(ctx, await ctx.json(signatureBody)),
+    );
     ctx.audit("SIGN", "Inspection", inspection.id, { signerType: signature.signerType });
     return created(signature);
   }),
@@ -460,7 +522,9 @@ export const operationsHandlers = [
         `Unit ${detail.unitNo}   Tenant ${detail.tenantName}`,
         `Date ${detail.date}   Inspector ${detail.inspectorName}`,
         `Status ${detail.status}`,
-        ...detail.lines.map((l) => `${l.itemName}: ${l.quantityFound}/${l.quantityExpected} ${l.condition}`),
+        ...detail.lines.map(
+          (l) => `${l.itemName}: ${l.quantityFound}/${l.quantityExpected} ${l.condition}`,
+        ),
         `Deductions ${formatMoney(detail.totalDeductionCents)}`,
       ],
       `inspection-${detail.unitNo}-${detail.type.toLowerCase()}.pdf`,
@@ -477,31 +541,55 @@ export const operationsHandlers = [
         (!q.get("status") || s.status === q.get("status")) &&
         (!q.get("leaseId") || s.leaseId === q.get("leaseId")),
     );
-    return respondList(ctx, items, { search: (s) => [s.unitNo, s.tenantName], defaultSort: "-createdAt" });
+    return respondList(ctx, items, {
+      search: (s) => [s.unitNo, s.tenantName],
+      defaultSort: "-createdAt",
+    });
   }),
   route("get", "/settlements/:id", SA_MG_AC_TN, (ctx) => settlementDetail(ctx, ctx.params.id)),
   route("post", "/settlements/:leaseId", SA_MG, (ctx) => {
     const settlement = calculateSettlement(ctx.db, ctx.params.leaseId, ctx.now);
-    ctx.audit("SETTLE", "DepositSettlement", settlement.id, { refundCents: settlement.refundCents });
+    ctx.audit("SETTLE", "DepositSettlement", settlement.id, {
+      refundCents: settlement.refundCents,
+    });
     return settlementDetail(ctx, settlement.id);
   }),
   route("post", "/settlements/:id/signatures", SA_MG_TN, async (ctx) => {
     const settlement = mustFind(ctx.db.settlements, ctx.params.id, "Settlement");
     assertLeaseAccess(ctx, settlement.leaseId);
-    const signature = signSettlement(ctx.db, settlement, signInput(ctx, await ctx.json(signatureBody)));
+    const signature = signSettlement(
+      ctx.db,
+      settlement,
+      signInput(ctx, await ctx.json(signatureBody)),
+    );
     ctx.audit("SIGN", "DepositSettlement", settlement.id, { signerType: signature.signerType });
     return created(signature);
   }),
   route("post", "/settlements/:id/approve", SA_MG, (ctx) => {
     const settlement = mustFind(ctx.db.settlements, ctx.params.id, "Settlement");
-    approveSettlement(ctx.db, settlement, { id: ctx.user?.id ?? "", name: ctx.user?.name ?? "" }, ctx.now);
-    ctx.audit("APPROVE", "DepositSettlement", settlement.id, { refundCents: settlement.refundCents });
+    approveSettlement(
+      ctx.db,
+      settlement,
+      { id: ctx.user?.id ?? "", name: ctx.user?.name ?? "" },
+      ctx.now,
+    );
+    ctx.audit("APPROVE", "DepositSettlement", settlement.id, {
+      refundCents: settlement.refundCents,
+    });
     return settlementDetail(ctx, settlement.id);
   }),
   route("post", "/settlements/:id/complete", SA_MG_AC, (ctx) => {
     const settlement = mustFind(ctx.db.settlements, ctx.params.id, "Settlement");
-    completeSettlement(ctx.db, settlement, { id: ctx.user?.id ?? "", name: ctx.user?.name ?? "" }, ctx.now);
-    ctx.audit("SETTLE", "DepositSettlement", settlement.id, { status: "COMPLETED", refundCents: settlement.refundCents });
+    completeSettlement(
+      ctx.db,
+      settlement,
+      { id: ctx.user?.id ?? "", name: ctx.user?.name ?? "" },
+      ctx.now,
+    );
+    ctx.audit("SETTLE", "DepositSettlement", settlement.id, {
+      status: "COMPLETED",
+      refundCents: settlement.refundCents,
+    });
     return settlementDetail(ctx, settlement.id);
   }),
   route("get", "/settlements/:id/statement/pdf", SA_MG_AC_TN, (ctx) => {
@@ -515,7 +603,9 @@ export const operationsHandlers = [
         `Less late penalties ${formatMoney(s.penaltiesCents)}`,
         `Less maintenance charges ${formatMoney(s.maintenanceCents)}`,
         `Less damage charges ${formatMoney(s.damagesCents)}`,
-        s.refundCents >= 0 ? `Refund due to tenant ${formatMoney(s.refundCents)}` : `Balance due from tenant ${formatMoney(-s.refundCents)}`,
+        s.refundCents >= 0
+          ? `Refund due to tenant ${formatMoney(s.refundCents)}`
+          : `Balance due from tenant ${formatMoney(-s.refundCents)}`,
         `Status ${s.status}`,
       ],
       `settlement-${s.unitNo}.pdf`,

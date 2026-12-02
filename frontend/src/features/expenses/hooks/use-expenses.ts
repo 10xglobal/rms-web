@@ -46,7 +46,8 @@ export function useCreateExpense() {
 export function useUpdateExpense() {
   const invalidate = useInvalidate();
   return useMutation({
-    mutationFn: ({ id, body }: { id: Id; body: UpdateExpenseRequest }) => expensesApi.update(id, body),
+    mutationFn: ({ id, body }: { id: Id; body: UpdateExpenseRequest }) =>
+      expensesApi.update(id, body),
     onSuccess: () => invalidate("expenses", "reports"),
   });
 }

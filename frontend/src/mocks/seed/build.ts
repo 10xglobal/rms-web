@@ -85,29 +85,131 @@ interface JobTemplate {
 }
 
 const JOB_TEMPLATES: JobTemplate[] = [
-  { title: "Leaking kitchen tap", description: "Water dripping under the kitchen sink mixer.", priority: "MEDIUM", labour: ["Plumber labour", 1, 3500], material: ["Mixer tap cartridge", 1, 4800] },
-  { title: "Air conditioner not cooling", description: "Split AC runs but the room does not cool.", priority: "HIGH", labour: ["AC technician visit", 1, 6000], material: ["Refrigerant gas top up", 1, 9500] },
-  { title: "Water heater replacement", description: "Geyser tripped and will not heat.", priority: "MEDIUM", labour: ["Installation", 1, 5000], material: ["Instant water heater 3.5kW", 1, 38000] },
-  { title: "Blocked bathroom drain", description: "Water drains slowly in the shower area.", priority: "LOW", labour: ["Plumber labour", 1, 4000], material: ["Drain cleaning chemicals", 1, 1200] },
-  { title: "Electrical short circuit in bedroom", description: "Sockets in the main bedroom trip the breaker.", priority: "URGENT", labour: ["Electrician labour", 2, 4500], material: ["MCB and wiring", 1, 7800] },
-  { title: "Door lock replacement", description: "Main door lock is jammed.", priority: "MEDIUM", labour: ["Locksmith", 1, 3000], material: ["Mortise lock set", 1, 8500] },
-  { title: "Repaint after water seepage", description: "Ceiling patch and wall stains after seepage.", priority: "LOW", labour: ["Painter labour", 3, 6000], material: ["Emulsion paint 4L", 3, 7200] },
-  { title: "Ceiling fan not working", description: "Living room fan hums but does not turn.", priority: "LOW", labour: ["Electrician", 1, 2500], material: ["Fan capacitor", 1, 1400] },
-  { title: "Intercom fault", description: "Door intercom has no audio.", priority: "LOW", labour: ["Technician", 1, 3500], material: ["Intercom handset", 1, 6800] },
-  { title: "Gas cooker regulator leak", description: "Smell of gas near the regulator.", priority: "HIGH", labour: ["Technician", 1, 2500], material: ["Gas regulator", 1, 4200] },
+  {
+    title: "Leaking kitchen tap",
+    description: "Water dripping under the kitchen sink mixer.",
+    priority: "MEDIUM",
+    labour: ["Plumber labour", 1, 3500],
+    material: ["Mixer tap cartridge", 1, 4800],
+  },
+  {
+    title: "Air conditioner not cooling",
+    description: "Split AC runs but the room does not cool.",
+    priority: "HIGH",
+    labour: ["AC technician visit", 1, 6000],
+    material: ["Refrigerant gas top up", 1, 9500],
+  },
+  {
+    title: "Water heater replacement",
+    description: "Geyser tripped and will not heat.",
+    priority: "MEDIUM",
+    labour: ["Installation", 1, 5000],
+    material: ["Instant water heater 3.5kW", 1, 38000],
+  },
+  {
+    title: "Blocked bathroom drain",
+    description: "Water drains slowly in the shower area.",
+    priority: "LOW",
+    labour: ["Plumber labour", 1, 4000],
+    material: ["Drain cleaning chemicals", 1, 1200],
+  },
+  {
+    title: "Electrical short circuit in bedroom",
+    description: "Sockets in the main bedroom trip the breaker.",
+    priority: "URGENT",
+    labour: ["Electrician labour", 2, 4500],
+    material: ["MCB and wiring", 1, 7800],
+  },
+  {
+    title: "Door lock replacement",
+    description: "Main door lock is jammed.",
+    priority: "MEDIUM",
+    labour: ["Locksmith", 1, 3000],
+    material: ["Mortise lock set", 1, 8500],
+  },
+  {
+    title: "Repaint after water seepage",
+    description: "Ceiling patch and wall stains after seepage.",
+    priority: "LOW",
+    labour: ["Painter labour", 3, 6000],
+    material: ["Emulsion paint 4L", 3, 7200],
+  },
+  {
+    title: "Ceiling fan not working",
+    description: "Living room fan hums but does not turn.",
+    priority: "LOW",
+    labour: ["Electrician", 1, 2500],
+    material: ["Fan capacitor", 1, 1400],
+  },
+  {
+    title: "Intercom fault",
+    description: "Door intercom has no audio.",
+    priority: "LOW",
+    labour: ["Technician", 1, 3500],
+    material: ["Intercom handset", 1, 6800],
+  },
+  {
+    title: "Gas cooker regulator leak",
+    description: "Smell of gas near the regulator.",
+    priority: "HIGH",
+    labour: ["Technician", 1, 2500],
+    material: ["Gas regulator", 1, 4200],
+  },
 ];
 
 const CHARGEABLE_TEMPLATES: JobTemplate[] = [
-  { title: "Broken bathroom mirror (tenant damage)", description: "Mirror cracked, reported by tenant.", priority: "LOW", labour: ["Glass fitter", 1, 3000], material: ["Mirror 24x36 inch", 1, 11500] },
-  { title: "Damaged wardrobe door (tenant damage)", description: "Hinge torn out of the wardrobe door.", priority: "LOW", labour: ["Carpenter", 1, 4500], material: ["Hinges and panel repair", 1, 9800] },
-  { title: "Drain blocked by misuse (tenant)", description: "Kitchen drain blocked with grease and waste.", priority: "LOW", labour: ["Plumber labour", 1, 4500], material: ["Jetting and cleaning", 1, 6000] },
-  { title: "Cracked cooker glass top (tenant damage)", description: "Glass top cracked by impact.", priority: "MEDIUM", labour: ["Technician", 1, 2500], material: ["Glass hob top", 1, 21500] },
+  {
+    title: "Broken bathroom mirror (tenant damage)",
+    description: "Mirror cracked, reported by tenant.",
+    priority: "LOW",
+    labour: ["Glass fitter", 1, 3000],
+    material: ["Mirror 24x36 inch", 1, 11500],
+  },
+  {
+    title: "Damaged wardrobe door (tenant damage)",
+    description: "Hinge torn out of the wardrobe door.",
+    priority: "LOW",
+    labour: ["Carpenter", 1, 4500],
+    material: ["Hinges and panel repair", 1, 9800],
+  },
+  {
+    title: "Drain blocked by misuse (tenant)",
+    description: "Kitchen drain blocked with grease and waste.",
+    priority: "LOW",
+    labour: ["Plumber labour", 1, 4500],
+    material: ["Jetting and cleaning", 1, 6000],
+  },
+  {
+    title: "Cracked cooker glass top (tenant damage)",
+    description: "Glass top cracked by impact.",
+    priority: "MEDIUM",
+    labour: ["Technician", 1, 2500],
+    material: ["Glass hob top", 1, 21500],
+  },
 ];
 
 const MAINTENANCE_UNIT_JOBS: JobTemplate[] = [
-  { title: "Bathroom refurbishment", description: "Retile, new fittings and waterproofing before re-letting.", priority: "MEDIUM", labour: ["Tiler and plumber", 6, 6500], material: ["Tiles, sanitaryware and fittings", 1, 142000] },
-  { title: "Water seepage repair and repaint", description: "Fix the seepage source then repaint two rooms.", priority: "HIGH", labour: ["Waterproofing and painting crew", 8, 6000], material: ["Waterproofing compound and paint", 1, 56000] },
-  { title: "Rewiring and AC replacement", description: "Replace old wiring and install a new split AC.", priority: "HIGH", labour: ["Electrician and AC installer", 5, 7000], material: ["Wiring, breaker box and AC unit", 1, 205000] },
+  {
+    title: "Bathroom refurbishment",
+    description: "Retile, new fittings and waterproofing before re-letting.",
+    priority: "MEDIUM",
+    labour: ["Tiler and plumber", 6, 6500],
+    material: ["Tiles, sanitaryware and fittings", 1, 142000],
+  },
+  {
+    title: "Water seepage repair and repaint",
+    description: "Fix the seepage source then repaint two rooms.",
+    priority: "HIGH",
+    labour: ["Waterproofing and painting crew", 8, 6000],
+    material: ["Waterproofing compound and paint", 1, 56000],
+  },
+  {
+    title: "Rewiring and AC replacement",
+    description: "Replace old wiring and install a new split AC.",
+    priority: "HIGH",
+    labour: ["Electrician and AC installer", 5, 7000],
+    material: ["Wiring, breaker box and AC unit", 1, 205000],
+  },
 ];
 
 const VENDORS: Record<string, string> = {
@@ -130,7 +232,8 @@ export function buildSeed(today: IsoDate = todayColombo()): Db {
   // ---- Reference data --------------------------------------------------------------
   seedRoles(db);
   seedTemplates(db, addMonths(today, -18));
-  for (const def of EXPENSE_CATEGORY_DEFS) db.expenseCategories.push({ id: nextId(db, "cat"), ...def });
+  for (const def of EXPENSE_CATEGORY_DEFS)
+    db.expenseCategories.push({ id: nextId(db, "cat"), ...def });
 
   for (const s of STAFF) {
     db.users.push({
@@ -138,7 +241,10 @@ export function buildSeed(today: IsoDate = todayColombo()): Db {
       ...s,
       status: "ACTIVE",
       tenantId: null,
-      lastLoginAt: isoAt(addDays(today, -rng.int(0, 4)), `0${rng.int(7, 9)}:${String(rng.int(10, 59))}:00`),
+      lastLoginAt: isoAt(
+        addDays(today, -rng.int(0, 4)),
+        `0${rng.int(7, 9)}:${String(rng.int(10, 59))}:00`,
+      ),
       createdAt: isoAt(addMonths(today, -18), "09:00:00"),
     });
   }
@@ -188,7 +294,13 @@ export function buildSeed(today: IsoDate = todayColombo()): Db {
   // ---- Tenants and unit allocation ----------------------------------------------------
   const tenants = TENANT_DEFS.map((def, i) => {
     const tenant = {
-      ...buildTenant(def, i, nextId(db, "ten"), isoAt(addMonths(today, -rng.int(2, 26)), "10:00:00"), rng),
+      ...buildTenant(
+        def,
+        i,
+        nextId(db, "ten"),
+        isoAt(addMonths(today, -rng.int(2, 26)), "10:00:00"),
+        rng,
+      ),
       currentUnitNo: null,
     };
     db.tenants.push(tenant);
@@ -262,7 +374,8 @@ export function buildSeed(today: IsoDate = todayColombo()): Db {
       startDate = addDays(addMonths(endDate, -term), 1);
     }
 
-    const rentCents = Math.round((unit.baseRentCents * (0.95 + rng.next() * 0.1)) / 50_000) * 50_000;
+    const rentCents =
+      Math.round((unit.baseRentCents * (0.95 + rng.next() * 0.1)) / 50_000) * 50_000;
     const lease: Lease = {
       id: nextId(db, "lse"),
       unitId: unit.id,
@@ -298,7 +411,14 @@ export function buildSeed(today: IsoDate = todayColombo()): Db {
     profiles.set(lease.id, {
       kind,
       unpaidFromPeriod: kind === "DELINQUENT" ? unpaidFromPeriod : undefined,
-      method: rng.pick<PaymentMethod>(["BANK_TRANSFER", "BANK_TRANSFER", "BANK_TRANSFER", "CASH", "CHEQUE", "CARD"]),
+      method: rng.pick<PaymentMethod>([
+        "BANK_TRANSFER",
+        "BANK_TRANSFER",
+        "BANK_TRANSFER",
+        "CASH",
+        "CHEQUE",
+        "CARD",
+      ]),
     });
 
     // Agreement document, with an addendum when the lease has been running over a year.
@@ -325,21 +445,48 @@ export function buildSeed(today: IsoDate = todayColombo()): Db {
   applyRentRevisions(db, addDays(simStart, -1));
 
   // ---- Move-in inspections (all before the window, the data is historic) ----------------
-  const moveInLeases = [M1, M2, F1, F2, 0, 1, 3, 7, 10, 12, 15, 18].map((i) => leaseOf.get(i) as Lease);
+  const moveInLeases = [M1, M2, F1, F2, 0, 1, 3, 7, 10, 12, 15, 18].map(
+    (i) => leaseOf.get(i) as Lease,
+  );
   for (const lease of moveInLeases) {
     const { inspection, lines } = createInspection(
       db,
-      { leaseId: lease.id, type: "MOVE_IN", date: lease.startDate, inspectorId: manager.id, notes: "Unit handed over clean, keys issued." },
+      {
+        leaseId: lease.id,
+        type: "MOVE_IN",
+        date: lease.startDate,
+        inspectorId: manager.id,
+        notes: "Unit handed over clean, keys issued.",
+      },
       lease.startDate,
     );
     // Condition at move in is what the inventory recorded then. Photograph a few items.
     for (const line of lines.slice(0, 3)) {
-      line.photos.push(registerFile(db, { name: `${line.itemName} move-in.png`, contentType: "image/svg+xml", sizeBytes: 9000, url: photoDataUrl(`${line.itemName} (move-in)`) }));
+      line.photos.push(
+        registerFile(db, {
+          name: `${line.itemName} move-in.png`,
+          contentType: "image/svg+xml",
+          sizeBytes: 9000,
+          url: photoDataUrl(`${line.itemName} (move-in)`),
+        }),
+      );
     }
     completeInspection(db, inspection);
     const at = isoAt(lease.startDate, "15:00:00");
-    signInspection(db, inspection, { signerType: "TENANT", signerName: lease.tenantName, imageDataUrl: signatureDataUrl(lease.tenantName), at, ip: "10.0.4.50" });
-    signInspection(db, inspection, { signerType: "MANAGER", signerName: manager.name, imageDataUrl: signatureDataUrl(manager.name), at, ip: "10.0.4.21" });
+    signInspection(db, inspection, {
+      signerType: "TENANT",
+      signerName: lease.tenantName,
+      imageDataUrl: signatureDataUrl(lease.tenantName),
+      at,
+      ip: "10.0.4.50",
+    });
+    signInspection(db, inspection, {
+      signerType: "MANAGER",
+      signerName: manager.name,
+      imageDataUrl: signatureDataUrl(manager.name),
+      at,
+      ip: "10.0.4.21",
+    });
   }
 
   // ---- Scheduled events ---------------------------------------------------------------
@@ -371,13 +518,27 @@ export function buildSeed(today: IsoDate = todayColombo()): Db {
     }
   };
 
-  const damageLine = (inspectionId: Id, name: string, patch: Parameters<typeof updateInspectionLine>[3], caption: string) => {
+  const damageLine = (
+    inspectionId: Id,
+    name: string,
+    patch: Parameters<typeof updateInspectionLine>[3],
+    caption: string,
+  ) => {
     const inspection = mustFind(db.inspections, inspectionId, "Inspection");
-    const line = db.inspectionLines.find((l: InspectionLine) => l.inspectionId === inspectionId && l.itemName.startsWith(name));
+    const line = db.inspectionLines.find(
+      (l: InspectionLine) => l.inspectionId === inspectionId && l.itemName.startsWith(name),
+    );
     if (!line) return;
     updateInspectionLine(db, inspection, line, patch);
     if (caption) {
-      line.photos.push(registerFile(db, { name: `${name} damage.png`, contentType: "image/svg+xml", sizeBytes: 9500, url: photoDataUrl(caption) }));
+      line.photos.push(
+        registerFile(db, {
+          name: `${name} damage.png`,
+          contentType: "image/svg+xml",
+          sizeBytes: 9500,
+          url: photoDataUrl(caption),
+        }),
+      );
     }
   };
 
@@ -403,7 +564,11 @@ export function buildSeed(today: IsoDate = todayColombo()): Db {
     {
       index: F2,
       damage: [
-        { item: "Refrigerator", patch: { condition: "DAMAGED" }, caption: "Refrigerator door seal torn" },
+        {
+          item: "Refrigerator",
+          patch: { condition: "DAMAGED" },
+          caption: "Refrigerator door seal torn",
+        },
         { item: "Main door key", patch: { quantityFound: 1 }, caption: "" },
       ],
       calculate: 3,
@@ -412,7 +577,13 @@ export function buildSeed(today: IsoDate = todayColombo()): Db {
     },
     {
       index: M1,
-      damage: [{ item: "Air conditioner", patch: { condition: "DAMAGED" }, caption: "AC indoor unit cracked" }],
+      damage: [
+        {
+          item: "Air conditioner",
+          patch: { condition: "DAMAGED" },
+          caption: "AC indoor unit cracked",
+        },
+      ],
       calculate: 3,
       approve: 11,
       complete: null,
@@ -423,25 +594,51 @@ export function buildSeed(today: IsoDate = todayColombo()): Db {
     const moveOut = moveOutDates[plan.index];
     at(moveOut, () => {
       startMoveOut(lease, moveOut);
-      const { inspection } = createInspection(db, { leaseId: lease.id, type: "MOVE_OUT", date: moveOut, inspectorId: manager.id, notes: "Move-out inspection with tenant present." }, moveOut);
+      const { inspection } = createInspection(
+        db,
+        {
+          leaseId: lease.id,
+          type: "MOVE_OUT",
+          date: moveOut,
+          inspectorId: manager.id,
+          notes: "Move-out inspection with tenant present.",
+        },
+        moveOut,
+      );
       for (const d of plan.damage) damageLine(inspection.id, d.item, d.patch, d.caption);
       completeInspection(db, inspection);
       signBoth("inspection", inspection.id, lease, moveOut);
     });
     at(addDays(moveOut, plan.calculate), () => {
-      const settlement = calculateSettlement(db, lease.id, isoAt(addDays(moveOut, plan.calculate), "11:00:00"));
+      const settlement = calculateSettlement(
+        db,
+        lease.id,
+        isoAt(addDays(moveOut, plan.calculate), "11:00:00"),
+      );
       signBoth("settlement", settlement.id, lease, addDays(moveOut, plan.calculate));
     });
     if (plan.approve !== null) {
       at(addDays(moveOut, plan.approve), () => {
         const settlement = db.settlements.find((s) => s.leaseId === lease.id);
-        if (settlement) approveSettlement(db, settlement, manager, isoAt(addDays(moveOut, plan.approve as number), "14:00:00"));
+        if (settlement)
+          approveSettlement(
+            db,
+            settlement,
+            manager,
+            isoAt(addDays(moveOut, plan.approve as number), "14:00:00"),
+          );
       });
     }
     if (plan.complete !== null) {
       at(addDays(moveOut, plan.complete), () => {
         const settlement = db.settlements.find((s) => s.leaseId === lease.id);
-        if (settlement) completeSettlement(db, settlement, accountant, isoAt(addDays(moveOut, plan.complete as number), "16:00:00"));
+        if (settlement)
+          completeSettlement(
+            db,
+            settlement,
+            accountant,
+            isoAt(addDays(moveOut, plan.complete as number), "16:00:00"),
+          );
       });
     }
   }
@@ -450,8 +647,23 @@ export function buildSeed(today: IsoDate = todayColombo()): Db {
   const m2 = leaseOf.get(M2) as Lease;
   at(addDays(today, -2), () => startMoveOut(m2, moveOutDates[M2]));
   at(addDays(today, -1), () => {
-    const { inspection } = createInspection(db, { leaseId: m2.id, type: "MOVE_OUT", date: addDays(today, -1), inspectorId: maintenanceStaff[0].id, notes: "Walkthrough started, bedrooms done." }, addDays(today, -1));
-    damageLine(inspection.id, "Bed with mattress", { condition: "FAIR", remarks: "Mattress sagging" }, "");
+    const { inspection } = createInspection(
+      db,
+      {
+        leaseId: m2.id,
+        type: "MOVE_OUT",
+        date: addDays(today, -1),
+        inspectorId: maintenanceStaff[0].id,
+        notes: "Walkthrough started, bedrooms done.",
+      },
+      addDays(today, -1),
+    );
+    damageLine(
+      inspection.id,
+      "Bed with mattress",
+      { condition: "FAIR", remarks: "Mattress sagging" },
+      "",
+    );
     damageLine(inspection.id, "Wardrobe", { condition: "FAIR" }, "");
   });
 
@@ -491,9 +703,19 @@ export function buildSeed(today: IsoDate = todayColombo()): Db {
       }
       const lines: [string, number, number][] = [template.labour, template.material];
       if (status === "COMPLETED" || status === "IN_PROGRESS") {
-        addCostLine(db, job, { type: "LABOUR", description: lines[0][0], quantity: lines[0][1], unitCostCents: lines[0][2] * 100 });
+        addCostLine(db, job, {
+          type: "LABOUR",
+          description: lines[0][0],
+          quantity: lines[0][1],
+          unitCostCents: lines[0][2] * 100,
+        });
         if (status === "COMPLETED") {
-          addCostLine(db, job, { type: "MATERIAL", description: lines[1][0], quantity: lines[1][1], unitCostCents: lines[1][2] * 100 });
+          addCostLine(db, job, {
+            type: "MATERIAL",
+            description: lines[1][0],
+            quantity: lines[1][1],
+            unitCostCents: lines[1][2] * 100,
+          });
         }
       }
       if (status === "IN_PROGRESS") job.status = "IN_PROGRESS";
@@ -519,7 +741,14 @@ export function buildSeed(today: IsoDate = todayColombo()): Db {
             const lease2 = db.leases.find((l) => l.id === job.leaseId);
             const tenant = lease2 && db.tenants.find((t) => t.id === lease2.tenantId);
             if (lease2 && tenant) {
-              notify(db, { event: "MAINTENANCE_UPDATE", channel: "SMS", tenant, date: completeAt, relatedRef: { type: "MAINTENANCE_JOB", id: job.id }, vars: { tenantName: tenant.fullName, unitNo: lease2.unitNo, status: "completed" } });
+              notify(db, {
+                event: "MAINTENANCE_UPDATE",
+                channel: "SMS",
+                tenant,
+                date: completeAt,
+                relatedRef: { type: "MAINTENANCE_JOB", id: job.id },
+                vars: { tenantName: tenant.fullName, unitNo: lease2.unitNo, status: "completed" },
+              });
             }
           }
         });
@@ -536,7 +765,11 @@ export function buildSeed(today: IsoDate = todayColombo()): Db {
       reported,
       unitId: jobUnitFor(rng.pick(currentIdx.filter((i) => i !== F1 && i !== F2))),
       template: rng.pick(JOB_TEMPLATES),
-      status: recent ? rng.pick<MaintenanceStatus>(["REQUESTED", "APPROVED", "IN_PROGRESS"]) : n % 11 === 10 ? "CANCELLED" : "COMPLETED",
+      status: recent
+        ? rng.pick<MaintenanceStatus>(["REQUESTED", "APPROVED", "IN_PROGRESS"])
+        : n % 11 === 10
+          ? "CANCELLED"
+          : "COMPLETED",
       assignee: rng.pick(maintenanceStaff),
     });
   }
@@ -553,11 +786,30 @@ export function buildSeed(today: IsoDate = todayColombo()): Db {
   }
   // The demo tenant: one completed fix and one open request raised by the tenant.
   const tenantUser = db.users.find((u) => u.role === "TENANT") as User;
-  addJob({ reported: addDays(today, -75), unitId: jobUnitFor(0), template: JOB_TEMPLATES[7], status: "COMPLETED", assignee: maintenanceStaff[0], requestedBy: tenantUser });
-  addJob({ reported: addDays(today, -3), unitId: jobUnitFor(0), template: JOB_TEMPLATES[0], status: "REQUESTED", requestedBy: tenantUser });
+  addJob({
+    reported: addDays(today, -75),
+    unitId: jobUnitFor(0),
+    template: JOB_TEMPLATES[7],
+    status: "COMPLETED",
+    assignee: maintenanceStaff[0],
+    requestedBy: tenantUser,
+  });
+  addJob({
+    reported: addDays(today, -3),
+    unitId: jobUnitFor(0),
+    template: JOB_TEMPLATES[0],
+    status: "REQUESTED",
+    requestedBy: tenantUser,
+  });
   // Units under maintenance have long running jobs.
   for (const [n, unit] of shuffledUnits.slice(31, 34).entries()) {
-    addJob({ reported: addDays(today, -(20 + n * 12)), unitId: unit.id, template: MAINTENANCE_UNIT_JOBS[n], status: "IN_PROGRESS", assignee: maintenanceStaff[n % maintenanceStaff.length] });
+    addJob({
+      reported: addDays(today, -(20 + n * 12)),
+      unitId: unit.id,
+      template: MAINTENANCE_UNIT_JOBS[n],
+      status: "IN_PROGRESS",
+      assignee: maintenanceStaff[n % maintenanceStaff.length],
+    });
   }
 
   // ---- Payments plan ---------------------------------------------------------------------
@@ -571,7 +823,13 @@ export function buildSeed(today: IsoDate = todayColombo()): Db {
   };
 
   const refFor = (method: PaymentMethod): string | null =>
-    method === "CASH" ? null : method === "CHEQUE" ? `CHQ ${rng.int(100_000, 999_999)}` : method === "CARD" ? `POS${rng.int(100_000, 999_999)}` : `TRF${rng.int(1_000_000, 9_999_999)}`;
+    method === "CASH"
+      ? null
+      : method === "CHEQUE"
+        ? `CHQ ${rng.int(100_000, 999_999)}`
+        : method === "CARD"
+          ? `POS${rng.int(100_000, 999_999)}`
+          : `TRF${rng.int(1_000_000, 9_999_999)}`;
 
   const executePayment = (date: IsoDate, plan: PayPlan) => {
     const lease = db.leases.find((l) => l.id === plan.leaseId);
@@ -581,7 +839,8 @@ export function buildSeed(today: IsoDate = todayColombo()): Db {
     if (profile.kind === "DELINQUENT" && profile.unpaidFromPeriod) {
       const from = profile.unpaidFromPeriod;
       charges = charges.filter((c) => {
-        const invoiceId = c.targetType === "INVOICE" ? c.id : db.penalties.find((p) => p.id === c.id)?.invoiceId;
+        const invoiceId =
+          c.targetType === "INVOICE" ? c.id : db.penalties.find((p) => p.id === c.id)?.invoiceId;
         const invoice = db.invoices.find((i) => i.id === invoiceId);
         return !(invoice?.period && invoice.period >= from);
       });
@@ -593,11 +852,18 @@ export function buildSeed(today: IsoDate = todayColombo()): Db {
       leaseId: lease.id,
       method,
       reference: refFor(method),
-      paidAt: isoAt(date, `${String(rng.int(9, 16)).padStart(2, "0")}:${String(rng.int(0, 59)).padStart(2, "0")}:00`),
+      paidAt: isoAt(
+        date,
+        `${String(rng.int(9, 16)).padStart(2, "0")}:${String(rng.int(0, 59)).padStart(2, "0")}:00`,
+      ),
       recordedBy: accountant,
     };
     if (plan.amountCents !== null) {
-      recordPayment(db, { ...base, amountCents: Math.min(plan.amountCents, outstanding), mode: "AUTO" });
+      recordPayment(db, {
+        ...base,
+        amountCents: Math.min(plan.amountCents, outstanding),
+        mode: "AUTO",
+      });
     } else if (profile.kind === "DELINQUENT") {
       recordPayment(db, {
         ...base,
@@ -616,7 +882,14 @@ export function buildSeed(today: IsoDate = todayColombo()): Db {
   };
 
   // ---- Recurring expenses ----------------------------------------------------------------
-  const addExpense = (category: string, date: IsoDate, rupees: number, description: string, recurring: boolean, receipt: boolean) => {
+  const addExpense = (
+    category: string,
+    date: IsoDate,
+    rupees: number,
+    description: string,
+    recurring: boolean,
+    receipt: boolean,
+  ) => {
     const cat = db.expenseCategories.find((c) => c.name === category) as { id: Id; name: string };
     const id = nextId(db, "exp");
     db.expenses.push({
@@ -628,18 +901,48 @@ export function buildSeed(today: IsoDate = todayColombo()): Db {
       vendor: VENDORS[category] ?? "Vendor",
       description,
       recurring,
-      receiptFile: receipt ? registerFile(db, { name: `Receipt ${category} ${date}.pdf`, contentType: "application/pdf", sizeBytes: 64_000 }) : null,
+      receiptFile: receipt
+        ? registerFile(db, {
+            name: `Receipt ${category} ${date}.pdf`,
+            contentType: "application/pdf",
+            sizeBytes: 64_000,
+          })
+        : null,
       createdById: accountant.id,
     });
   };
   const postMonthlyExpenses = (date: IsoDate, r: Rng) => {
     const label = monthOf(date);
-    const monthsAgo = Number(currentMonth.slice(0, 4)) * 12 + Number(currentMonth.slice(5)) - (Number(label.slice(0, 4)) * 12 + Number(label.slice(5)));
-    addExpense("Salaries", date, monthsAgo > 6 ? 385_000 : 410_000, `Resident staff salaries ${label}`, true, false);
+    const monthsAgo =
+      Number(currentMonth.slice(0, 4)) * 12 +
+      Number(currentMonth.slice(5)) -
+      (Number(label.slice(0, 4)) * 12 + Number(label.slice(5)));
+    addExpense(
+      "Salaries",
+      date,
+      monthsAgo > 6 ? 385_000 : 410_000,
+      `Resident staff salaries ${label}`,
+      true,
+      false,
+    );
     addExpense("Security", date, 210_000, `Security contract ${label}`, true, r.chance(0.4));
     addExpense("Cleaning", date, 95_000, `Cleaning contract ${label}`, true, r.chance(0.4));
-    addExpense("Utilities", date, r.int(152, 191) * 1000, `Common area electricity and water ${label}`, true, true);
-    addExpense("Common Area Maintenance", date, 48_000 + r.int(0, 12) * 1000, `Lift servicing and garden upkeep ${label}`, true, r.chance(0.3));
+    addExpense(
+      "Utilities",
+      date,
+      r.int(152, 191) * 1000,
+      `Common area electricity and water ${label}`,
+      true,
+      true,
+    );
+    addExpense(
+      "Common Area Maintenance",
+      date,
+      48_000 + r.int(0, 12) * 1000,
+      `Lift servicing and garden upkeep ${label}`,
+      true,
+      r.chance(0.3),
+    );
   };
 
   // ---- Simulation loop -------------------------------------------------------------------
@@ -650,17 +953,35 @@ export function buildSeed(today: IsoDate = todayColombo()): Db {
       for (const inv of created) {
         const lease = mustFind(db.leases, inv.leaseId, "Lease");
         const profile = profiles.get(lease.id) as Profile;
-        if (profile.kind === "DELINQUENT" && profile.unpaidFromPeriod && inv.period && inv.period >= profile.unpaidFromPeriod) continue;
+        if (
+          profile.kind === "DELINQUENT" &&
+          profile.unpaidFromPeriod &&
+          inv.period &&
+          inv.period >= profile.unpaidFromPeriod
+        )
+          continue;
         const kind: ProfileKind = profile.kind === "DELINQUENT" ? "LATE" : profile.kind;
         const effective: ProfileKind = kind === "PUNCTUAL" && rng.chance(0.08) ? "LATE" : kind;
         if (effective === "PUNCTUAL") {
-          planPayment(addDays(inv.dueDate, -rng.int(0, 3)), { leaseId: lease.id, amountCents: null });
+          planPayment(addDays(inv.dueDate, -rng.int(0, 3)), {
+            leaseId: lease.id,
+            amountCents: null,
+          });
         } else if (effective === "LATE") {
-          planPayment(addDays(inv.dueDate, rng.int(2, 18)), { leaseId: lease.id, amountCents: null });
+          planPayment(addDays(inv.dueDate, rng.int(2, 18)), {
+            leaseId: lease.id,
+            amountCents: null,
+          });
         } else {
           const part = Math.floor((inv.amountCents * rng.int(55, 70)) / 100 / 100_000) * 100_000;
-          planPayment(addDays(inv.dueDate, rng.int(0, 4)), { leaseId: lease.id, amountCents: part });
-          planPayment(addDays(inv.dueDate, rng.int(12, 24)), { leaseId: lease.id, amountCents: null });
+          planPayment(addDays(inv.dueDate, rng.int(0, 4)), {
+            leaseId: lease.id,
+            amountCents: part,
+          });
+          planPayment(addDays(inv.dueDate, rng.int(12, 24)), {
+            leaseId: lease.id,
+            amountCents: null,
+          });
         }
       }
     }
@@ -684,20 +1005,43 @@ export function buildSeed(today: IsoDate = todayColombo()): Db {
 
   // ---- Waivers, in app notifications and audit trail -------------------------------------------
   const waivable = db.penalties.filter(
-    (p) => p.status === "ACCRUED" && p.date >= addDays(today, -40) && db.leases.find((l) => l.id === p.leaseId)?.status === "ACTIVE",
+    (p) =>
+      p.status === "ACCRUED" &&
+      p.date >= addDays(today, -40) &&
+      db.leases.find((l) => l.id === p.leaseId)?.status === "ACTIVE",
   );
   const seenLeases = new Set<Id>();
   for (const penalty of waivable) {
     if (seenLeases.has(penalty.leaseId) || seenLeases.size >= 2) continue;
     seenLeases.add(penalty.leaseId);
-    waivePenalty(db, penalty, seenLeases.size === 1 ? "Bank transfer delayed by a public holiday" : "Goodwill, first late payment in two years", admin, isoAt(today, "10:15:00"));
+    waivePenalty(
+      db,
+      penalty,
+      seenLeases.size === 1
+        ? "Bank transfer delayed by a public holiday"
+        : "Goodwill, first late payment in two years",
+      admin,
+      isoAt(today, "10:15:00"),
+    );
   }
 
   for (const user of db.users.filter((u) => u.role !== "TENANT" && u.role !== "MAINTENANCE")) {
     const items: [string, string, string][] = [
-      ["OVERDUE_NOTICE", "Overdue invoices need follow up", "Several rent invoices are overdue and accruing penalties."],
-      ["LEASE_EXPIRY_30", "Leases expiring within 30 days", "Review renewals for leases ending this month."],
-      ["MAINTENANCE_UPDATE", "Maintenance request awaiting approval", "A tenant raised a new request."],
+      [
+        "OVERDUE_NOTICE",
+        "Overdue invoices need follow up",
+        "Several rent invoices are overdue and accruing penalties.",
+      ],
+      [
+        "LEASE_EXPIRY_30",
+        "Leases expiring within 30 days",
+        "Review renewals for leases ending this month.",
+      ],
+      [
+        "MAINTENANCE_UPDATE",
+        "Maintenance request awaiting approval",
+        "A tenant raised a new request.",
+      ],
       ["RECEIPT_ISSUED", "Payment recorded", "A payment was recorded and a receipt issued."],
     ];
     items.forEach(([event, subject, body], i) => {
@@ -723,20 +1067,60 @@ export function buildSeed(today: IsoDate = todayColombo()): Db {
 
   for (const user of db.users.filter((u) => u.role !== "TENANT")) {
     for (let k = 0; k < 4; k++) {
-      addAudit(db, { user, action: "LOGIN", entity: "Session", entityId: null, at: isoAt(addDays(today, -k * 3), `08:${10 + k}:00`), ip: "10.0.4.21" });
+      addAudit(db, {
+        user,
+        action: "LOGIN",
+        entity: "Session",
+        entityId: null,
+        at: isoAt(addDays(today, -k * 3), `08:${10 + k}:00`),
+        ip: "10.0.4.21",
+      });
     }
   }
   for (const payment of db.payments.filter((p) => p.method !== "DEPOSIT_ADJUSTMENT").slice(-25)) {
-    addAudit(db, { user: accountant, action: "PAYMENT", entity: "Payment", entityId: payment.id, at: payment.paidAt, after: { leaseId: payment.leaseId, amount: formatMoney(payment.amountCents), method: payment.method } });
+    addAudit(db, {
+      user: accountant,
+      action: "PAYMENT",
+      entity: "Payment",
+      entityId: payment.id,
+      at: payment.paidAt,
+      after: {
+        leaseId: payment.leaseId,
+        amount: formatMoney(payment.amountCents),
+        method: payment.method,
+      },
+    });
   }
   for (const lease of db.leases.filter((l) => l.startDate >= addMonths(today, -12))) {
-    addAudit(db, { user: manager, action: "CREATE", entity: "Lease", entityId: lease.id, at: lease.createdAt, after: { unitNo: lease.unitNo, tenantName: lease.tenantName } });
+    addAudit(db, {
+      user: manager,
+      action: "CREATE",
+      entity: "Lease",
+      entityId: lease.id,
+      at: lease.createdAt,
+      after: { unitNo: lease.unitNo, tenantName: lease.tenantName },
+    });
   }
   for (const penalty of db.penalties.filter((p) => p.status === "WAIVED")) {
-    addAudit(db, { user: admin, action: "WAIVE", entity: "Penalty", entityId: penalty.id, at: penalty.waivedAt ?? isoAt(today, "10:15:00"), before: { status: "ACCRUED", amountCents: penalty.amountCents }, after: { status: "WAIVED", reason: penalty.waiveReason } });
+    addAudit(db, {
+      user: admin,
+      action: "WAIVE",
+      entity: "Penalty",
+      entityId: penalty.id,
+      at: penalty.waivedAt ?? isoAt(today, "10:15:00"),
+      before: { status: "ACCRUED", amountCents: penalty.amountCents },
+      after: { status: "WAIVED", reason: penalty.waiveReason },
+    });
   }
   for (const s of db.settlements.filter((x) => x.approvedAt)) {
-    addAudit(db, { user: manager, action: "APPROVE", entity: "DepositSettlement", entityId: s.id, at: s.approvedAt ?? isoAt(today, "10:00:00"), after: { refundCents: s.refundCents } });
+    addAudit(db, {
+      user: manager,
+      action: "APPROVE",
+      entity: "DepositSettlement",
+      entityId: s.id,
+      at: s.approvedAt ?? isoAt(today, "10:00:00"),
+      after: { refundCents: s.refundCents },
+    });
   }
   db.auditLogs.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 
@@ -745,5 +1129,8 @@ export function buildSeed(today: IsoDate = todayColombo()): Db {
 }
 
 function diffMonths(from: IsoDate, to: IsoDate): number {
-  return (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + (Number(to.slice(5, 7)) - Number(from.slice(5, 7)));
+  return (
+    (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 +
+    (Number(to.slice(5, 7)) - Number(from.slice(5, 7)))
+  );
 }

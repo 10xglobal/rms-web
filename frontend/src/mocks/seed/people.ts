@@ -101,7 +101,10 @@ export function buildTenant(
     phone: own,
     email: index === 0 ? "tenant@rms.lk" : `${first}.${last}@${rng.pick(DOMAINS)}`,
     whatsapp: rng.chance(0.75) ? own : null,
-    address: def.idType === "PASSPORT" ? null : `${rng.int(3, 180)}/${rng.int(1, 12)}, ${rng.pick(STREETS)}`,
+    address:
+      def.idType === "PASSPORT"
+        ? null
+        : `${rng.int(3, 180)}/${rng.int(1, 12)}, ${rng.pick(STREETS)}`,
     emergencyContact: {
       name: `${rng.pick(["Sunil", "Kamala", "Ajith", "Nirmala", "Ravi", "Shalini", "Farook", "Malathi"])} ${lastName}`,
       phone: phone(rng),

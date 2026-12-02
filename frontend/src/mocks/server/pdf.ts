@@ -11,7 +11,13 @@ function escapePdf(text: string): string {
 }
 
 export function buildPdf(title: string, lines: string[]): Uint8Array {
-  const content: string[] = ["BT", "/F1 18 Tf", "56 790 Td", `(${escapePdf(title)}) Tj`, "/F1 11 Tf"];
+  const content: string[] = [
+    "BT",
+    "/F1 18 Tf",
+    "56 790 Td",
+    `(${escapePdf(title)}) Tj`,
+    "/F1 11 Tf",
+  ];
   for (const line of lines.slice(0, 52)) {
     content.push("0 -15 Td", `(${escapePdf(line)}) Tj`);
   }

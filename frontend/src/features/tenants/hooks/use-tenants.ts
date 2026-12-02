@@ -19,7 +19,11 @@ export function useTenants(filters: TenantFilters = ALL_ROWS) {
 }
 
 export function useTenant(id: Id | undefined) {
-  return useQuery({ queryKey: ["tenants", "detail", id], queryFn: () => tenantsApi.get(id as Id), enabled: !!id });
+  return useQuery({
+    queryKey: ["tenants", "detail", id],
+    queryFn: () => tenantsApi.get(id as Id),
+    enabled: !!id,
+  });
 }
 
 export function useCreateTenant() {
@@ -33,7 +37,8 @@ export function useCreateTenant() {
 export function useUpdateTenant() {
   const invalidate = useInvalidate();
   return useMutation({
-    mutationFn: ({ id, body }: { id: Id; body: UpdateTenantRequest }) => tenantsApi.update(id, body),
+    mutationFn: ({ id, body }: { id: Id; body: UpdateTenantRequest }) =>
+      tenantsApi.update(id, body),
     onSuccess: () => invalidate("tenants", "leases"),
   });
 }

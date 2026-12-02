@@ -37,7 +37,8 @@ export function useCreateMaintenanceJob() {
 export function useUpdateMaintenanceJob() {
   const invalidate = useInvalidate();
   return useMutation({
-    mutationFn: ({ id, body }: { id: Id; body: UpdateMaintenanceJobRequest }) => maintenanceApi.update(id, body),
+    mutationFn: ({ id, body }: { id: Id; body: UpdateMaintenanceJobRequest }) =>
+      maintenanceApi.update(id, body),
     onSuccess: () => invalidate("maintenance", "dashboard"),
   });
 }
@@ -45,7 +46,8 @@ export function useUpdateMaintenanceJob() {
 export function useAddCostLine() {
   const invalidate = useInvalidate();
   return useMutation({
-    mutationFn: ({ id, body }: { id: Id; body: CreateCostLineRequest }) => maintenanceApi.addCostLine(id, body),
+    mutationFn: ({ id, body }: { id: Id; body: CreateCostLineRequest }) =>
+      maintenanceApi.addCostLine(id, body),
     onSuccess: () => invalidate("maintenance"),
   });
 }
@@ -53,7 +55,8 @@ export function useAddCostLine() {
 export function useRemoveCostLine() {
   const invalidate = useInvalidate();
   return useMutation({
-    mutationFn: ({ id, lineId }: { id: Id; lineId: Id }) => maintenanceApi.removeCostLine(id, lineId),
+    mutationFn: ({ id, lineId }: { id: Id; lineId: Id }) =>
+      maintenanceApi.removeCostLine(id, lineId),
     onSuccess: () => invalidate("maintenance"),
   });
 }
