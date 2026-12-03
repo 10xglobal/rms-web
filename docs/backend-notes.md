@@ -34,3 +34,24 @@ Running list of API contract changes and backend decisions for Dasun. The contra
 - Where: mocks/seed/build.ts (lease index 7), mocks/__tests__/seed.test.ts
 - Change: one seeded lease is now a 24 month term whose first anniversary is 10 days away, so the rent revision screens always have an upcoming revision. Mock data only, no contract change.
 - Backend action: none. Reminder of the rule the screens rely on: only ACTIVE leases are revised, and a lease that ends before its anniversary is never revised.
+
+### 2026-12-03: maintenance photos, assign picker and invoice line items
+
+- Type: new endpoint, new field
+- Where: `POST /maintenance-jobs/{id}/photos`, `GET /maintenance-staff`, `MaintenanceJobDetail.photos`, `MaintenanceStaff` (types.ts, services/maintenance.ts, mocks/server/handlers/operations.ts, mocks/domain/db.ts, api-contract.md section 2.7)
+- Change: jobs can carry photos (multipart `file`, images only, one per call, SA, MG and the assigned MT). The detail response lists them oldest first. `GET /maintenance-staff` returns `{ id, name }` for active MAINTENANCE users because `GET /users` is Super Admin only and a Manager must be able to assign jobs.
+- Backend action: implement both, store photos like other uploads and serve them through the signed file URL. Photos stay addable after completion but not on a cancelled job.
+
+### 2026-12-03: invoice line items for maintenance invoices
+
+- Type: new field, decision
+- Where: `InvoiceDetail.lineItems`, `InvoiceLineItem` (types.ts, mocks/domain/engine.ts `generateMaintenanceInvoice`, mocks/server/handlers/billing.ts, mocks/domain/db.ts, api-contract.md sections 2.6 and 2.7, features/billing invoice detail)
+- Change: decided that maintenance invoices need line items. A tenant is billed for labour and materials, so the invoice must show what they pay for, and costs lock once an invoice exists so a snapshot is safe. `lineItems` is a snapshot of the job cost lines (type, description, quantity, unit cost, total) taken when the invoice is generated and is empty for RENT and PENALTY invoices. `Invoice.amountCents` stays the single source of the amount and equals the sum of the line totals. No change to the list endpoint or to `CreateInvoiceRequest`.
+- Backend action: persist the snapshot in an invoice lines table written in the same transaction as the invoice, return it on `GET /invoices/{id}`, and include the lines in the invoice PDF.
+
+### 2026-12-03: expense category update and delete, recurring expense rule
+
+- Type: new endpoint, decision
+- Where: `PATCH /expense-categories/{id}`, `DELETE /expense-categories/{id}`, `UpdateExpenseCategoryRequest` (types.ts, services/expenses.ts, mocks/server/handlers/operations.ts, api-contract.md section 2.8), seed categories (mocks/seed/catalog.ts)
+- Change: categories can be renamed, can have `recurringDefault` toggled and can be deleted while unused (409 otherwise, 409 on a duplicate name). A rename updates `categoryName` on existing expenses. The seeded categories are now Common Area Maintenance, Taxes, Salaries, Utilities, Security, Cleaning, Repairs and Other (Repairs is kept because completing a non chargeable job posts to it). Recurring rule written down in the contract: an expense with `recurring: true` is a monthly commitment. On the 1st of each month the backend re-posts the most recent expense of each category and vendor pair while that expense has `recurring: true`, and setting the latest copy to `recurring: false` ends the series. `recurringDefault` only prefills the form switch.
+- Backend action: implement the endpoints, seed the same category names, and run the monthly recurring job idempotently (never post twice for the same month, category and vendor).

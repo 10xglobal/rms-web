@@ -96,6 +96,16 @@ export const billingHandlers = [
       ...invoice,
       allocations: ctx.db.allocations.filter((a) => a.invoiceId === invoice.id),
       penalties: ctx.db.penalties.filter((p) => p.invoiceId === invoice.id),
+      lineItems: ctx.db.invoiceLines
+        .filter((l) => l.invoiceId === invoice.id)
+        .map((l) => ({
+          id: l.id,
+          type: l.type,
+          description: l.description,
+          quantity: l.quantity,
+          unitCostCents: l.unitCostCents,
+          totalCents: l.totalCents,
+        })),
     };
   }),
   route("post", "/invoices", SA_AC, async (ctx) => {

@@ -129,7 +129,11 @@ function canSeeJob(
 function jobDetail(ctx: Ctx, id: string): MaintenanceJobDetail {
   const job = mustFind(ctx.db.jobs, id, "Maintenance job");
   if (!canSeeJob(ctx, job)) throw forbidden();
-  return { ...job, costLines: ctx.db.costLines.filter((c) => c.jobId === job.id) };
+  return {
+    ...job,
+    costLines: ctx.db.costLines.filter((c) => c.jobId === job.id),
+    photos: ctx.db.jobPhotos.filter((p) => p.jobId === job.id).map((p) => p.file),
+  };
 }
 
 function inspectionDetail(ctx: Ctx, id: string): InspectionDetail {
@@ -296,6 +300,19 @@ export const operationsHandlers = [
     ctx.audit("UPDATE", "MaintenanceJob", job.id, { removedCostLine: ctx.params.lineId });
     return noContent();
   }),
+  route("post", "/maintenance-jobs/:id/photos", SA_MG_MT, async (ctx) => {
+    const job = mustFind(ctx.db.jobs, ctx.params.id, "Maintenance job");
+    if (!canSeeJob(ctx, job)) throw forbidden();
+    if (job.status === "CANCELLED") throw conflict("Cannot add photos to a cancelled job");
+    const file = readFormFile(await ctx.form());
+    if (!file) throw invalid("Attach a photo", { file: ["A file is required"] });
+    if (!file.type.startsWith("image/"))
+      throw invalid("Photos must be images", { file: ["Choose an image"] });
+    const ref = storeUpload(ctx.db, file);
+    ctx.db.jobPhotos.push({ jobId: job.id, file: ref });
+    ctx.audit("UPDATE", "MaintenanceJob", job.id, { addedPhoto: ref.name });
+    return created(ref);
+  }),
   route("post", "/maintenance-jobs/:id/complete", SA_MG_MT, (ctx) => {
     const job = mustFind(ctx.db.jobs, ctx.params.id, "Maintenance job");
     if (!canSeeJob(ctx, job)) throw forbidden();
@@ -310,8 +327,47 @@ export const operationsHandlers = [
     return created(invoice);
   }),
 
+  route("get", "/maintenance-staff", SA_MG, (ctx) =>
+    ctx.db.users
+      .filter((u) => u.role === "MAINTENANCE" && u.status === "ACTIVE")
+      .map((u) => ({ id: u.id, name: u.name })),
+  ),
+
   // Expenses
   route("get", "/expense-categories", SA_MG_AC, (ctx) => ctx.db.expenseCategories),
+  route("patch", "/expense-categories/:id", SA_AC, async (ctx) => {
+    const category = mustFind(ctx.db.expenseCategories, ctx.params.id, "Category");
+    const body = await ctx.json(
+      z.object({ name: z.string().min(2).optional(), recurringDefault: z.boolean().optional() }),
+    );
+    if (
+      body.name &&
+      ctx.db.expenseCategories.some(
+        (c) => c.id !== category.id && c.name.toLowerCase() === body.name?.toLowerCase(),
+      )
+    ) {
+      throw conflict("This category already exists");
+    }
+    const before = { name: category.name, recurringDefault: category.recurringDefault };
+    if (body.name !== undefined) category.name = body.name;
+    if (body.recurringDefault !== undefined) category.recurringDefault = body.recurringDefault;
+    // Expenses carry the category name, keep them in step.
+    for (const e of ctx.db.expenses)
+      if (e.categoryId === category.id) e.categoryName = category.name;
+    ctx.audit("UPDATE", "ExpenseCategory", category.id, { ...body }, before);
+    return category;
+  }),
+  route("delete", "/expense-categories/:id", SA_AC, (ctx) => {
+    const index = ctx.db.expenseCategories.findIndex((c) => c.id === ctx.params.id);
+    if (index < 0) throw notFound("Category");
+    const [category] = ctx.db.expenseCategories.splice(index, 1);
+    if (ctx.db.expenses.some((e) => e.categoryId === category.id)) {
+      ctx.db.expenseCategories.splice(index, 0, category);
+      throw conflict("Expenses use this category, so it cannot be deleted");
+    }
+    ctx.audit("DELETE", "ExpenseCategory", category.id, null, { name: category.name });
+    return noContent();
+  }),
   route("post", "/expense-categories", SA_AC, async (ctx) => {
     const body = await ctx.json(
       z.object({ name: z.string().min(2), recurringDefault: z.boolean() }),

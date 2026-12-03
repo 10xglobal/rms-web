@@ -7,6 +7,7 @@ import {
   type CreateExpenseRequest,
   type ExpenseFilters,
   type Id,
+  type UpdateExpenseCategoryRequest,
   type UpdateExpenseRequest,
 } from "@/lib/api";
 import { useInvalidate } from "@/lib/query/invalidate";
@@ -31,6 +32,24 @@ export function useCreateExpenseCategory() {
   const invalidate = useInvalidate();
   return useMutation({
     mutationFn: (body: CreateExpenseCategoryRequest) => expenseCategoriesApi.create(body),
+    onSuccess: () => invalidate("expense-categories"),
+  });
+}
+
+export function useUpdateExpenseCategory() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: Id; body: UpdateExpenseCategoryRequest }) =>
+      expenseCategoriesApi.update(id, body),
+    // A rename changes the category name carried by every expense.
+    onSuccess: () => invalidate("expense-categories", "expenses", "reports"),
+  });
+}
+
+export function useDeleteExpenseCategory() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (id: Id) => expenseCategoriesApi.remove(id),
     onSuccess: () => invalidate("expense-categories"),
   });
 }

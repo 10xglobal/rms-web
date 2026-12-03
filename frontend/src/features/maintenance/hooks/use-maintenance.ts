@@ -2,6 +2,7 @@ import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 import {
   ALL_ROWS,
   maintenanceApi,
+  maintenanceStaffApi,
   type CreateCostLineRequest,
   type CreateMaintenanceJobRequest,
   type Id,
@@ -15,6 +16,16 @@ export function useMaintenanceJobs(filters: MaintenanceFilters = ALL_ROWS) {
     queryKey: ["maintenance", "list", filters],
     queryFn: () => maintenanceApi.list(filters),
     placeholderData: keepPreviousData,
+  });
+}
+
+/** Active maintenance staff for the assign picker. Super Admin and Manager only. */
+export function useMaintenanceStaff(enabled = true) {
+  return useQuery({
+    queryKey: ["maintenance", "staff"],
+    queryFn: () => maintenanceStaffApi.list(),
+    staleTime: 300_000,
+    enabled,
   });
 }
 
@@ -48,6 +59,14 @@ export function useAddCostLine() {
   return useMutation({
     mutationFn: ({ id, body }: { id: Id; body: CreateCostLineRequest }) =>
       maintenanceApi.addCostLine(id, body),
+    onSuccess: () => invalidate("maintenance"),
+  });
+}
+
+export function useAddJobPhoto() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: ({ id, form }: { id: Id; form: FormData }) => maintenanceApi.addPhoto(id, form),
     onSuccess: () => invalidate("maintenance"),
   });
 }

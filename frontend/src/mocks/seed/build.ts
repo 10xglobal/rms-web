@@ -218,8 +218,8 @@ const VENDORS: Record<string, string> = {
   Cleaning: "Spotless Cleaning Services",
   Utilities: "CEB and National Water Supply Board",
   "Common Area Maintenance": "Lanka Lift Services",
-  "Property Tax": "Colombo Municipal Council",
-  Insurance: "Sri Lanka Insurance Corporation",
+  Taxes: "Colombo Municipal Council",
+  Other: "Sri Lanka Insurance Corporation",
 };
 
 export function buildSeed(today: IsoDate = todayColombo()): Db {
@@ -1002,10 +1002,10 @@ export function buildSeed(today: IsoDate = todayColombo()): Db {
     sendExpiryAlerts(db, d);
     if (dayOfMonth(d) === 1) postMonthlyExpenses(d, rng);
     if (dayOfMonth(d) === 15 && [3, 6, 9, 12].includes(Number(d.slice(5, 7)))) {
-      addExpense("Property Tax", d, 240_000, `Quarterly rates ${monthOf(d)}`, false, true);
+      addExpense("Taxes", d, 240_000, `Quarterly rates ${monthOf(d)}`, false, true);
     }
     if (d === `${addPeriods(currentMonth, -8)}-10`) {
-      addExpense("Insurance", d, 480_000, "Annual building insurance premium", false, true);
+      addExpense("Other", d, 480_000, "Annual building insurance premium", false, true);
     }
   }
 

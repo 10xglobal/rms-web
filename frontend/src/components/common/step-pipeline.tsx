@@ -23,7 +23,7 @@ export interface StepPipelineProps {
 /**
  * Horizontal stepper: circular nodes joined by lines with a label under each.
  * Completed steps are filled, the current step is highlighted with a ring,
- * upcoming steps are muted outlines. Scrolls sideways on narrow screens.
+ * upcoming steps are muted outlines. Five steps fit a 360px phone, more scroll inside the strip.
  */
 export function StepPipeline({ steps, current, theme = "light", className }: StepPipelineProps) {
   const currentIndex = steps.findIndex((s) => s.key === current);
@@ -46,7 +46,7 @@ export function StepPipeline({ steps, current, theme = "light", className }: Ste
           <Fragment key={step.key}>
             <li
               aria-current={state === "current" ? "step" : undefined}
-              className="flex min-w-[72px] flex-1 flex-col items-center gap-2 text-center"
+              className="flex min-w-[52px] flex-1 flex-col items-center gap-2 text-center sm:min-w-[72px]"
             >
               <span
                 className={cn(
@@ -75,7 +75,7 @@ export function StepPipeline({ steps, current, theme = "light", className }: Ste
               </span>
               <span
                 className={cn(
-                  "text-xs leading-tight font-medium",
+                  "text-[11px] leading-tight font-medium sm:text-xs",
                   state === "upcoming"
                     ? dark
                       ? "text-white/60"
@@ -93,7 +93,7 @@ export function StepPipeline({ steps, current, theme = "light", className }: Ste
               <li
                 aria-hidden="true"
                 className={cn(
-                  "mt-5 h-0.5 min-w-4 flex-1 rounded-full",
+                  "mt-5 h-0.5 min-w-1 flex-1 rounded-full sm:min-w-4",
                   index < currentIndex ? tone.dot : dark ? "bg-white/20" : "bg-border",
                 )}
               />
