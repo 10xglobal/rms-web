@@ -187,7 +187,7 @@ function compare(ctx: Ctx, id: string): InspectionComparison {
       const item = ctx.db.inventory.find((i) => i.id === out.itemId);
       const replacement = item?.replacementCostCents ?? 0;
       const inQty = before?.quantityFound ?? out.quantityExpected;
-      const inCond = before?.condition ?? "GOOD";
+      const inCond = before?.condition ?? item?.condition ?? "GOOD";
       return {
         itemId: out.itemId,
         itemName: out.itemName,
@@ -457,7 +457,12 @@ export const operationsHandlers = [
   route("post", "/inventory-items", SA_MG, async (ctx) => {
     const body = await ctx.json(inventoryBody);
     const unit = mustFind(ctx.db.units, body.unitId, "Unit");
-    const item: InventoryItem = { id: nextId(ctx.db, "itm"), ...body, unitNo: unit.unitNo };
+    const item: InventoryItem = {
+      id: nextId(ctx.db, "itm"),
+      ...body,
+      unitNo: unit.unitNo,
+      photos: [],
+    };
     ctx.db.inventory.push(item);
     ctx.audit("CREATE", "InventoryItem", item.id, { name: item.name, unitNo: unit.unitNo });
     return created(item);
@@ -472,6 +477,17 @@ export const operationsHandlers = [
     );
     ctx.audit("UPDATE", "InventoryItem", item.id, { ...body }, before);
     return item;
+  }),
+  route("post", "/inventory-items/:id/photos", SA_MG_MT, async (ctx) => {
+    const item = mustFind(ctx.db.inventory, ctx.params.id, "Inventory item");
+    const file = readFormFile(await ctx.form());
+    if (!file) throw invalid("Attach a photo", { file: ["A file is required"] });
+    if (!file.type.startsWith("image/"))
+      throw invalid("Only images are accepted", { file: ["Choose an image"] });
+    const ref = storeUpload(ctx.db, file);
+    item.photos.push(ref);
+    ctx.audit("UPDATE", "InventoryItem", item.id, { photo: file.name });
+    return created(ref);
   }),
   route("delete", "/inventory-items/:id", SA_MG, (ctx) => {
     const index = ctx.db.inventory.findIndex((i) => i.id === ctx.params.id);

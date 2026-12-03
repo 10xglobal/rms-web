@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Pencil, Plus, Repeat, Tags, Trash2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { EmptyState } from "@/components/common/empty-state";
 import { MoneyText } from "@/components/common/money-text";
@@ -44,7 +44,7 @@ export function CategoriesPanel({
     try {
       await update.mutateAsync({ id: category.id, body: { recurringDefault: next } });
     } catch (error) {
-      toast.error(errorMessage(error));
+      toast.error("Category not changed", errorMessage(error));
     }
   }
 
@@ -52,9 +52,9 @@ export function CategoriesPanel({
     if (!deleting) return;
     try {
       await remove.mutateAsync(deleting.id);
-      toast.success(`${deleting.name} deleted`);
+      toast.success("Category deleted", `${deleting.name} was removed.`);
     } catch (error) {
-      toast.error(errorMessage(error));
+      toast.error("Category not changed", errorMessage(error));
     }
   }
 

@@ -127,7 +127,7 @@ export const NAV_ITEMS: NavItem[] = [
     href: "/inventory",
     icon: ClipboardCheck,
     tone: "purple",
-    roles: [...ADMIN, "MAINTENANCE"],
+    roles: [...ADMIN, "MAINTENANCE", "TENANT"],
   },
   {
     label: "Settlements",

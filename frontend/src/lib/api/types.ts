@@ -933,9 +933,11 @@ export interface InventoryItem {
   condition: ItemCondition;
   remarks: string | null;
   replacementCostCents: Cents;
+  /** Reference photos of the item, oldest first. Added with `POST /inventory-items/{id}/photos`. */
+  photos: FileRef[];
 }
 
-export type CreateInventoryItemRequest = Omit<InventoryItem, "id" | "unitNo">;
+export type CreateInventoryItemRequest = Omit<InventoryItem, "id" | "unitNo" | "photos">;
 export type UpdateInventoryItemRequest = Partial<Omit<CreateInventoryItemRequest, "unitId">>;
 
 export interface InventoryFilters extends ListQuery {
@@ -958,6 +960,8 @@ export interface InspectionLine {
   remarks: string | null;
   /** Amount charged to the tenant for damage or missing quantity. */
   deductionCents: Cents;
+  /** Replacement cost of one unit of the item, the basis of the suggested deduction. */
+  replacementCostCents: Cents;
 }
 
 export interface Inspection {

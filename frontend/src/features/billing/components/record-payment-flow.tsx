@@ -3,7 +3,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { ArrowLeft, CheckCircle2, Loader2, Receipt, Search, Users, X } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { DateText } from "@/components/common/date-text";
 import { EmptyState } from "@/components/common/empty-state";
 import { StickyActionBar } from "@/components/common/fab";
@@ -23,6 +23,7 @@ import {
   type PaymentMethod,
 } from "@/lib/api";
 import { cn, formatCentsPlain, formatMoney, parseMoneyToCents, toIsoDate } from "@/lib/utils";
+import { useToastBelow } from "@/lib/use-toast-below";
 import { useLeases } from "@/features/leases/hooks/use-leases";
 import { useCreatePayment, useOutstandingCharges } from "../hooks/use-payments";
 import {
@@ -135,6 +136,8 @@ function Session({
     setDirty(false);
   }
 
+  const headerRef = useToastBelow<HTMLElement>();
+
   return (
     <DialogPrimitive.Root open onOpenChange={(next) => !next && requestClose()}>
       <DialogPrimitive.Portal>
@@ -143,7 +146,10 @@ function Session({
           aria-describedby={undefined}
           className="fixed inset-0 z-50 flex flex-col bg-background outline-none data-[state=open]:animate-in data-[state=open]:slide-in-from-bottom md:inset-auto md:top-1/2 md:left-1/2 md:h-[min(48rem,92dvh)] md:w-full md:max-w-2xl md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-2xl md:border md:shadow-pop md:data-[state=open]:slide-in-from-bottom-0 md:data-[state=open]:zoom-in-95"
         >
-          <header className="shrink-0 border-b bg-card px-2 pt-[env(safe-area-inset-top)] md:rounded-t-2xl">
+          <header
+            ref={headerRef}
+            className="shrink-0 border-b bg-card px-2 pt-[env(safe-area-inset-top)] md:rounded-t-2xl"
+          >
             <div className="flex items-center gap-1">
               <Button
                 type="button"
@@ -494,7 +500,7 @@ function PaymentForm({
         allocationMode: mode,
         allocations: mode === "MANUAL" ? toManualAllocations(manual.lines) : undefined,
       });
-      toast.success(`Payment of ${formatMoney(amountCents)} recorded`);
+      toast.success("Payment recorded", `${formatMoney(amountCents)} was added to the ledger.`);
       onRecorded(response);
     } catch (error) {
       setSubmitError(errorMessage(error));

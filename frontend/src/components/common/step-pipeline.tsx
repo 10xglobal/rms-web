@@ -91,7 +91,7 @@ export function StepPipeline({ steps, current, theme = "light", className }: Ste
             </span>
             <span
               className={cn(
-                "line-clamp-2 w-full px-0.5 text-center text-[10px] leading-tight font-medium min-[400px]:text-[11px] sm:text-xs",
+                "line-clamp-2 w-full px-0 text-center text-[10px] leading-tight font-medium tracking-tight min-[400px]:text-[11px] sm:px-0.5 sm:text-xs sm:tracking-normal",
                 state === "upcoming"
                   ? dark
                     ? "text-white/60"

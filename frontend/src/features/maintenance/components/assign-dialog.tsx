@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { FormField } from "@/components/common/form-field";
 import { Button } from "@/components/ui/button";
 import {
@@ -47,10 +47,10 @@ function AssignForm({ job, onClose }: { job: MaintenanceJob; onClose: () => void
     }
     try {
       await update.mutateAsync({ id: job.id, body: { assignedToId: assignee } });
-      toast.success("Job assigned");
+      toast.success("Job assigned", "The assignee can see it now.");
       onClose();
     } catch (e) {
-      toast.error(errorMessage(e));
+      toast.error("Job not assigned", errorMessage(e));
     }
   }
 

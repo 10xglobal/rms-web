@@ -55,3 +55,31 @@ Running list of API contract changes and backend decisions for Dasun. The contra
 - Where: `PATCH /expense-categories/{id}`, `DELETE /expense-categories/{id}`, `UpdateExpenseCategoryRequest` (types.ts, services/expenses.ts, mocks/server/handlers/operations.ts, api-contract.md section 2.8), seed categories (mocks/seed/catalog.ts)
 - Change: categories can be renamed, can have `recurringDefault` toggled and can be deleted while unused (409 otherwise, 409 on a duplicate name). A rename updates `categoryName` on existing expenses. The seeded categories are now Common Area Maintenance, Taxes, Salaries, Utilities, Security, Cleaning, Repairs and Other (Repairs is kept because completing a non chargeable job posts to it). Recurring rule written down in the contract: an expense with `recurring: true` is a monthly commitment. On the 1st of each month the backend re-posts the most recent expense of each category and vendor pair while that expense has `recurring: true`, and setting the latest copy to `recurring: false` ends the series. `recurringDefault` only prefills the form switch.
 - Backend action: implement the endpoints, seed the same category names, and run the monthly recurring job idempotently (never post twice for the same month, category and vendor).
+
+### 2026-12-03: inventory item photos and move-out prefill
+
+- Type: new endpoint, new field, decision
+- Where: `POST /inventory-items/{id}/photos`, `InventoryItem.photos` (types.ts, services/inventory.ts, mocks/server/handlers/operations.ts, mocks/seed/build.ts, mocks/domain/engine.ts `createInspection`, api-contract.md section 2.9)
+- Change: inventory items carry reference photos (multipart `file`, images only, 422 otherwise, SA, MG and MT). `CreateInventoryItemRequest` does not include photos. A MOVE_OUT inspection now copies its lines from the latest move-in inspection of the lease (found quantity becomes `quantityExpected` and `quantityFound`, found condition becomes `condition`) instead of from the current inventory. It falls back to the inventory when there is no move-in.
+- Backend action: store item photos like other uploads and return them oldest first on every inventory response. Build move-out lines from the move-in so the deduction rule (`replacementCost x missing quantity`, plus one for a DAMAGED item that remains) measures loss since move-in.
+
+### 2026-12-03: approval closes the lease in the UI
+
+- Type: decision
+- Where: features/settlements (approve action), api-contract.md section 2.10
+- Change: no endpoint changes. The screen calls `POST /settlements/{id}/approve` and then `POST /settlements/{id}/complete` as one user action for SA and MG, so the lease closes and the unit becomes VACANT on approval. If complete fails, the settlement stays APPROVED and the screen offers Complete on its own (SA, MG, AC).
+- Backend action: keep approve and complete as separate idempotent-safe calls. Completing twice must return 409, never post the deposit adjustment twice.
+
+### 2026-12-03: replacement cost on inspection lines
+
+- Type: new field
+- Where: `InspectionLine.replacementCostCents` (types.ts, mocks/domain/engine.ts `createInspection`)
+- Change: each inspection line carries the replacement cost of one unit of the item, copied from the inventory item when the inspection is created. The inspection wizard uses it to preview the suggested deduction while the inspector changes quantity or condition, using the same rule as the server (`replacementCost x missing quantity`, plus one for a DAMAGED item that remains).
+- Backend action: copy the cost onto the line when the inspection is created so later inventory price edits do not change an open or signed inspection. The server stays the authority: it recalculates `deductionCents` on every line update unless `deductionCents` is sent.
+
+### 2026-12-03: seed consistency for settlements and inspections
+
+- Type: decision
+- Where: mocks/seed/build.ts (mock data only, no contract change)
+- Change: a lease whose move-out inspection is still IN_PROGRESS no longer has a DRAFT settlement (B-303). The demo tenant's move-in inspection is COMPLETED with only the manager signature, so it waits on the tenant.
+- Backend action: a settlement may only be calculated after the move-out inspection is COMPLETED. Reject calculate with 409 while the inspection is SCHEDULED or IN_PROGRESS.

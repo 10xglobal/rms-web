@@ -5,7 +5,7 @@ import { Dialog as DialogPrimitive } from "radix-ui";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowLeft, Check, Loader2, Search, UserPlus, Users, X } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { DateText } from "@/components/common/date-text";
 import { EmptyState } from "@/components/common/empty-state";
@@ -21,6 +21,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ALL_ROWS, errorMessage, type Lease, type Tenant, type Unit } from "@/lib/api";
 import { applyFieldErrors } from "@/lib/forms";
 import { cn, formatCentsPlain, parseMoneyToCents, toIsoDate } from "@/lib/utils";
+import { useToastBelow } from "@/lib/use-toast-below";
 import { TenantForm } from "@/features/tenants/components/tenant-form";
 import { useTenants } from "@/features/tenants/hooks/use-tenants";
 import { UNIT_TYPE_LABELS } from "@/features/units/schemas/unit";
@@ -411,14 +412,15 @@ function WizardSession({
       if (notes.trim()) form.append("notes", notes.trim());
       try {
         await uploadAgreement.mutateAsync({ id: lease.id, form });
-        toast.success(`Lease created for unit ${lease.unitNo}`);
+        toast.success("Lease created", `Unit ${lease.unitNo} now has an active lease.`);
       } catch (error) {
         toast.warning(
-          `Lease created, but the agreement was not uploaded (${errorMessage(error)}). Upload it from the lease page.`,
+          "Lease created, agreement missing",
+          `The agreement was not uploaded (${errorMessage(error)}). Upload it from the lease page.`,
         );
       }
     } else {
-      toast.success(`Lease created for unit ${lease.unitNo}`);
+      toast.success("Lease created", `Unit ${lease.unitNo} now has an active lease.`);
     }
     setSubmitting(false);
     onCreated(lease);
@@ -428,6 +430,8 @@ function WizardSession({
   const rentCents = parseMoneyToCents(review.monthlyRent ?? "") ?? 0;
   const depositCents = parseMoneyToCents(review.deposit ?? "") ?? 0;
 
+  const headerRef = useToastBelow<HTMLElement>();
+
   return (
     <DialogPrimitive.Root open onOpenChange={(next) => !next && requestClose()}>
       <DialogPrimitive.Portal>
@@ -436,7 +440,10 @@ function WizardSession({
           aria-describedby={undefined}
           className="fixed inset-0 z-50 flex flex-col bg-background outline-none data-[state=open]:animate-in data-[state=open]:slide-in-from-bottom md:inset-auto md:top-1/2 md:left-1/2 md:h-[min(48rem,92dvh)] md:w-full md:max-w-2xl md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-2xl md:border md:shadow-pop md:data-[state=open]:slide-in-from-bottom-0 md:data-[state=open]:zoom-in-95"
         >
-          <header className="shrink-0 border-b bg-card px-2 pt-[env(safe-area-inset-top)] md:rounded-t-2xl">
+          <header
+            ref={headerRef}
+            className="shrink-0 border-b bg-card px-2 pt-[env(safe-area-inset-top)] md:rounded-t-2xl"
+          >
             <div className="flex items-center gap-1">
               <Button
                 type="button"

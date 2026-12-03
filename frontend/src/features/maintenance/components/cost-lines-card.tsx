@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Hammer, Lock, Package, Plus, Trash2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { EmptyState } from "@/components/common/empty-state";
 import { IconTile } from "@/components/common/icon-tile";
@@ -36,9 +36,9 @@ export function CostLinesCard({
     if (!removing) return;
     try {
       await removeLine.mutateAsync({ id: job.id, lineId: removing.id });
-      toast.success("Cost line removed");
+      toast.success("Cost line removed", "The job total is updated.");
     } catch (error) {
-      toast.error(errorMessage(error));
+      toast.error("Cost line not removed", errorMessage(error));
     }
   }
 

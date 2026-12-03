@@ -11,6 +11,25 @@ describe("seed data", () => {
     db = buildSeed(TODAY);
   });
 
+  it("has no settlement for a lease whose move-out inspection is still in progress", () => {
+    const open = db.inspections.filter((i) => i.type === "MOVE_OUT" && i.status === "IN_PROGRESS");
+    expect(open.length).toBeGreaterThan(0);
+    for (const inspection of open) {
+      expect(db.settlements.some((x) => x.leaseId === inspection.leaseId)).toBe(false);
+    }
+  });
+
+  it("leaves the demo tenant's move-in waiting on their signature", () => {
+    const user = db.users.find((u) => u.email === "tenant@rms.lk");
+    const lease = db.leases.find((l) => l.tenantId === user?.tenantId);
+    const inspection = db.inspections.find((i) => i.leaseId === lease?.id && i.type === "MOVE_IN");
+    expect(inspection?.status).toBe("COMPLETED");
+    const signers = db.signatures
+      .filter((x) => x.subjectType === "INSPECTION" && x.subjectId === inspection?.id)
+      .map((x) => x.signerType);
+    expect(signers).toEqual(["MANAGER"]);
+  });
+
   it("has one property, 40 units and 32 tenants", () => {
     expect(db.properties).toHaveLength(1);
     expect(db.units).toHaveLength(40);

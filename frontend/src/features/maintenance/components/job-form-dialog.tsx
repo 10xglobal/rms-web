@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { FileUpload } from "@/components/common/file-upload";
 import { FormField } from "@/components/common/form-field";
 import { Button } from "@/components/ui/button";
@@ -91,12 +91,16 @@ export function JobFormDialog({ open, onClose, onCreated }: JobFormDialogProps) 
           failed += 1;
         }
       }
-      toast.success(`Job ${job.number} created`);
-      if (failed > 0) toast.error(`${failed} photo${failed > 1 ? "s" : ""} could not be uploaded`);
+      toast.success("Job created", `Job ${job.number} was added.`);
+      if (failed > 0)
+        toast.error(
+          "Photos not uploaded",
+          `${failed} photo${failed > 1 ? "s" : ""} could not be uploaded.`,
+        );
       onClose();
       onCreated?.(job);
     } catch (error) {
-      if (!applyFieldErrors(error, setError)) toast.error(errorMessage(error));
+      if (!applyFieldErrors(error, setError)) toast.error("Job not saved", errorMessage(error));
     }
   }
 

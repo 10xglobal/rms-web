@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { FileText, Loader2, Trash2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { FileUpload } from "@/components/common/file-upload";
 import { FormField } from "@/components/common/form-field";
@@ -88,14 +88,17 @@ export function ExpenseFormDialog({ open, onClose, expense }: ExpenseFormDialogP
         try {
           await uploadReceipt.mutateAsync({ id: saved.id, form });
         } catch (error) {
-          toast.error(`The expense was saved but the receipt failed: ${errorMessage(error)}`);
+          toast.error(
+            "Receipt not uploaded",
+            `The expense was saved but the receipt failed: ${errorMessage(error)}`,
+          );
         }
       }
-      toast.success(expense ? "Expense updated" : "Expense added");
+      toast.success(expense ? "Expense updated" : "Expense added", "The change is saved.");
       onClose();
     } catch (error) {
       const shown = applyFieldErrors(error, setError, { amountCents: "amount" });
-      if (!shown) toast.error(errorMessage(error));
+      if (!shown) toast.error("Expense not saved", errorMessage(error));
     }
   }
 
@@ -103,10 +106,10 @@ export function ExpenseFormDialog({ open, onClose, expense }: ExpenseFormDialogP
     if (!expense) return;
     try {
       await deleteExpense.mutateAsync(expense.id);
-      toast.success("Expense deleted");
+      toast.success("Expense deleted", "The expense was removed.");
       onClose();
     } catch (error) {
-      toast.error(errorMessage(error));
+      toast.error("Expense not saved", errorMessage(error));
     }
   }
 

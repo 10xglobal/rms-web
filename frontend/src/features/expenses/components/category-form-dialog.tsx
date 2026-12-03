@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { FormField } from "@/components/common/form-field";
 import { Button } from "@/components/ui/button";
 import {
@@ -58,14 +58,17 @@ export function CategoryFormDialog({
     try {
       if (category) await update.mutateAsync({ id: category.id, body: values });
       else await create.mutateAsync(values);
-      toast.success(category ? "Category updated" : "Category added");
+      toast.success(
+        category ? "Category updated" : "Category added",
+        "The category list is up to date.",
+      );
       onClose();
     } catch (error) {
       // A duplicate name comes back as 409 with a plain message, show it under the field.
       if (error instanceof ApiError && error.status === 409) {
         setError("name", { type: "server", message: error.message });
       } else if (!applyFieldErrors(error, setError)) {
-        toast.error(errorMessage(error));
+        toast.error("Category not saved", errorMessage(error));
       }
     }
   }
