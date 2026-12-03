@@ -55,6 +55,7 @@ export function useCompleteSettlement() {
   const invalidate = useInvalidate();
   return useMutation({
     mutationFn: (id: Id) => settlementsApi.complete(id),
-    onSuccess: () => invalidate("units", "tenants", "leases", ...MONEY_ROOTS),
+    onSuccess: () =>
+      invalidate("settlements", "inspections", "units", "tenants", "leases", ...MONEY_ROOTS),
   });
 }

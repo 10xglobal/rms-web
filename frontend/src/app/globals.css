@@ -222,8 +222,52 @@
   html,
   body {
     background: #fff !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
   @page {
     margin: 12mm;
   }
+}
+
+/* Toast countdown bar. Paused while the pointer is over the stack or a toast is being swiped. */
+@keyframes toast-countdown {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+.toast-bar {
+  animation-name: toast-countdown;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+.app-toaster:hover .toast-bar,
+.app-toaster [data-swiping="true"] .toast-bar,
+.app-toaster [data-expanded="true"] .toast-bar {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-toaster [data-sonner-toast] {
+    transition: none !important;
+    animation: none !important;
+  }
+  .toast-bar {
+    animation: none;
+    transform: none;
+  }
+}
+
+.app-toaster [data-sonner-toast] {
+  width: min(var(--width), 100%);
+}
+
+/* Only the front card shows its countdown, the cards stacked behind stay plain. */
+.app-toaster [data-sonner-toast][data-front="false"] .toast-bar {
+  opacity: 0;
 }

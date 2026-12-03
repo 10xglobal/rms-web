@@ -218,8 +218,8 @@ const VENDORS: Record<string, string> = {
   Cleaning: "Spotless Cleaning Services",
   Utilities: "CEB and National Water Supply Board",
   "Common Area Maintenance": "Lanka Lift Services",
-  "Property Tax": "Colombo Municipal Council",
-  Insurance: "Sri Lanka Insurance Corporation",
+  Taxes: "Colombo Municipal Council",
+  Other: "Sri Lanka Insurance Corporation",
 };
 
 export function buildSeed(today: IsoDate = todayColombo()): Db {
@@ -287,7 +287,7 @@ export function buildSeed(today: IsoDate = todayColombo()): Db {
   }
   for (const unit of db.units) {
     for (const item of inventoryFor(unit, rng)) {
-      db.inventory.push({ id: nextId(db, "itm"), unitNo: unit.unitNo, ...item });
+      db.inventory.push({ id: nextId(db, "itm"), unitNo: unit.unitNo, photos: [], ...item });
     }
   }
 
@@ -457,6 +457,7 @@ export function buildSeed(today: IsoDate = todayColombo()): Db {
   const moveInLeases = [M1, M2, F1, F2, 0, 1, 3, 7, 10, 12, 15, 18].map(
     (i) => leaseOf.get(i) as Lease,
   );
+  const demoTenantLease = leaseOf.get(0) as Lease;
   for (const lease of moveInLeases) {
     const { inspection, lines } = createInspection(
       db,
@@ -482,13 +483,16 @@ export function buildSeed(today: IsoDate = todayColombo()): Db {
     }
     completeInspection(db, inspection);
     const at = isoAt(lease.startDate, "15:00:00");
-    signInspection(db, inspection, {
-      signerType: "TENANT",
-      signerName: lease.tenantName,
-      imageDataUrl: signatureDataUrl(lease.tenantName),
-      at,
-      ip: "10.0.4.50",
-    });
+    // The demo tenant (tenant@rms.lk) has not signed their move-in yet: it waits on their signature.
+    if (lease !== demoTenantLease) {
+      signInspection(db, inspection, {
+        signerType: "TENANT",
+        signerName: lease.tenantName,
+        imageDataUrl: signatureDataUrl(lease.tenantName),
+        at,
+        ip: "10.0.4.50",
+      });
+    }
     signInspection(db, inspection, {
       signerType: "MANAGER",
       signerName: manager.name,
@@ -1002,15 +1006,12 @@ export function buildSeed(today: IsoDate = todayColombo()): Db {
     sendExpiryAlerts(db, d);
     if (dayOfMonth(d) === 1) postMonthlyExpenses(d, rng);
     if (dayOfMonth(d) === 15 && [3, 6, 9, 12].includes(Number(d.slice(5, 7)))) {
-      addExpense("Property Tax", d, 240_000, `Quarterly rates ${monthOf(d)}`, false, true);
+      addExpense("Taxes", d, 240_000, `Quarterly rates ${monthOf(d)}`, false, true);
     }
     if (d === `${addPeriods(currentMonth, -8)}-10`) {
-      addExpense("Insurance", d, 480_000, "Annual building insurance premium", false, true);
+      addExpense("Other", d, 480_000, "Annual building insurance premium", false, true);
     }
   }
-
-  // M2 draft settlement now that the inspection is in progress.
-  calculateSettlement(db, m2.id, isoAt(today, "09:30:00"));
 
   // ---- Waivers, in app notifications and audit trail -------------------------------------------
   const waivable = db.penalties.filter(

@@ -15,6 +15,7 @@ import type {
   InspectionLine,
   InventoryItem,
   Invoice,
+  InvoiceLineItem,
   IsoDate,
   IsoDateTime,
   Lease,
@@ -62,6 +63,10 @@ export interface Db {
   revisions: RentRevision[];
   jobs: MaintenanceJob[];
   costLines: CostLine[];
+  /** Photos attached to maintenance jobs. */
+  jobPhotos: { jobId: Id; file: FileRef }[];
+  /** Invoice line snapshots, written when a maintenance invoice is generated. */
+  invoiceLines: (InvoiceLineItem & { invoiceId: Id })[];
   expenseCategories: ExpenseCategory[];
   expenses: Expense[];
   inventory: InventoryItem[];
@@ -109,6 +114,8 @@ export function createEmptyDb(today: IsoDate): Db {
     revisions: [],
     jobs: [],
     costLines: [],
+    jobPhotos: [],
+    invoiceLines: [],
     expenseCategories: [],
     expenses: [],
     inventory: [],

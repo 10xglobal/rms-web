@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { StickyActionBar } from "@/components/common/fab";
 import { FormField } from "@/components/common/form-field";
 import { SectionCard } from "@/components/common/section-card";
@@ -74,10 +74,14 @@ export function TenantForm({ tenant, onSaved, onCancel, actions = "sticky" }: Te
       const saved = tenant
         ? await updateTenant.mutateAsync({ id: tenant.id, body })
         : await createTenant.mutateAsync(body);
-      toast.success(tenant ? "Tenant updated" : `${saved.fullName} added as a tenant`);
+      toast.success(
+        tenant ? "Tenant updated" : "Tenant added",
+        tenant ? "The tenant details are saved." : `${saved.fullName} was added as a tenant.`,
+      );
       onSaved(saved);
     } catch (error) {
-      if (!applyFieldErrors(error, setError, FIELD_MAP)) toast.error(errorMessage(error));
+      if (!applyFieldErrors(error, setError, FIELD_MAP))
+        toast.error("Tenant not saved", errorMessage(error));
     }
   }
 

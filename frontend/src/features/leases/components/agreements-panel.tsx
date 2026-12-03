@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Download, ExternalLink, Eye, FileImage, FileText, Loader2, Upload } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { DateText } from "@/components/common/date-text";
 import { EmptyState } from "@/components/common/empty-state";
 import { IconTile } from "@/components/common/icon-tile";
@@ -169,7 +169,7 @@ function UploadDialog({
     if (notes.trim()) form.append("notes", notes.trim());
     try {
       await upload.mutateAsync({ id: leaseId, form });
-      toast.success(`Agreement version ${nextVersion} uploaded`);
+      toast.success("Agreement uploaded", `Version ${nextVersion} is now the latest.`);
       onOpenChange(false);
     } catch (e) {
       setError(errorMessage(e));
@@ -246,7 +246,7 @@ export function AgreementsPanel({
     try {
       saveFile(await leasesApi.downloadAgreement(leaseId, agreement.id));
     } catch (error) {
-      toast.error(errorMessage(error));
+      toast.error("Agreement not uploaded", errorMessage(error));
     } finally {
       setDownloadingId(null);
     }

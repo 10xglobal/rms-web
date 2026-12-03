@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Download, Eye, Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/button";
 import { errorMessage, saveFile, type DownloadedFile } from "@/lib/api";
 
@@ -33,7 +33,7 @@ export function PdfButtons({
       }
     } catch (error) {
       tab?.close();
-      toast.error(errorMessage(error));
+      toast.error("Could not open the PDF", errorMessage(error));
     } finally {
       setBusy(null);
     }

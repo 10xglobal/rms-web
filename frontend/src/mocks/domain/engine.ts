@@ -827,6 +827,18 @@ export function generateMaintenanceInvoice(
     true,
   );
   job.invoiceId = invoice.id;
+  // Snapshot the cost lines so the invoice keeps its labour and material breakdown.
+  for (const line of db.costLines.filter((c) => c.jobId === job.id)) {
+    db.invoiceLines.push({
+      id: nextId(db, "inl"),
+      invoiceId: invoice.id,
+      type: line.type,
+      description: line.description,
+      quantity: line.quantity,
+      unitCostCents: line.unitCostCents,
+      totalCents: line.totalCents,
+    });
+  }
   return invoice;
 }
 
@@ -869,21 +881,34 @@ export function createInspection(
     totalDeductionCents: 0,
   };
   db.inspections.push(inspection);
+  // A move-out starts from what the move-in found, so the report compares like with like.
+  const moveIn =
+    input.type === "MOVE_OUT"
+      ? [...db.inspections]
+          .reverse()
+          .find((i) => i.leaseId === lease.id && i.type === "MOVE_IN" && i.id !== inspection.id)
+      : undefined;
+  const moveInLines = moveIn ? db.inspectionLines.filter((l) => l.inspectionId === moveIn.id) : [];
   const lines: InspectionLine[] = db.inventory
     .filter((item) => item.unitId === lease.unitId)
-    .map((item) => ({
-      id: nextId(db, "iln"),
-      inspectionId: inspection.id,
-      itemId: item.id,
-      itemName: item.name,
-      category: item.category,
-      quantityExpected: item.quantity,
-      quantityFound: item.quantity,
-      condition: item.condition,
-      photos: [],
-      remarks: null,
-      deductionCents: 0,
-    }));
+    .map((item) => {
+      const before = moveInLines.find((l) => l.itemId === item.id);
+      const quantity = before ? before.quantityFound : item.quantity;
+      return {
+        id: nextId(db, "iln"),
+        inspectionId: inspection.id,
+        itemId: item.id,
+        itemName: item.name,
+        category: item.category,
+        quantityExpected: quantity,
+        quantityFound: quantity,
+        condition: before ? before.condition : item.condition,
+        photos: [],
+        remarks: null,
+        deductionCents: 0,
+        replacementCostCents: item.replacementCostCents,
+      };
+    });
   db.inspectionLines.push(...lines);
   return { inspection, lines };
 }

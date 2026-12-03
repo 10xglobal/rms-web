@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ALL_ROWS, invoicesApi, type Id, type InvoiceDetail as InvoiceDetailData } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { COST_TYPE_LABELS } from "@/features/maintenance/lib/jobs";
 import { PenaltyAccrualList } from "@/features/penalties/components/penalty-accrual-list";
 import { useInvoice } from "../hooks/use-invoices";
 import { usePayments } from "../hooks/use-payments";
@@ -28,17 +29,35 @@ function LineItems({ invoice }: { invoice: InvoiceDetailData }) {
     invoice.type === "RENT" ? `Rent for ${formatPeriod(invoice.period)}` : invoice.description;
   return (
     <SectionCard title="Line items">
+      {invoice.lineItems.length > 0 && (
+        <p className="mb-1 text-xs text-muted-foreground">{invoice.description}</p>
+      )}
       <ul className="divide-y">
-        <li className="flex items-start justify-between gap-4 py-2">
-          <div className="min-w-0">
-            <p className="text-sm font-medium">{label}</p>
-            <p className="text-xs text-muted-foreground">
-              {INVOICE_TYPE_LABELS[invoice.type]}
-              {invoice.type === "RENT" && invoice.description ? `, ${invoice.description}` : ""}
-            </p>
-          </div>
-          <MoneyText cents={invoice.amountCents} className="text-sm font-medium" />
-        </li>
+        {invoice.lineItems.length > 0 ? (
+          invoice.lineItems.map((line) => (
+            <li key={line.id} className="flex items-start justify-between gap-4 py-2">
+              <div className="min-w-0">
+                <p className="text-sm font-medium break-words">{line.description}</p>
+                <p className="text-xs text-muted-foreground">
+                  {COST_TYPE_LABELS[line.type]}, {line.quantity} x{" "}
+                  <MoneyText cents={line.unitCostCents} />
+                </p>
+              </div>
+              <MoneyText cents={line.totalCents} className="text-sm font-medium" />
+            </li>
+          ))
+        ) : (
+          <li className="flex items-start justify-between gap-4 py-2">
+            <div className="min-w-0">
+              <p className="text-sm font-medium">{label}</p>
+              <p className="text-xs text-muted-foreground">
+                {INVOICE_TYPE_LABELS[invoice.type]}
+                {invoice.type === "RENT" && invoice.description ? `, ${invoice.description}` : ""}
+              </p>
+            </div>
+            <MoneyText cents={invoice.amountCents} className="text-sm font-medium" />
+          </li>
+        )}
       </ul>
       <dl className="mt-2 space-y-1.5 border-t pt-3 text-sm">
         <div className="flex justify-between">

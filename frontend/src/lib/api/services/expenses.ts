@@ -8,6 +8,7 @@ import type {
   FileRef,
   Id,
   Paginated,
+  UpdateExpenseCategoryRequest,
   UpdateExpenseRequest,
 } from "../types";
 
@@ -15,6 +16,10 @@ export const expenseCategoriesApi = {
   list: () => client.get<ExpenseCategory[]>("/expense-categories"),
   create: (body: CreateExpenseCategoryRequest) =>
     client.post<ExpenseCategory>("/expense-categories", body),
+  update: (id: Id, body: UpdateExpenseCategoryRequest) =>
+    client.patch<ExpenseCategory>(`/expense-categories/${id}`, body),
+  /** 409 when expenses still use the category. */
+  remove: (id: Id) => client.delete(`/expense-categories/${id}`),
 };
 
 export const expensesApi = {

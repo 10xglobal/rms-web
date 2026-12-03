@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { FormField } from "@/components/common/form-field";
 import { MoneyInput } from "@/components/common/money-input";
 import { Button } from "@/components/ui/button";
@@ -73,12 +73,12 @@ export function UnitFormDialog({ open, onOpenChange, unit, onSaved }: UnitFormDi
             body: { ...body, ...(!unit.currentLeaseId ? { status } : {}) },
           })
         : await createUnit.mutateAsync(body);
-      toast.success(unit ? `Unit ${saved.unitNo} updated` : `Unit ${saved.unitNo} created`);
+      toast.success(unit ? "Unit updated" : "Unit created", `Unit ${saved.unitNo} is saved.`);
       onOpenChange(false);
       onSaved?.(saved);
     } catch (error) {
       const shown = applyFieldErrors(error, setError, { baseRentCents: "baseRent" });
-      if (!shown) toast.error(errorMessage(error));
+      if (!shown) toast.error("Unit not saved", errorMessage(error));
     }
   }
 

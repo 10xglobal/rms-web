@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { DateText } from "@/components/common/date-text";
 import { FormField } from "@/components/common/form-field";
 import { MoneyText } from "@/components/common/money-text";
@@ -58,7 +58,7 @@ function WaiveForm({ penalty, onClose }: { penalty: Penalty; onClose: () => void
     setServerError(null);
     try {
       await waive.mutateAsync({ id: penalty.id, body: { reason: trimmed } });
-      toast.success("Penalty waived");
+      toast.success("Penalty waived", "It no longer counts against the tenant.");
       onClose();
     } catch (error) {
       setServerError(errorMessage(error));

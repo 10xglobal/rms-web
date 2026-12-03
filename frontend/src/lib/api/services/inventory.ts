@@ -1,6 +1,7 @@
 import { client } from "../client";
 import type {
   CreateInventoryItemRequest,
+  FileRef,
   Id,
   InventoryFilters,
   InventoryItem,
@@ -16,4 +17,7 @@ export const inventoryApi = {
   update: (id: Id, body: UpdateInventoryItemRequest) =>
     client.patch<InventoryItem>(`/inventory-items/${id}`, body),
   remove: (id: Id) => client.delete(`/inventory-items/${id}`),
+  /** Form field: `file` (image). */
+  addPhoto: (id: Id, form: FormData) =>
+    client.upload<FileRef>(`/inventory-items/${id}/photos`, form),
 };
