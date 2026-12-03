@@ -76,3 +76,10 @@ Running list of API contract changes and backend decisions for Dasun. The contra
 - Where: `InspectionLine.replacementCostCents` (types.ts, mocks/domain/engine.ts `createInspection`)
 - Change: each inspection line carries the replacement cost of one unit of the item, copied from the inventory item when the inspection is created. The inspection wizard uses it to preview the suggested deduction while the inspector changes quantity or condition, using the same rule as the server (`replacementCost x missing quantity`, plus one for a DAMAGED item that remains).
 - Backend action: copy the cost onto the line when the inspection is created so later inventory price edits do not change an open or signed inspection. The server stays the authority: it recalculates `deductionCents` on every line update unless `deductionCents` is sent.
+
+### 2026-12-03: seed consistency for settlements and inspections
+
+- Type: decision
+- Where: mocks/seed/build.ts (mock data only, no contract change)
+- Change: a lease whose move-out inspection is still IN_PROGRESS no longer has a DRAFT settlement (B-303). The demo tenant's move-in inspection is COMPLETED with only the manager signature, so it waits on the tenant.
+- Backend action: a settlement may only be calculated after the move-out inspection is COMPLETED. Reject calculate with 409 while the inspection is SCHEDULED or IN_PROGRESS.

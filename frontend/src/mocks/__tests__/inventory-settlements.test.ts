@@ -261,19 +261,16 @@ describe("move-out inspection and settlement", () => {
   });
 
   it("lets a tenant sign as the tenant only", async () => {
-    const admin = await login("admin@rms.lk");
     const tenantToken = await login("tenant@rms.lk");
     const db = getDb();
     const tenantUser = db.users.find((u) => u.email === "tenant@rms.lk");
     const lease = db.leases.find((l) => l.tenantId === tenantUser?.tenantId);
     expect(lease).toBeDefined();
     if (!lease) return;
-    const created = await call<InspectionDetail>("/inspections", {
-      method: "POST",
-      token: admin,
-      body: { leaseId: lease.id, type: "MOVE_IN", date: "2026-12-03" },
-    });
-    await call(`/inspections/${created.body.id}/complete`, { method: "POST", token: admin });
+    // The seed leaves the demo tenant's move-in waiting on their signature.
+    const waiting = db.inspections.find((i) => i.leaseId === lease.id && i.type === "MOVE_IN");
+    expect(waiting?.status).toBe("COMPLETED");
+    const created = { body: { id: waiting?.id } };
     const asManager = await call(`/inspections/${created.body.id}/signatures`, {
       method: "POST",
       token: tenantToken,
