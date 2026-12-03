@@ -128,13 +128,13 @@ export function seedRoles(db: Db): void {
 
 export const EXPENSE_CATEGORY_DEFS: Omit<ExpenseCategory, "id">[] = [
   { name: "Common Area Maintenance", recurringDefault: true },
-  { name: "Property Tax", recurringDefault: false },
+  { name: "Taxes", recurringDefault: false },
   { name: "Salaries", recurringDefault: true },
   { name: "Utilities", recurringDefault: true },
   { name: "Security", recurringDefault: true },
   { name: "Cleaning", recurringDefault: true },
   { name: "Repairs", recurringDefault: false },
-  { name: "Insurance", recurringDefault: false },
+  { name: "Other", recurringDefault: false },
 ];
 
 interface TemplateDef {

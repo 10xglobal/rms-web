@@ -117,7 +117,7 @@ Notes: a lease whose `endDate` has passed while ACTIVE is reported as EXPIRED. `
 | Method | Path | Roles | Query | Request body | Response |
 | ------ | ---- | ----- | ----- | ------------ | -------- |
 | GET | /invoices | SA,MG,AC,TN | list params, status, type, leaseId, tenantId, unitId, period, dueFrom, dueTo (search: number, tenant, unit, description; default sort `-dueDate`) | none | `Paginated<Invoice>` |
-| GET | /invoices/{id} | SA,MG,AC,TN | none | none | `InvoiceDetail` |
+| GET | /invoices/{id} | SA,MG,AC,TN | none | none | `InvoiceDetail` (`lineItems` holds the labour and material lines of a MAINTENANCE invoice, empty otherwise) |
 | POST | /invoices | SA,AC | none | `CreateInvoiceRequest` | `Invoice` (201, status DRAFT) |
 | POST | /invoices/generate | SA,AC | none | `GenerateInvoicesRequest` | `GenerateInvoicesResponse` (idempotent per lease and period) |
 | POST | /invoices/{id}/send | SA,AC | none | none | `Invoice` (sets `sentAt`) |
@@ -140,15 +140,17 @@ Notes: `POST /payments` rejects the method `DEPOSIT_ADJUSTMENT` (created only by
 | Method | Path | Roles | Query | Request body | Response |
 | ------ | ---- | ----- | ----- | ------------ | -------- |
 | GET | /maintenance-jobs | SA,MG,AC,MT,TN | list params, status, priority, unitId, assignedToId, chargeableToTenant (search: number, title, unit, tenant; default sort `-reportedAt`). MT sees assigned jobs, TN sees jobs on their lease or that they requested | none | `Paginated<MaintenanceJob>` |
-| GET | /maintenance-jobs/{id} | SA,MG,AC,MT,TN | none | none | `MaintenanceJobDetail` |
+| GET | /maintenance-jobs/{id} | SA,MG,AC,MT,TN | none | none | `MaintenanceJobDetail` (cost lines and photos) |
+| GET | /maintenance-staff | SA,MG | none | none | `MaintenanceStaff[]` (active MAINTENANCE users, for the assign picker) |
 | POST | /maintenance-jobs | SA,MG,TN | none | `CreateMaintenanceJobRequest` (TN: own unit only, never chargeable, cannot assign) | `MaintenanceJob` (201: REQUESTED, or APPROVED when assigned) |
 | PATCH | /maintenance-jobs/{id} | SA,MG,MT | none | `UpdateMaintenanceJobRequest` (status COMPLETED is rejected, use complete. MT cannot change assignee or chargeable) | `MaintenanceJob` |
 | POST | /maintenance-jobs/{id}/cost-lines | SA,MG,MT | none | `CreateCostLineRequest` | `CostLine` (201) |
 | DELETE | /maintenance-jobs/{id}/cost-lines/{lineId} | SA,MG,MT | none | none | 204 |
+| POST | /maintenance-jobs/{id}/photos | SA,MG,MT | none | multipart: `file` (image only, one per call, 409 on a cancelled job) | `FileRef` (201) |
 | POST | /maintenance-jobs/{id}/complete | SA,MG,MT | none | none | `MaintenanceJob` |
 | POST | /maintenance-jobs/{id}/invoice | SA,AC | none | none | `Invoice` (201, type MAINTENANCE) |
 
-Notes: costs are locked once an invoice exists. Completing a chargeable job with costs and a lease creates a MAINTENANCE invoice due 14 days later. Completing a non chargeable job posts the cost as a "Repairs" expense.
+Notes: costs are locked once an invoice exists. Completing a chargeable job with costs and a lease creates a MAINTENANCE invoice due 14 days later. Completing a non chargeable job posts the cost as a "Repairs" expense. `POST /maintenance-jobs/{id}/invoice` covers a chargeable, completed job whose invoice was not created on completion (for example costs were added afterwards). Every maintenance invoice stores a snapshot of the job cost lines as `InvoiceDetail.lineItems`, and the lines add up to `amountCents`. The job pipeline shown in the UI is derived: Reported (REQUESTED), Assigned (APPROVED), In Progress, Completed, Invoiced (`invoiceId` set).
 
 ### 2.8 Expenses
 
@@ -156,12 +158,16 @@ Notes: costs are locked once an invoice exists. Completing a chargeable job with
 | ------ | ---- | ----- | ----- | ------------ | -------- |
 | GET | /expense-categories | SA,MG,AC | none | none | `ExpenseCategory[]` |
 | POST | /expense-categories | SA,AC | none | `CreateExpenseCategoryRequest` (409 on duplicate name) | `ExpenseCategory` (201) |
+| PATCH | /expense-categories/{id} | SA,AC | none | `UpdateExpenseCategoryRequest` (409 on duplicate name, renames follow onto existing expenses) | `ExpenseCategory` |
+| DELETE | /expense-categories/{id} | SA,AC | none | none (409 while any expense uses the category) | 204 |
 | GET | /expenses | SA,MG,AC | list params, categoryId, recurring, from, to (search: vendor, description, category; default sort `-date`) | none | `Paginated<Expense>` |
 | GET | /expenses/{id} | SA,MG,AC | none | none | `Expense` |
 | POST | /expenses | SA,AC | none | `CreateExpenseRequest` | `Expense` (201) |
 | PATCH | /expenses/{id} | SA,AC | none | `UpdateExpenseRequest` | `Expense` |
 | DELETE | /expenses/{id} | SA,AC | none | none | 204 |
 | POST | /expenses/{id}/receipt | SA,AC | none | multipart: `file` | `FileRef` (201) |
+
+Notes: an expense with `recurring: true` is a monthly commitment. On the 1st of each month the backend posts a copy (same category, vendor, description and amount, `recurring: true`) of the most recent expense of each category and vendor pair, as long as that expense has `recurring: true`. Setting the latest copy to `recurring: false` ends the series. `ExpenseCategory.recurringDefault` only prefills the Repeat monthly switch on the add expense form.
 
 ### 2.9 Inventory and inspections
 

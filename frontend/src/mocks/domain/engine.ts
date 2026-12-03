@@ -827,6 +827,18 @@ export function generateMaintenanceInvoice(
     true,
   );
   job.invoiceId = invoice.id;
+  // Snapshot the cost lines so the invoice keeps its labour and material breakdown.
+  for (const line of db.costLines.filter((c) => c.jobId === job.id)) {
+    db.invoiceLines.push({
+      id: nextId(db, "inl"),
+      invoiceId: invoice.id,
+      type: line.type,
+      description: line.description,
+      quantity: line.quantity,
+      unitCostCents: line.unitCostCents,
+      totalCents: line.totalCents,
+    });
+  }
   return invoice;
 }
 

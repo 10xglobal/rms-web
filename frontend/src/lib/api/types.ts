@@ -574,9 +574,26 @@ export interface Invoice {
   maintenanceJobId: Id | null;
 }
 
+/**
+ * One billed line on an invoice. Maintenance invoices carry one line per job cost line (labour
+ * and material) so the tenant sees what they pay for. Other invoice types return an empty list
+ * and the amount is the single charge described by `description`.
+ */
+export interface InvoiceLineItem {
+  id: Id;
+  type: CostLineType;
+  description: string;
+  quantity: number;
+  unitCostCents: Cents;
+  /** Rounded quantity x unitCostCents. The lines add up to `Invoice.amountCents`. */
+  totalCents: Cents;
+}
+
 export interface InvoiceDetail extends Invoice {
   allocations: PaymentAllocation[];
   penalties: Penalty[];
+  /** Snapshot of the job cost lines at invoicing time. Empty unless type is MAINTENANCE. */
+  lineItems: InvoiceLineItem[];
 }
 
 export interface CreateInvoiceRequest {
@@ -816,6 +833,14 @@ export interface MaintenanceJob {
 
 export interface MaintenanceJobDetail extends MaintenanceJob {
   costLines: CostLine[];
+  /** Photos of the problem and the finished work, oldest first. */
+  photos: FileRef[];
+}
+
+/** A user who can be assigned a maintenance job. */
+export interface MaintenanceStaff {
+  id: Id;
+  name: string;
 }
 
 export interface CreateMaintenanceJobRequest {
@@ -861,6 +886,7 @@ export interface ExpenseCategory {
 }
 
 export type CreateExpenseCategoryRequest = Omit<ExpenseCategory, "id">;
+export type UpdateExpenseCategoryRequest = Partial<CreateExpenseCategoryRequest>;
 
 export interface Expense {
   id: Id;
