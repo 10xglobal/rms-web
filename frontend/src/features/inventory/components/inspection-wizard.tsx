@@ -32,6 +32,7 @@ import {
 } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { cn, formatCentsPlain, parseMoneyToCents } from "@/lib/utils";
+import { useToastBelow } from "@/lib/use-toast-below";
 import {
   useAddInspectionPhoto,
   useCompleteInspection,
@@ -185,13 +186,18 @@ export function InspectionWizard({
   const title = `${INSPECTION_TYPE_SHORT[inspection.type]}, unit ${inspection.unitNo}`;
   const progress = step >= reviewStep ? 100 : Math.round((step / Math.max(1, total)) * 100);
 
+  const headerRef = useToastBelow<HTMLElement>();
+
   return (
     <section
       aria-label={`${title} wizard`}
       data-no-pull
       className="fixed inset-0 z-50 flex flex-col bg-background md:static md:z-auto md:min-h-[32rem] md:rounded-2xl md:border md:bg-card md:shadow-soft print:hidden"
     >
-      <header className="shrink-0 border-b bg-card px-4 pt-[calc(0.5rem+env(safe-area-inset-top))] pb-3 md:rounded-t-2xl md:pt-3">
+      <header
+        ref={headerRef}
+        className="shrink-0 border-b bg-card px-4 pt-[calc(0.5rem+env(safe-area-inset-top))] pb-3 md:rounded-t-2xl md:pt-3"
+      >
         <div className="flex items-center gap-2">
           <Button
             variant="ghost"
