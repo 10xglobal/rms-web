@@ -47,6 +47,14 @@ export function useRemoveInventoryItem() {
   });
 }
 
+export function useAddInventoryItemPhoto() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: ({ id, form }: { id: Id; form: FormData }) => inventoryApi.addPhoto(id, form),
+    onSuccess: () => invalidate("inventory"),
+  });
+}
+
 export function useInspections(filters: InspectionFilters = ALL_ROWS) {
   return useQuery({
     queryKey: ["inspections", "list", filters],

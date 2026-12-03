@@ -177,6 +177,7 @@ Notes: an expense with `recurring: true` is a monthly commitment. On the 1st of 
 | POST | /inventory-items | SA,MG | none | `CreateInventoryItemRequest` | `InventoryItem` (201) |
 | PATCH | /inventory-items/{id} | SA,MG,MT | none | `UpdateInventoryItemRequest` | `InventoryItem` |
 | DELETE | /inventory-items/{id} | SA,MG | none | none | 204 |
+| POST | /inventory-items/{id}/photos | SA,MG,MT | none | multipart: `file` (image, 422 otherwise) | `FileRef` (201, appended to `InventoryItem.photos`) |
 | GET | /inspections | SA,MG,AC,MT,TN | list params, leaseId, unitId, type, status (default sort `-date`) | none | `Paginated<Inspection>` |
 | GET | /inspections/{id} | SA,MG,AC,MT,TN | none | none | `InspectionDetail` |
 | POST | /inspections | SA,MG | none | `CreateInspectionRequest` (copies the unit inventory into lines. 409 if an unfinished inspection of that type exists) | `InspectionDetail` (201) |
@@ -186,6 +187,8 @@ Notes: an expense with `recurring: true` is a monthly commitment. On the 1st of 
 | POST | /inspections/{id}/signatures | SA,MG,TN | none | `CreateSignatureRequest` (TN may only sign as TENANT. Inspection must be COMPLETED. Becomes SIGNED when tenant and manager have both signed) | `Signature` (201) |
 | GET | /inspections/{id}/compare | SA,MG,AC,TN | none | none | `InspectionComparison` (move-out only) |
 | GET | /inspections/{id}/pdf | SA,MG,AC,MT,TN | none | none | PDF |
+
+Notes: a MOVE_OUT inspection starts from what the latest move-in inspection of the lease found (`quantityExpected` and `quantityFound` are the move-in found quantity, `condition` is the move-in condition), not from the current unit inventory, so the comparison is like for like. Without a move-in it falls back to the unit inventory. Item photos on `InventoryItem.photos` are reference pictures of the unit, line photos are evidence taken during one inspection. A completed inspection is locked for line edits only once it is SIGNED, so deductions can still be adjusted between COMPLETED and SIGNED.
 
 ### 2.10 Deposit settlements
 
@@ -199,7 +202,7 @@ Notes: an expense with `recurring: true` is a monthly commitment. On the 1st of 
 | POST | /settlements/{id}/complete | SA,MG,AC | none | none | `SettlementDetail` (409 unless APPROVED) |
 | GET | /settlements/{id}/statement/pdf | SA,MG,AC,TN | none | none | PDF |
 
-Notes: `POST /settlements/{leaseId}` takes a lease id, every other `{id}` is a settlement id. Completing posts damage charges to the ledger, applies the deposit as a `DEPOSIT_ADJUSTMENT` payment (no receipt), closes the lease, frees the unit and marks the tenant FORMER. A negative `refundCents` is a balance due from the tenant.
+Notes: `POST /settlements/{leaseId}` takes a lease id, every other `{id}` is a settlement id. Completing posts damage charges to the ledger, applies the deposit as a `DEPOSIT_ADJUSTMENT` payment (no receipt), closes the lease, frees the unit and marks the tenant FORMER. A negative `refundCents` is a balance due from the tenant. The UI calls approve and then complete in one action for SA and MG, so approval closes the lease and the unit becomes VACANT. If complete fails the settlement stays APPROVED and an explicit Complete action is offered (SA, MG, AC).
 
 ### 2.11 Notifications and templates
 

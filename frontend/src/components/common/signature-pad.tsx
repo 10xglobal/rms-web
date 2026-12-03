@@ -14,40 +14,47 @@ export interface SignaturePadProps {
 }
 
 /**
- * Placeholder signature capture for the move-out settlement flow. Draws with
- * pointer events and exports a PNG data URL. The real signing flow (legal
- * wording, audit trail, storage) is a later task.
+ * Signature capture. Draws with pointer events, so a finger, a stylus and a mouse all work, and
+ * exports a PNG data URL. The canvas is sized from its layout box (not the transformed box), and
+ * pointer positions are scaled back to it, so the pad stays accurate while a dialog animates in.
+ * A tap without any movement does not count as a signature.
  */
 export function SignaturePad({ onChange, label = "Sign here", className }: SignaturePadProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const drawing = useRef(false);
+  const moved = useRef(false);
   const [empty, setEmpty] = useState(true);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ratio = window.devicePixelRatio || 1;
-    const { width, height } = canvas.getBoundingClientRect();
-    canvas.width = width * ratio;
-    canvas.height = height * ratio;
+    canvas.width = canvas.clientWidth * ratio;
+    canvas.height = canvas.clientHeight * ratio;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     ctx.scale(ratio, ratio);
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2.5;
     ctx.lineCap = "round";
+    ctx.lineJoin = "round";
     ctx.strokeStyle = NAVY;
   }, []);
 
   const point = (event: React.PointerEvent<HTMLCanvasElement>) => {
-    const rect = event.currentTarget.getBoundingClientRect();
-    return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+    const canvas = event.currentTarget;
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = rect.width > 0 ? canvas.clientWidth / rect.width : 1;
+    const scaleY = rect.height > 0 ? canvas.clientHeight / rect.height : 1;
+    return { x: (event.clientX - rect.left) * scaleX, y: (event.clientY - rect.top) * scaleY };
   };
 
   const start = (event: React.PointerEvent<HTMLCanvasElement>) => {
     const ctx = event.currentTarget.getContext("2d");
     if (!ctx) return;
+    event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
     drawing.current = true;
+    moved.current = false;
     const { x, y } = point(event);
     ctx.beginPath();
     ctx.moveTo(x, y);
@@ -60,11 +67,13 @@ export function SignaturePad({ onChange, label = "Sign here", className }: Signa
     const { x, y } = point(event);
     ctx.lineTo(x, y);
     ctx.stroke();
+    moved.current = true;
   };
 
   const end = (event: React.PointerEvent<HTMLCanvasElement>) => {
     if (!drawing.current) return;
     drawing.current = false;
+    if (!moved.current) return;
     setEmpty(false);
     onChange?.(event.currentTarget.toDataURL("image/png"));
   };
@@ -73,7 +82,10 @@ export function SignaturePad({ onChange, label = "Sign here", className }: Signa
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx) return;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.restore();
     setEmpty(true);
     onChange?.(null);
   }, [onChange]);
@@ -83,6 +95,7 @@ export function SignaturePad({ onChange, label = "Sign here", className }: Signa
       <div className="relative h-40 overflow-hidden rounded-xl border-2 border-dashed border-input bg-card">
         <canvas
           ref={canvasRef}
+          role="img"
           aria-label={label}
           className="size-full touch-none"
           onPointerDown={start}

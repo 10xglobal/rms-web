@@ -287,7 +287,7 @@ export function buildSeed(today: IsoDate = todayColombo()): Db {
   }
   for (const unit of db.units) {
     for (const item of inventoryFor(unit, rng)) {
-      db.inventory.push({ id: nextId(db, "itm"), unitNo: unit.unitNo, ...item });
+      db.inventory.push({ id: nextId(db, "itm"), unitNo: unit.unitNo, photos: [], ...item });
     }
   }
 

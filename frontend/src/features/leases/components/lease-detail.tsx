@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { CalendarSync, FileSignature, HandCoins, Wallet, XCircle } from "lucide-react";
+import { CalendarSync, FileSignature, Handshake, HandCoins, Wallet, XCircle } from "lucide-react";
 import { BackLink } from "@/components/common/back-link";
 import { EmptyState } from "@/components/common/empty-state";
 import { KpiCard } from "@/components/common/kpi-card";
@@ -69,6 +69,13 @@ export function LeaseDetail({ id }: { id: Id }) {
         description={lease.tenantName}
         actions={
           <>
+            {(lease.status === "MOVE_OUT" || lease.status === "CLOSED") && (
+              <Button asChild variant={lease.status === "MOVE_OUT" ? "accent" : "outline"}>
+                <Link href={`/settlements/${lease.id}`}>
+                  <Handshake /> Move-out and settlement
+                </Link>
+              </Button>
+            )}
             {canRecord && runnable && (
               <Button asChild>
                 <Link href={recordPaymentHref({ leaseId: lease.id })}>
