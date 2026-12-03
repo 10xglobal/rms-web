@@ -124,7 +124,7 @@ export function ShareBars({
       {rows.map((row) => (
         <li key={row.key}>
           <div className="flex items-baseline justify-between gap-3 text-sm">
-            <span className="min-w-0 truncate font-medium">{row.label}</span>
+            <span className="min-w-0 font-medium break-words">{row.label}</span>
             <span className="tabular shrink-0 text-xs text-muted-foreground">
               {row.pct}% ·{" "}
               <span className="font-semibold text-foreground">{formatMoney(row.cents)}</span>

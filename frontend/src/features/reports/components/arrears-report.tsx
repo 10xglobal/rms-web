@@ -108,7 +108,7 @@ export function ArrearsReport() {
               value={<MoneyText cents={data.totalCents} />}
               icon={CalendarRange}
               tone="red"
-              className="col-span-2 lg:col-span-1"
+              className="sm:col-span-2 lg:col-span-1"
             />
             <KpiCard
               label="Overdue rent"

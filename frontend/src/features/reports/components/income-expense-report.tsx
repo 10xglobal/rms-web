@@ -75,7 +75,7 @@ export function IncomeExpenseReport() {
               value={<MoneyText cents={data.netCents} highlightNegative />}
               icon={Scale}
               tone={data.netCents >= 0 ? "blue" : "red"}
-              className="col-span-2 lg:col-span-1"
+              className="sm:col-span-2 lg:col-span-1"
             />
           </StatGrid>
           <div className="grid gap-4 lg:grid-cols-2">

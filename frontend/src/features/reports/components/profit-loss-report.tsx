@@ -99,7 +99,7 @@ export function ProfitLossReport() {
               value={<MoneyText cents={data.netProfitCents} highlightNegative />}
               icon={TrendingUp}
               tone={data.netProfitCents >= 0 ? "purple" : "red"}
-              className="col-span-2"
+              className="sm:col-span-2"
             />
           </StatGrid>
           <ReportCard title={`Income and expenses, ${data.year}`}>
