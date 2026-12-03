@@ -18,9 +18,28 @@ export function useNotifications(filters: NotificationFilters = ALL_ROWS) {
   });
 }
 
-/** In app inbox of the signed in staff user, for the bell in the top bar. */
-export function useMyInbox() {
-  return useNotifications({ page: 1, pageSize: 20, channel: "IN_APP", mine: true });
+const INBOX = { channel: "IN_APP", mine: true } as const;
+const POLL_MS = 60_000;
+
+/** In app inbox of the signed in user, for the bell in the top bar. Refreshes every minute. */
+export function useMyInbox(enabled = true) {
+  return useQuery({
+    queryKey: ["notifications", "inbox"],
+    queryFn: () => notificationsApi.list({ page: 1, pageSize: 30, ...INBOX }),
+    enabled,
+    refetchInterval: POLL_MS,
+  });
+}
+
+/** How many in app notifications are still unread. */
+export function useUnreadCount(enabled = true) {
+  return useQuery({
+    queryKey: ["notifications", "unread"],
+    queryFn: () => notificationsApi.list({ page: 1, pageSize: 1, unreadOnly: true, ...INBOX }),
+    select: (page) => page.total,
+    enabled,
+    refetchInterval: POLL_MS,
+  });
 }
 
 export function useMarkNotificationRead() {

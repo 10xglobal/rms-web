@@ -1,10 +1,10 @@
 import { z } from "zod";
-import type { AuditLog, BillingSettings, User } from "@/lib/api/types";
+import type { AuditLog, BillingSettings, ReminderSchedule, User } from "@/lib/api/types";
 import { AUDIT_ACTIONS, USER_STATUSES } from "@/lib/api/types";
 import { addAudit, nextId } from "../../domain/db";
 import { DomainError, conflict, invalid, mustFind } from "../../domain/engine";
 import { dashboardSummary } from "../../domain/analytics";
-import { SA, SA_MG_AC, STAFF } from "../access";
+import { SA, SA_MG, SA_MG_AC, STAFF } from "../access";
 import { getBlob } from "../blobs";
 import {
   TOKEN_PREFIX,
@@ -48,7 +48,15 @@ const billingBody = z.object({
   penaltyCapPct: z.number().min(0).max(1000).nullable(),
   penaltyCompounding: z.boolean(),
   rentIncreaseBps: bps,
-  reminderDaysBeforeDue: z.number().int().min(0).max(30),
+});
+
+const reminderBody = z.object({
+  daysBeforeDue: z.number().int().min(0).max(30),
+  onDueDate: z.boolean(),
+  overdueEveryDays: z.number().int().min(0).max(30),
+  expiry90: z.boolean(),
+  expiry60: z.boolean(),
+  expiry30: z.boolean(),
 });
 
 export const adminHandlers = [
@@ -214,6 +222,15 @@ export const adminHandlers = [
     ctx.db.settings = body;
     ctx.audit("UPDATE", "BillingSettings", null, { ...body }, { ...before });
     return ctx.db.settings;
+  }),
+
+  route("get", "/settings/reminders", SA_MG_AC, (ctx) => ctx.db.reminders),
+  route("put", "/settings/reminders", SA_MG, async (ctx) => {
+    const body: ReminderSchedule = await ctx.json(reminderBody);
+    const before = { ...ctx.db.reminders };
+    ctx.db.reminders = body;
+    ctx.audit("UPDATE", "ReminderSchedule", null, { ...body }, { ...before });
+    return ctx.db.reminders;
   }),
 
   // Dashboard

@@ -642,7 +642,9 @@ export function sendReminders(db: Db, date: IsoDate): void {
       invoiceNo: inv.number,
     };
     const relatedRef = { type: "INVOICE", id: inv.id };
-    if (offset === db.settings.reminderDaysBeforeDue) {
+    const { daysBeforeDue, onDueDate, overdueEveryDays } = db.reminders;
+    const overdueDay = -offset - 1;
+    if (daysBeforeDue > 0 && offset === daysBeforeDue) {
       notify(db, { event: "PAYMENT_REMINDER", channel: "SMS", tenant, date, vars, relatedRef });
       notify(db, {
         event: "PAYMENT_REMINDER",
@@ -652,9 +654,12 @@ export function sendReminders(db: Db, date: IsoDate): void {
         vars,
         relatedRef,
       });
-    } else if (offset === 0) {
+    } else if (offset === 0 && onDueDate) {
       notify(db, { event: "PAYMENT_DUE_TODAY", channel: "SMS", tenant, date, vars, relatedRef });
-    } else if (offset === -1) {
+    } else if (
+      overdueDay >= 0 &&
+      (overdueDay === 0 || (overdueEveryDays > 0 && overdueDay % overdueEveryDays === 0))
+    ) {
       notify(db, { event: "OVERDUE_NOTICE", channel: "EMAIL", tenant, date, vars, relatedRef });
       notify(db, { event: "OVERDUE_NOTICE", channel: "SMS", tenant, date, vars, relatedRef });
     }
@@ -676,6 +681,12 @@ export function sendExpiryAlerts(db: Db, date: IsoDate): void {
             : null;
     const tenant = db.tenants.find((t) => t.id === lease.tenantId);
     if (!event || !tenant) continue;
+    const enabled = {
+      LEASE_EXPIRY_90: "expiry90",
+      LEASE_EXPIRY_60: "expiry60",
+      LEASE_EXPIRY_30: "expiry30",
+    } as const;
+    if (!db.reminders[enabled[event]]) continue;
     notify(db, {
       event,
       channel: "EMAIL",

@@ -31,6 +31,7 @@ import {
   type InvoicePenaltySummary,
 } from "../lib/summary";
 import { PenaltyAccrualList } from "./penalty-accrual-list";
+import { PenaltyRulesCard } from "./penalty-example";
 import { WaivePenaltyDialog } from "./waive-penalty-dialog";
 
 const STATUS_FILTER = {
@@ -186,6 +187,7 @@ export function PenaltiesView() {
           tone="purple"
         />
       </div>
+      <PenaltyRulesCard />
 
       <Tabs defaultValue="invoices">
         <TabsList>

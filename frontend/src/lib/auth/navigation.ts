@@ -165,9 +165,9 @@ export const NAV_ITEMS: NavItem[] = [
         roles: ADMIN,
       },
       {
-        label: "Templates",
-        href: "/settings/templates",
-        icon: FileText,
+        label: "Property Profile",
+        href: "/settings/property",
+        icon: Building2,
         tone: "teal",
         roles: ADMIN,
       },

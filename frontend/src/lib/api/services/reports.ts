@@ -4,6 +4,7 @@ import type {
   ExportFormat,
   IncomeExpenseQuery,
   IncomeExpenseReport,
+  OccupancyReport,
   ProfitLossQuery,
   ProfitLossReport,
   TenantStatementQuery,
@@ -18,8 +19,9 @@ export const reportsApi = {
   profitLoss: (query: ProfitLossQuery) =>
     client.get<ProfitLossReport>("/reports/profit-loss", query),
   arrears: () => client.get<ArrearsReport>("/reports/arrears"),
+  occupancy: () => client.get<OccupancyReport>("/reports/occupancy"),
   export: (
-    report: "tenant-statement" | "income-expense" | "profit-loss" | "arrears",
+    report: "tenant-statement" | "income-expense" | "profit-loss" | "arrears" | "occupancy",
     format: Exclude<ExportFormat, "json">,
     query?: object,
   ): Promise<DownloadedFile> => client.download(`/reports/${report}`, { ...query, format }),
