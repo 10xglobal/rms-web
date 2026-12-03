@@ -83,3 +83,24 @@ Running list of API contract changes and backend decisions for Dasun. The contra
 - Where: mocks/seed/build.ts (mock data only, no contract change)
 - Change: a lease whose move-out inspection is still IN_PROGRESS no longer has a DRAFT settlement (B-303). The demo tenant's move-in inspection is COMPLETED with only the manager signature, so it waits on the tenant.
 - Backend action: a settlement may only be calculated after the move-out inspection is COMPLETED. Reject calculate with 409 while the inspection is SCHEDULED or IN_PROGRESS.
+
+### 2026-12-04: reports, reminder schedule and property profile
+
+- Type: new endpoints and fields
+- Where: types.ts (`OccupancyReport`, `ReminderSchedule`, `Property.contactEmail`, `Property.logo`), api-contract.md sections 2.2, 2.3, 2.11, 2.12, mocks/server/handlers (admin, portfolio, comms), mocks/domain (analytics, engine, db)
+- Change: `GET /reports/occupancy` (units by status, by block, units not let, 12 month trend, rent not earned) with pdf and xlsx export. `GET|PUT /settings/reminders` replaces `BillingSettings.reminderDaysBeforeDue` (removed) and adds on due date, overdue repeat and the 90, 60, 30 day lease expiry switches. `Property` gains `contactEmail` (required on create) and `logo`, set with `POST /properties/{id}/logo`.
+- Backend action: implement the three additions, make the daily worker read the schedule, render the logo in PDF headers, and send existing clients `reminderDaysBeforeDue` migrated into `daysBeforeDue`.
+
+### 2026-12-04: template placeholders are snake_case
+
+- Type: breaking change
+- Where: `NotificationTemplate.body` and `subject`, api-contract.md section 2.11
+- Change: placeholders are now `{{tenant_name}}`, `{{unit_no}}`, `{{due_date}}`, `{{invoice_no}}`, `{{effective_date}}`, `{{old_rent}}`, `{{new_rent}}`, `{{end_date}}`, `{{receipt_no}}` (`amount`, `days`, `status`, `outcome` and `refund` are unchanged). `NotificationTemplate.variables` lists the snake_case names.
+- Backend action: store and render snake_case placeholders. Migrate existing templates from camelCase.
+
+### 2026-12-04: in app alerts seeded for every role
+
+- Type: mock data only, no contract change
+- Where: mocks/seed/build.ts
+- Change: in app notifications are now seeded for maintenance staff and tenant logins too (tenant ones carry `tenantId`), so the top bar bell has content for every role. `GET /notifications?channel=IN_APP&mine=true` already returns only the signed in user alerts.
+- Backend action: none beyond the existing `mine` filter.

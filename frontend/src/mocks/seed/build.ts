@@ -260,6 +260,8 @@ export function buildSeed(today: IsoDate = todayColombo()): Db {
     city: "Sri Jayawardenepura Kotte",
     district: "Colombo",
     contactPhone: "+94 11 288 0044",
+    contactEmail: "office@lakeview-residencies.lk",
+    logo: null,
     totalUnits: 40,
   });
   const property = db.properties[0];
@@ -1035,32 +1037,51 @@ export function buildSeed(today: IsoDate = todayColombo()): Db {
     );
   }
 
-  for (const user of db.users.filter((u) => u.role !== "TENANT" && u.role !== "MAINTENANCE")) {
-    const items: [string, string, string][] = [
-      [
-        "OVERDUE_NOTICE",
-        "Overdue invoices need follow up",
-        "Several rent invoices are overdue and accruing penalties.",
-      ],
-      [
-        "LEASE_EXPIRY_30",
-        "Leases expiring within 30 days",
-        "Review renewals for leases ending this month.",
-      ],
-      [
-        "MAINTENANCE_UPDATE",
-        "Maintenance request awaiting approval",
-        "A tenant raised a new request.",
-      ],
-      ["RECEIPT_ISSUED", "Payment recorded", "A payment was recorded and a receipt issued."],
-    ];
+  for (const user of db.users) {
+    const items: [string, string, string][] =
+      user.role === "TENANT"
+        ? [
+            [
+              "PAYMENT_REMINDER",
+              "Rent is due soon",
+              "Your next rent invoice is due in a few days.",
+            ],
+            ["RECEIPT_ISSUED", "Payment received", "Thank you. Your receipt is ready to view."],
+          ]
+        : user.role === "MAINTENANCE"
+          ? [
+              ["MAINTENANCE_UPDATE", "New job assigned", "A maintenance job was assigned to you."],
+              ["MAINTENANCE_UPDATE", "Job scheduled", "A visit is scheduled for tomorrow."],
+            ]
+          : [
+              [
+                "OVERDUE_NOTICE",
+                "Overdue invoices need follow up",
+                "Several rent invoices are overdue and accruing penalties.",
+              ],
+              [
+                "LEASE_EXPIRY_30",
+                "Leases expiring within 30 days",
+                "Review renewals for leases ending this month.",
+              ],
+              [
+                "MAINTENANCE_UPDATE",
+                "Maintenance request awaiting approval",
+                "A tenant raised a new request.",
+              ],
+              [
+                "RECEIPT_ISSUED",
+                "Payment recorded",
+                "A payment was recorded and a receipt issued.",
+              ],
+            ];
     items.forEach(([event, subject, body], i) => {
       const stamp = isoAt(addDays(today, -i), `${String(8 + i).padStart(2, "0")}:30:00`);
       db.notifications.push({
         id: nextId(db, "ntf"),
         channel: "IN_APP",
         event: event as "OVERDUE_NOTICE",
-        tenantId: null,
+        tenantId: user.tenantId,
         userId: user.id,
         recipient: user.email,
         subject,

@@ -1,25 +1,14 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Bell, ChevronLeft, PanelLeftClose, PanelLeftOpen, Search } from "lucide-react";
+import { ChevronLeft, PanelLeftClose, PanelLeftOpen, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { findNavTrail } from "@/lib/auth";
+import { NotificationBell } from "@/features/notifications/components/notification-bell";
 import { Breadcrumbs } from "./breadcrumbs";
 import { Logo } from "./logo";
 import { UserMenu } from "./user-menu";
-
-function NotificationsLink({ className }: { className?: string }) {
-  return (
-    <Button variant="ghost" size="icon" asChild className={className}>
-      <Link href="/notifications" aria-label="Notifications, 3 unread">
-        <Bell />
-        <span className="absolute top-2.5 right-2.5 size-2 rounded-full bg-danger ring-2 ring-white" />
-      </Link>
-    </Button>
-  );
-}
 
 /** Compact phone and tablet bar: title (or back button), notifications and avatar. */
 function MobileTopbar() {
@@ -50,7 +39,7 @@ function MobileTopbar() {
         ) : (
           <p className="min-w-0 flex-1 truncate text-lg font-bold text-navy-800">{current.label}</p>
         )}
-        <NotificationsLink className="relative" />
+        <NotificationBell />
         <UserMenu />
       </div>
     </header>
@@ -87,7 +76,7 @@ function DesktopTopbar({
               className="border-transparent bg-muted pl-9"
             />
           </div>
-          <NotificationsLink className="relative" />
+          <NotificationBell />
           <UserMenu />
         </div>
       </div>

@@ -3,12 +3,15 @@ import {
   ALL_ROWS,
   auditLogsApi,
   billingSettingsApi,
+  propertiesApi,
+  reminderScheduleApi,
   rolesApi,
   usersApi,
   type AuditLogFilters,
   type BillingSettings,
   type CreateUserRequest,
   type Id,
+  type ReminderSchedule,
   type UpdateRolePermissionsRequest,
   type UpdateUserRequest,
   type UserFilters,
@@ -24,6 +27,26 @@ export function useUpdateBillingSettings() {
   return useMutation({
     mutationFn: (body: BillingSettings) => billingSettingsApi.update(body),
     onSuccess: () => invalidate("billing-settings", "audit-logs"),
+  });
+}
+
+export function useReminderSchedule() {
+  return useQuery({ queryKey: ["reminders"], queryFn: () => reminderScheduleApi.get() });
+}
+
+export function useUpdateReminderSchedule() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (body: ReminderSchedule) => reminderScheduleApi.update(body),
+    onSuccess: () => invalidate("reminders", "audit-logs"),
+  });
+}
+
+export function useUploadPropertyLogo() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: ({ id, form }: { id: Id; form: FormData }) => propertiesApi.uploadLogo(id, form),
+    onSuccess: () => invalidate("properties"),
   });
 }
 

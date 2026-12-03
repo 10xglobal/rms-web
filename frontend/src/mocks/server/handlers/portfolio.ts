@@ -46,6 +46,7 @@ const propertyBody = z.object({
   city: z.string().min(2),
   district: z.string().min(2),
   contactPhone: z.string().min(5),
+  contactEmail: z.string().email("Enter a valid email address"),
 });
 
 const unitBody = z.object({
@@ -94,7 +95,7 @@ export const portfolioHandlers = [
   ),
   route("post", "/properties", SA_MG, async (ctx) => {
     const body = await ctx.json(propertyBody);
-    const property: Property = { id: nextId(ctx.db, "prp"), ...body, totalUnits: 0 };
+    const property: Property = { id: nextId(ctx.db, "prp"), ...body, logo: null, totalUnits: 0 };
     ctx.db.properties.push(property);
     ctx.audit("CREATE", "Property", property.id, { ...body });
     return created(property);
@@ -104,6 +105,16 @@ export const portfolioHandlers = [
     const body = await ctx.json(propertyBody.partial());
     Object.assign(property, body);
     ctx.audit("UPDATE", "Property", property.id, { ...body });
+    return property;
+  }),
+  route("post", "/properties/:id/logo", SA_MG, async (ctx) => {
+    const property = mustFind(ctx.db.properties, ctx.params.id, "Property");
+    const file = readFormFile(await ctx.form());
+    if (!file) throw invalid("Attach a logo", { file: ["A file is required"] });
+    if (!file.type.startsWith("image/"))
+      throw invalid("Only images are accepted", { file: ["Choose a PNG, JPG or SVG image"] });
+    property.logo = storeUpload(ctx.db, file);
+    ctx.audit("UPDATE", "Property", property.id, { logo: file.name });
     return property;
   }),
 

@@ -26,6 +26,7 @@ export type QueryRoot =
   | "settlements"
   | "notifications"
   | "templates"
+  | "reminders"
   | "reports"
   | "users"
   | "roles"
