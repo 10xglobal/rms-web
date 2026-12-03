@@ -5,7 +5,7 @@ import { Dialog as DialogPrimitive } from "radix-ui";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowLeft, Check, Loader2, Search, UserPlus, Users, X } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { DateText } from "@/components/common/date-text";
 import { EmptyState } from "@/components/common/empty-state";
@@ -411,14 +411,15 @@ function WizardSession({
       if (notes.trim()) form.append("notes", notes.trim());
       try {
         await uploadAgreement.mutateAsync({ id: lease.id, form });
-        toast.success(`Lease created for unit ${lease.unitNo}`);
+        toast.success("Lease created", `Unit ${lease.unitNo} now has an active lease.`);
       } catch (error) {
         toast.warning(
-          `Lease created, but the agreement was not uploaded (${errorMessage(error)}). Upload it from the lease page.`,
+          "Lease created, agreement missing",
+          `The agreement was not uploaded (${errorMessage(error)}). Upload it from the lease page.`,
         );
       }
     } else {
-      toast.success(`Lease created for unit ${lease.unitNo}`);
+      toast.success("Lease created", `Unit ${lease.unitNo} now has an active lease.`);
     }
     setSubmitting(false);
     onCreated(lease);

@@ -3,7 +3,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { ArrowLeft, CheckCircle2, Loader2, Receipt, Search, Users, X } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { DateText } from "@/components/common/date-text";
 import { EmptyState } from "@/components/common/empty-state";
 import { StickyActionBar } from "@/components/common/fab";
@@ -494,7 +494,7 @@ function PaymentForm({
         allocationMode: mode,
         allocations: mode === "MANUAL" ? toManualAllocations(manual.lines) : undefined,
       });
-      toast.success(`Payment of ${formatMoney(amountCents)} recorded`);
+      toast.success("Payment recorded", `${formatMoney(amountCents)} was added to the ledger.`);
       onRecorded(response);
     } catch (error) {
       setSubmitError(errorMessage(error));

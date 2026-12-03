@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ArrowRightLeft, Loader2, RotateCcw } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { EmptyState } from "@/components/common/empty-state";
 import { MoneyInput } from "@/components/common/money-input";
 import { MoneyText } from "@/components/common/money-text";
@@ -76,7 +76,7 @@ function DeductionCell({
       await update.mutateAsync({ id: inspectionId, lineId, body: { deductionCents: next } });
     } catch (error) {
       setText(applied);
-      toast.error(errorMessage(error));
+      toast.error("Deduction not saved", errorMessage(error));
     }
   }
 

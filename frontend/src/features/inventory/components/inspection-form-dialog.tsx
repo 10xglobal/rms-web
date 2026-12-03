@@ -4,7 +4,7 @@ import { useEffect, useMemo } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { FormField } from "@/components/common/form-field";
 import { Button } from "@/components/ui/button";
 import {
@@ -94,12 +94,14 @@ export function InspectionFormDialog({
     try {
       const created = await createInspection.mutateAsync(toInspectionRequest(values));
       toast.success(
-        `${INSPECTION_TYPE_SHORT[created.type]} inspection started for ${created.unitNo}`,
+        `${INSPECTION_TYPE_SHORT[created.type]} inspection started`,
+        `Unit ${created.unitNo} checklist is ready.`,
       );
       onClose();
       onCreated?.(created);
     } catch (error) {
-      if (!applyFieldErrors(error, setError)) toast.error(errorMessage(error));
+      if (!applyFieldErrors(error, setError))
+        toast.error("Inspection not started", errorMessage(error));
     }
   }
 

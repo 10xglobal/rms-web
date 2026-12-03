@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Hammer, Loader2, Package } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { FormField } from "@/components/common/form-field";
 import { MoneyInput } from "@/components/common/money-input";
 import { MoneyText } from "@/components/common/money-text";
@@ -69,11 +69,11 @@ export function CostLineDialog({
   async function onSubmit(values: CostLineFormValues) {
     try {
       await addLine.mutateAsync({ id: jobId, body: toCostLineRequest(values) });
-      toast.success("Cost line added");
+      toast.success("Cost line added", "The job total is updated.");
       onClose();
     } catch (error) {
       const shown = applyFieldErrors(error, setError, { unitCostCents: "unitCost" });
-      if (!shown) toast.error(errorMessage(error));
+      if (!shown) toast.error("Cost line not saved", errorMessage(error));
     }
   }
 

@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { Camera, ImagePlus, Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { EmptyState } from "@/components/common/empty-state";
 import { SectionCard } from "@/components/common/section-card";
 import { Button } from "@/components/ui/button";
@@ -24,11 +24,11 @@ export function JobPhotos({ job, canAdd }: { job: MaintenanceJobDetail; canAdd: 
     if (!files || files.length === 0) return;
     for (const file of Array.from(files)) {
       if (!file.type.startsWith("image/")) {
-        toast.error(`${file.name} is not an image`);
+        toast.error("Not an image", `${file.name} is not an image file.`);
         continue;
       }
       if (file.size > MAX_MB * 1024 * 1024) {
-        toast.error(`${file.name} is larger than ${MAX_MB} MB`);
+        toast.error("Photo too large", `${file.name} is larger than ${MAX_MB} MB.`);
         continue;
       }
       const form = new FormData();
@@ -36,9 +36,9 @@ export function JobPhotos({ job, canAdd }: { job: MaintenanceJobDetail; canAdd: 
       setPending((n) => n + 1);
       try {
         await addPhoto.mutateAsync({ id: job.id, form });
-        toast.success("Photo added");
+        toast.success("Photo added", "The photo is attached to the job.");
       } catch (error) {
-        toast.error(errorMessage(error));
+        toast.error("Photo not added", errorMessage(error));
       } finally {
         setPending((n) => n - 1);
       }

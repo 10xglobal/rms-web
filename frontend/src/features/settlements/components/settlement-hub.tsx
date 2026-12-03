@@ -15,7 +15,7 @@ import {
   RefreshCw,
   ShieldCheck,
 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { BackLink } from "@/components/common/back-link";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { DateText } from "@/components/common/date-text";
@@ -168,13 +168,13 @@ export function SettlementHub({ leaseId }: { leaseId: Id }) {
   const completed = settlement?.status === "COMPLETED";
   const nothing = !moving && !settlement && !detail;
 
-  async function run<T>(work: () => Promise<T>, success: string): Promise<boolean> {
+  async function run<T>(work: () => Promise<T>, success: string, detail: string): Promise<boolean> {
     try {
       await work();
-      toast.success(success);
+      toast.success(success, detail);
       return true;
     } catch (error) {
-      toast.error(errorMessage(error));
+      toast.error("Settlement not updated", errorMessage(error));
       return false;
     }
   }
@@ -183,6 +183,7 @@ export function SettlementHub({ leaseId }: { leaseId: Id }) {
     run(
       () => calculate.mutateAsync(leaseId),
       settlement ? "Settlement recalculated" : "Settlement calculated",
+      "The refund or balance due is up to date.",
     );
 
   async function onApprove() {
@@ -191,23 +192,28 @@ export function SettlementHub({ leaseId }: { leaseId: Id }) {
     try {
       await approve.mutateAsync(settlement.id);
     } catch (error) {
-      toast.error(errorMessage(error));
+      toast.error("Settlement not approved", errorMessage(error));
       return;
     }
     try {
       await complete.mutateAsync(settlement.id);
       toast.success(
-        `Settlement approved. The lease is closed and unit ${leaseData.unitNo} is vacant.`,
+        "Settlement approved",
+        `The lease is closed and unit ${leaseData.unitNo} is vacant.`,
       );
     } catch (error) {
-      toast.error(`Approved, but the lease could not be closed yet: ${errorMessage(error)}`);
+      toast.error(
+        "Approved, lease still open",
+        `The lease could not be closed yet: ${errorMessage(error)}`,
+      );
     }
   }
 
   const onCompleteOnly = () =>
     run(
       () => complete.mutateAsync(settlement?.id as Id),
-      `The lease is closed and unit ${leaseData.unitNo} is vacant`,
+      "Lease closed",
+      `Unit ${leaseData.unitNo} is now vacant.`,
     );
 
   const names: Record<SignerType, string> = {

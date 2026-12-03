@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Toaster } from "sonner";
+import { AppToaster } from "@/components/common/app-toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { USE_MOCKS } from "@/lib/api";
 import { AuthProvider } from "@/lib/auth";
@@ -39,7 +39,7 @@ export function Providers({ children }: { children: ReactNode }) {
       {mocksReady ? (
         <AuthProvider>
           <TooltipProvider delayDuration={150}>{children}</TooltipProvider>
-          <Toaster position="top-right" richColors closeButton className="print:hidden" />
+          <AppToaster />
         </AuthProvider>
       ) : null}
     </QueryClientProvider>

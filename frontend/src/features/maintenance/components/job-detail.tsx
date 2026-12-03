@@ -13,7 +13,7 @@ import {
   Wrench,
   XCircle,
 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { BackLink } from "@/components/common/back-link";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { DateText } from "@/components/common/date-text";
@@ -159,13 +159,13 @@ export function JobDetail({ id }: { id: Id }) {
         router.push(`/billing/invoices/${job.invoiceId}`);
       else if (next === "START") {
         await update.mutateAsync({ id: job.id, body: { status: "IN_PROGRESS" } });
-        toast.success("Work started");
+        toast.success("Work started", "The job is now in progress.");
       } else if (next === "INVOICE") {
         const invoice = await generate.mutateAsync(job.id);
-        toast.success(`Invoice ${invoice.number} generated`);
+        toast.success("Invoice generated", `Invoice ${invoice.number} was added for the tenant.`);
       }
     } catch (error) {
-      toast.error(errorMessage(error));
+      toast.error("Job not updated", errorMessage(error));
     }
   }
 
@@ -173,9 +173,9 @@ export function JobDetail({ id }: { id: Id }) {
     if (!job) return;
     try {
       await complete.mutateAsync(job.id);
-      toast.success("Job completed");
+      toast.success("Job completed", "The job is marked as done.");
     } catch (error) {
-      toast.error(errorMessage(error));
+      toast.error("Job not updated", errorMessage(error));
     }
   }
 
@@ -183,9 +183,9 @@ export function JobDetail({ id }: { id: Id }) {
     if (!job) return;
     try {
       await update.mutateAsync({ id: job.id, body: { status: "CANCELLED" } });
-      toast.success("Job cancelled");
+      toast.success("Job cancelled", "The job is closed without work.");
     } catch (error) {
-      toast.error(errorMessage(error));
+      toast.error("Job not updated", errorMessage(error));
     }
   }
 
@@ -193,9 +193,12 @@ export function JobDetail({ id }: { id: Id }) {
     if (!job) return;
     try {
       await update.mutateAsync({ id: job.id, body: { chargeableToTenant: next } });
-      toast.success(next ? "Charged to the tenant" : "No longer charged to the tenant");
+      toast.success(
+        next ? "Charged to the tenant" : "Not charged to the tenant",
+        next ? "The cost will be invoiced to the tenant." : "The cost stays with the owner.",
+      );
     } catch (error) {
-      toast.error(errorMessage(error));
+      toast.error("Job not updated", errorMessage(error));
     }
   }
 

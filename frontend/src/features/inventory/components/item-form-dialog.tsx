@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, Trash2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { FileUpload } from "@/components/common/file-upload";
 import { FormField } from "@/components/common/form-field";
 import { MoneyInput } from "@/components/common/money-input";
@@ -92,7 +92,7 @@ export function ItemFormDialog({
           id: item.id,
           body: restricted ? { condition: patch.condition, remarks: patch.remarks } : patch,
         });
-        toast.success("Item updated");
+        toast.success("Item updated", "The inventory item is saved.");
       } else {
         const created = await createItem.mutateAsync(request);
         let failed = 0;
@@ -105,13 +105,16 @@ export function ItemFormDialog({
             failed += 1;
           }
         }
-        toast.success(`${created.name} added to unit ${unitNo}`);
+        toast.success("Item added", `${created.name} added to unit ${unitNo}.`);
         if (failed > 0)
-          toast.error(`${failed} photo${failed > 1 ? "s" : ""} could not be uploaded`);
+          toast.error(
+            "Photos not uploaded",
+            `${failed} photo${failed > 1 ? "s" : ""} could not be uploaded.`,
+          );
       }
       onClose();
     } catch (error) {
-      if (!applyFieldErrors(error, setError)) toast.error(errorMessage(error));
+      if (!applyFieldErrors(error, setError)) toast.error("Item not saved", errorMessage(error));
     }
   }
 
@@ -213,7 +216,7 @@ export function ItemFormDialog({
                   const form = new FormData();
                   form.append("file", file);
                   await addPhoto.mutateAsync({ id: item.id, form });
-                  toast.success("Photo added");
+                  toast.success("Photo added", "The photo is attached to this item.");
                 }}
               />
             ) : (

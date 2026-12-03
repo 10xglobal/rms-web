@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Download, FilePlus2, FileText, Loader2 } from "lucide-react";
 import type { ColumnDef } from "@tanstack/react-table";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { DataTable } from "@/components/common/data-table";
 import { DateText } from "@/components/common/date-text";
 import { EmptyState } from "@/components/common/empty-state";
@@ -260,7 +260,7 @@ export function StatementsTab({ leases }: { leases: Lease[] }) {
     try {
       saveFile(await reportsApi.export("tenant-statement", "pdf", query));
     } catch (error) {
-      toast.error(errorMessage(error));
+      toast.error("Could not save", errorMessage(error));
     } finally {
       setDownloading(false);
     }

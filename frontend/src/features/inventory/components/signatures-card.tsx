@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { CheckCircle2, Loader2, PenLine } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { FormField } from "@/components/common/form-field";
 import { SectionCard } from "@/components/common/section-card";
 import { SignaturePad } from "@/components/common/signature-pad";
@@ -63,7 +63,7 @@ function SignDialog({
       await onSign({ signerType, signerName: name.trim(), imageDataUrl: image });
       onClose();
     } catch (error) {
-      toast.error(errorMessage(error));
+      toast.error("Signature not saved", errorMessage(error));
     } finally {
       setSaving(false);
     }
@@ -238,7 +238,10 @@ export function SignaturesCard({
           onClose={() => setSigning(null)}
           onSign={async (payload) => {
             await onSign(payload);
-            toast.success(`${SIGNER_LABELS[payload.signerType]} signature saved`);
+            toast.success(
+              "Signature saved",
+              `${SIGNER_LABELS[payload.signerType]} signature added.`,
+            );
           }}
         />
       )}

@@ -12,7 +12,7 @@ import {
   TriangleAlert,
   X,
 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { IconTile } from "@/components/common/icon-tile";
 import { MoneyInput } from "@/components/common/money-input";
 import { MoneyText } from "@/components/common/money-text";
@@ -148,7 +148,7 @@ export function InspectionWizard({
       await updateLine.mutateAsync({ id: inspection.id, lineId: line.id, body });
       return true;
     } catch (error) {
-      toast.error(errorMessage(error));
+      toast.error("Could not save", errorMessage(error));
       return false;
     }
   }
@@ -171,7 +171,7 @@ export function InspectionWizard({
       await complete.mutateAsync(inspection.id);
       setStep(signStep);
     } catch (error) {
-      toast.error(errorMessage(error));
+      toast.error("Could not save", errorMessage(error));
     } finally {
       setSaving(false);
     }
@@ -240,7 +240,7 @@ export function InspectionWizard({
               const form = new FormData();
               form.append("file", file);
               await addPhoto.mutateAsync({ id: inspection.id, lineId: current.id, form });
-              toast.success("Photo added");
+              toast.success("Photo added", "The photo is attached to this item.");
             }}
           />
         )}

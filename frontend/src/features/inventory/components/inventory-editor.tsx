@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Camera, Package, Plus, Search, TriangleAlert, Wallet } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { EmptyState } from "@/components/common/empty-state";
 import { Fab } from "@/components/common/fab";
@@ -102,10 +102,10 @@ export function InventoryEditor({
     if (!removing) return;
     try {
       await removeItem.mutateAsync(removing.id);
-      toast.success(`${removing.name} removed`);
+      toast.success("Item removed", `${removing.name} was removed from the inventory.`);
       setEditing(null);
     } catch (error) {
-      toast.error(errorMessage(error));
+      toast.error("Item not removed", errorMessage(error));
     }
   }
 

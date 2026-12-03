@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { FormField } from "@/components/common/form-field";
 import { MoneyInput } from "@/components/common/money-input";
 import { Button } from "@/components/ui/button";
@@ -91,7 +91,7 @@ function InvoiceForm({
         dueDate: values.dueDate,
         period: values.type === "RENT" ? values.period : null,
       });
-      toast.success(`Invoice ${invoice.number} created`);
+      toast.success("Invoice created", `Invoice ${invoice.number} was added.`);
       onCreated(invoice);
     } catch (error) {
       if (!applyFieldErrors(error, setError, { amountCents: "amount" })) {

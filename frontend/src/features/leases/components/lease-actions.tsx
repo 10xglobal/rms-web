@@ -5,7 +5,7 @@ import { addYears, format, parseISO } from "date-fns";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { FormField } from "@/components/common/form-field";
 import { MoneyInput } from "@/components/common/money-input";
 import { Button } from "@/components/ui/button";
@@ -72,11 +72,11 @@ export function RenewLeaseDialog({ lease, open, onOpenChange }: ActionDialogProp
             : {}),
         },
       });
-      toast.success(`Lease renewed until ${formatDate(renewed.endDate)}`);
+      toast.success("Lease renewed", `The lease now runs until ${formatDate(renewed.endDate)}.`);
       onOpenChange(false);
     } catch (error) {
       if (!applyFieldErrors(error, setError, { monthlyRentCents: "monthlyRent" })) {
-        toast.error(errorMessage(error));
+        toast.error("Lease not updated", errorMessage(error));
       }
     }
   }
@@ -152,10 +152,10 @@ export function TerminateLeaseDialog({ lease, open, onOpenChange }: ActionDialog
   async function onSubmit(values: TerminateLeaseValues) {
     try {
       await terminate.mutateAsync({ id: lease.id, body: values });
-      toast.success(`Move out started for unit ${lease.unitNo}`);
+      toast.success("Move out started", `Unit ${lease.unitNo} is now moving out.`);
       onOpenChange(false);
     } catch (error) {
-      if (!applyFieldErrors(error, setError)) toast.error(errorMessage(error));
+      if (!applyFieldErrors(error, setError)) toast.error("Lease not updated", errorMessage(error));
     }
   }
 

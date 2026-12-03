@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { ArrowRight, Download, Loader2, TrendingUp } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { DateText } from "@/components/common/date-text";
 import { EmptyState } from "@/components/common/empty-state";
 import { MoneyText } from "@/components/common/money-text";
@@ -25,7 +25,7 @@ export function RentRevisionsPanel({ lease }: { lease: Lease }) {
     try {
       saveFile(await rentRevisionsApi.noticePdf(revision.id));
     } catch (error) {
-      toast.error(errorMessage(error));
+      toast.error("Revision not applied", errorMessage(error));
     } finally {
       setBusyId(null);
     }

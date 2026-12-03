@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { Camera, ImagePlus, Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { errorMessage, type FileRef } from "@/lib/api";
@@ -41,18 +41,18 @@ export function PhotoStrip({
     if (!files || !onAdd) return;
     for (const file of Array.from(files)) {
       if (!file.type.startsWith("image/")) {
-        toast.error(`${file.name} is not an image`);
+        toast.error("Not an image", `${file.name} is not an image file.`);
         continue;
       }
       if (file.size > MAX_MB * 1024 * 1024) {
-        toast.error(`${file.name} is larger than ${MAX_MB} MB`);
+        toast.error("Photo too large", `${file.name} is larger than ${MAX_MB} MB.`);
         continue;
       }
       setPending((n) => n + 1);
       try {
         await onAdd(file);
       } catch (error) {
-        toast.error(errorMessage(error));
+        toast.error("Photo not added", errorMessage(error));
       } finally {
         setPending((n) => n - 1);
       }
