@@ -18,8 +18,13 @@ import {
 } from "@/lib/api";
 import { useInvalidate } from "@/lib/query/invalidate";
 
-export function useBillingSettings() {
-  return useQuery({ queryKey: ["billing-settings"], queryFn: () => billingSettingsApi.get() });
+/** Pass `enabled: false` for roles that cannot read the settings (tenants, maintenance). */
+export function useBillingSettings(enabled = true) {
+  return useQuery({
+    queryKey: ["billing-settings"],
+    queryFn: () => billingSettingsApi.get(),
+    enabled,
+  });
 }
 
 export function useUpdateBillingSettings() {

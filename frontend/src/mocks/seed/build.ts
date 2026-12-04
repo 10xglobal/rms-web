@@ -261,6 +261,12 @@ export function buildSeed(today: IsoDate = todayColombo()): Db {
     district: "Colombo",
     contactPhone: "+94 11 288 0044",
     contactEmail: "office@lakeview-residencies.lk",
+    bank: {
+      bankName: "Commercial Bank of Ceylon",
+      accountName: "Lakeview Residencies (Pvt) Ltd",
+      accountNumber: "8001234567",
+      branch: "Colombo 07",
+    },
     logo: null,
     totalUnits: 40,
   });

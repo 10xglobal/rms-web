@@ -27,7 +27,7 @@ import { signatureState } from "../lib/inspections";
 
 const SIGNER_LABELS: Record<SignerType, string> = { TENANT: "Tenant", MANAGER: "Manager" };
 
-function SignDialog({
+export function SignDialog({
   open,
   signerType,
   defaultName,

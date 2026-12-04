@@ -104,3 +104,10 @@ Running list of API contract changes and backend decisions for Dasun. The contra
 - Where: mocks/seed/build.ts
 - Change: in app notifications are now seeded for maintenance staff and tenant logins too (tenant ones carry `tenantId`), so the top bar bell has content for every role. `GET /notifications?channel=IN_APP&mine=true` already returns only the signed in user alerts.
 - Backend action: none beyond the existing `mine` filter.
+
+### 2026-12-04: tenant portal endpoints and bank details
+
+- Type: new endpoints and fields
+- Where: types.ts (`BankDetails`, `Property.bank`, `PaymentInfo`, `UpdateMyContactRequest`, `NotificationPreferences`), api-contract.md section 2.3 and maintenance photos, mocks/server/handlers (portfolio, operations), mocks/domain/db.ts
+- Change: `Property.bank` holds the rent account (editable by SA and MG with PATCH /properties/{id}). `GET /property/payment-info` gives every role the property name, contact and bank details, so tenants never read the full property. `GET|PATCH /me/tenant` lets a tenant read and change only their phone, email and WhatsApp. `GET|PUT /me/notification-preferences` stores per channel switches (email, sms, whatsapp). The sender must skip a switched off channel for that tenant, in app alerts always go out. `POST /maintenance-jobs/{id}/photos` now also accepts TENANT, only on a request they raised.
+- Backend action: add the four tenant self service routes and the bank columns, scope them to the signed in tenant, and honour the preferences in the notification sender.

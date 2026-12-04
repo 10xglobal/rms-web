@@ -300,9 +300,10 @@ export const operationsHandlers = [
     ctx.audit("UPDATE", "MaintenanceJob", job.id, { removedCostLine: ctx.params.lineId });
     return noContent();
   }),
-  route("post", "/maintenance-jobs/:id/photos", SA_MG_MT, async (ctx) => {
+  route("post", "/maintenance-jobs/:id/photos", [...SA_MG_MT, "TENANT"], async (ctx) => {
     const job = mustFind(ctx.db.jobs, ctx.params.id, "Maintenance job");
     if (!canSeeJob(ctx, job)) throw forbidden();
+    if (ctx.user?.role === "TENANT" && job.requestedById !== ctx.user.id) throw forbidden();
     if (job.status === "CANCELLED") throw conflict("Cannot add photos to a cancelled job");
     const file = readFormFile(await ctx.form());
     if (!file) throw invalid("Attach a photo", { file: ["A file is required"] });

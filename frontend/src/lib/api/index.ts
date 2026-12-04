@@ -26,6 +26,7 @@ export * from "./services/inventory";
 export * from "./services/invoices";
 export * from "./services/leases";
 export * from "./services/maintenance";
+export * from "./services/me";
 export * from "./services/notifications";
 export * from "./services/payments";
 export * from "./services/penalties";
