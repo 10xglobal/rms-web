@@ -19,7 +19,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
-import { ROLES, errorMessage, type Role, type User } from "@/lib/api";
+import { ROLES, USE_MOCKS, errorMessage, type Role, type User } from "@/lib/api";
 import { useAuth, ROLE_LABELS } from "@/lib/auth";
 import { toast } from "@/lib/toast";
 import { useTenants } from "@/features/tenants/hooks/use-tenants";
@@ -96,7 +96,7 @@ function InviteDialog({ open, onClose }: { open: boolean; onClose: () => void })
       });
       toast.success(
         "Invitation sent",
-        `${user.name} can now sign in as ${ROLE_LABELS[user.role]}.`,
+        `${user.name} will get an email to set a password and sign in as ${ROLE_LABELS[user.role]}.${USE_MOCKS ? " Demo invite link: /set-password?token=demo-invite" : ""}`,
       );
       reset();
       onClose();

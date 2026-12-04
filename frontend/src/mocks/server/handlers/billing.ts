@@ -1,16 +1,23 @@
 import { z } from "zod";
 import type { InvoiceDetail, Payment, PaymentDetail } from "@/lib/api/types";
-import { ALLOCATION_TARGETS, INVOICE_TYPES, PAYMENT_METHODS } from "@/lib/api/types";
+import {
+  ALLOCATION_TARGETS,
+  INVOICE_TYPES,
+  PAYMENT_METHODS,
+  REVERSAL_REASON_TYPES,
+} from "@/lib/api/types";
 import {
   createInvoice,
   generateInvoices,
   mustFind,
   recordPayment,
+  reversePayment,
   syncInvoice,
   voidInvoice,
   waivePenalty,
   invalid,
 } from "../../domain/engine";
+import { formatDate } from "@/lib/utils/date";
 import { formatMoney } from "@/lib/utils/money";
 import { SA, SA_AC, SA_MG_AC_TN } from "../access";
 import {
@@ -92,9 +99,15 @@ export const billingHandlers = [
   route("get", "/invoices/:id", SA_MG_AC_TN, (ctx): InvoiceDetail => {
     const invoice = mustFind(ctx.db.invoices, ctx.params.id, "Invoice");
     assertLeaseAccess(ctx, invoice.leaseId);
+    const live = (a: { paymentId: string }) =>
+      ctx.db.payments.find((p) => p.id === a.paymentId)?.status !== "REVERSED";
+    const allocations = ctx.db.allocations.filter((a) => a.invoiceId === invoice.id && live(a));
     return {
       ...invoice,
-      allocations: ctx.db.allocations.filter((a) => a.invoiceId === invoice.id),
+      allocations,
+      creditAppliedCents: allocations
+        .filter((a) => a.creditApplied)
+        .reduce((sum, a) => sum + a.amountCents, 0),
       penalties: ctx.db.penalties.filter((p) => p.invoiceId === invoice.id),
       lineItems: ctx.db.invoiceLines
         .filter((l) => l.invoiceId === invoice.id)
@@ -208,6 +221,32 @@ export const billingHandlers = [
     return created(result);
   }),
 
+  route("post", "/payments/:id/reverse", SA_AC, async (ctx) => {
+    const payment = mustFind(ctx.db.payments, ctx.params.id, "Payment");
+    const body = await ctx.json(
+      z.object({
+        reasonType: z.enum(REVERSAL_REASON_TYPES),
+        reason: z.string().trim().min(5, "Give a reason of at least 5 characters"),
+      }),
+    );
+    const reversed = reversePayment(
+      ctx.db,
+      payment,
+      body.reason,
+      { id: ctx.user?.id ?? "", name: ctx.user?.name ?? "" },
+      ctx.now,
+      body.reasonType,
+    );
+    ctx.audit(
+      "REVERSE",
+      "Payment",
+      payment.id,
+      { status: "REVERSED", reasonType: body.reasonType, reason: body.reason },
+      { status: "POSTED", amountCents: payment.amountCents },
+    );
+    return paymentDetail(ctx, reversed);
+  }),
+
   // Receipts
   route("get", "/receipts", SA_MG_AC_TN, (ctx) => {
     const own = scopedLeaseIds(ctx);
@@ -240,7 +279,8 @@ export const billingHandlers = [
         `Received from ${receipt.tenantName}`,
         `Unit ${receipt.unitNo}`,
         `Amount ${formatMoney(receipt.amountCents)} by ${receipt.method}`,
-        `Issued ${receipt.issuedAt.slice(0, 10)}`,
+        `Issued ${formatDate(receipt.issuedAt)}`,
+        ...(receipt.status === "REVERSED" ? ["REVERSED: this payment was reversed"] : []),
         "Applied to:",
         ...allocations.map((a) => `  ${a.targetLabel}  ${formatMoney(a.amountCents)}`),
       ],

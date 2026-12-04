@@ -81,6 +81,7 @@ export function LedgerEntriesTable({
             { label: "Waiver", value: "WAIVER" },
             { label: "Adjustment", value: "ADJUSTMENT" },
             { label: "Reversal", value: "REVERSAL" },
+            { label: "Credit applied", value: "CREDIT_APPLIED" },
           ],
         },
       ]}

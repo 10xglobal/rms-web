@@ -7,7 +7,7 @@ export function percentOfCents(cents: Cents, bps: number): Cents {
 
 export type PenaltyRules = Pick<
   BillingSettings,
-  "penaltyRateBps" | "penaltyGraceDays" | "penaltyCapPct" | "penaltyCompounding"
+  "penaltyRateBps" | "penaltyGraceDays" | "penaltyCapPct"
 >;
 
 export interface PenaltyPreview {
@@ -24,8 +24,8 @@ export interface PenaltyPreview {
 
 /**
  * Worked example of the late penalty rules for an unpaid invoice that is `daysLate` days past its
- * due date. Mirrors the daily job: simple interest on the unpaid balance by default, compounding
- * on unpaid penalties when switched on, stopping at the cap.
+ * due date. Mirrors the daily job: simple interest on the unpaid rent only (never on penalties),
+ * stopping at the cap.
  */
 export function previewPenalty(
   invoiceCents: Cents,
@@ -39,8 +39,7 @@ export function previewPenalty(
   let first = 0;
   let capped = false;
   for (let day = 1; day <= chargedDays; day++) {
-    const base = invoiceCents + (rules.penaltyCompounding ? total : 0);
-    let amount = percentOfCents(base, rules.penaltyRateBps);
+    let amount = percentOfCents(invoiceCents, rules.penaltyRateBps);
     if (capCents !== null) {
       const room = capCents - total;
       if (amount >= room) capped = true;

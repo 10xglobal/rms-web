@@ -57,7 +57,7 @@ describe("template placeholders", () => {
         unitNo: "A-101",
         dueDate: "2026-12-05",
       }),
-    ).toBe("Dear Nimal, unit A-101 due 2026-12-05");
+    ).toBe("Dear Nimal, unit A-101 due 05 Dec 2026");
   });
 
   it("previews an unsaved template body with sample data", async () => {

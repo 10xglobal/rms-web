@@ -156,6 +156,10 @@ function PreferencesCard() {
       <p className="mt-3 text-xs text-muted-foreground">
         Alerts in this app are always on, so you never miss something important.
       </p>
+      <p className="mt-2 text-xs text-muted-foreground">
+        Important notices about overdue rent, rent changes and your deposit are always sent by
+        email.
+      </p>
     </SectionCard>
   );
 }
