@@ -103,8 +103,13 @@ export function TenantHome() {
         description={lease ? `Unit ${lease.unitNo}` : "Welcome to your tenant portal."}
       />
       <div className="space-y-5 md:space-y-6">
-        <section className="relative overflow-hidden rounded-3xl bg-navy-800 p-5 text-white shadow-soft">
-          <div className="pointer-events-none absolute -top-16 -right-12 size-44 rounded-full bg-amber-500/15" />
+        <section className="relative overflow-clip rounded-3xl bg-navy-800 p-5 text-white shadow-soft">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 overflow-clip rounded-3xl"
+          >
+            <div className="absolute -top-16 -right-12 size-44 rounded-full bg-amber-500/15" />
+          </div>
           <div className="relative">
             <p className="text-sm text-white/70 md:hidden">{formatDate(new Date())}</p>
             <h1 className="mt-0.5 text-xl font-bold text-white! md:hidden">
