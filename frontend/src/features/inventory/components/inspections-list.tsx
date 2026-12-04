@@ -51,7 +51,7 @@ const columns: ColumnDef<Inspection, unknown>[] = [
 /** Every inspection the viewer can see. Cards below md, a table from md. */
 export function InspectionsList() {
   const router = useRouter();
-  const { data, isLoading } = useInspections();
+  const { data, isLoading, isError, refetch } = useInspections();
   const filters = useMemo<DataTableFilter[]>(
     () => [
       {
@@ -75,6 +75,8 @@ export function InspectionsList() {
       columns={columns}
       data={data?.items ?? []}
       isLoading={isLoading}
+      isError={isError}
+      onRetry={() => void refetch()}
       searchPlaceholder="Search by unit, tenant or inspector"
       filters={filters}
       onRowClick={(inspection) => router.push(`/inventory/inspections/${inspection.id}`)}

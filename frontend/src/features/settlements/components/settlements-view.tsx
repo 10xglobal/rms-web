@@ -122,7 +122,7 @@ export function SettlementsView() {
   const router = useRouter();
   const invalidate = useInvalidate();
   const { user } = useAuth();
-  const { data, isLoading } = useSettlements();
+  const { data, isLoading, isError, refetch } = useSettlements();
   const role = user?.role;
   const items = useMemo(() => data?.items ?? [], [data]);
 
@@ -190,6 +190,8 @@ export function SettlementsView() {
           columns={columns}
           data={items}
           isLoading={isLoading}
+          isError={isError}
+          onRetry={() => void refetch()}
           searchPlaceholder="Search by unit or tenant"
           filters={filters}
           onRowClick={(settlement) => router.push(`/settlements/${settlement.leaseId}`)}

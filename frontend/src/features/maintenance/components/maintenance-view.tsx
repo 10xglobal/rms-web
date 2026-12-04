@@ -12,6 +12,7 @@ import {
   Plus,
   Search,
   SlidersHorizontal,
+  TriangleAlert,
   Wrench,
   Zap,
 } from "lucide-react";
@@ -263,7 +264,7 @@ function MaintenanceContent() {
   const role = user?.role;
   const isMaintenance = role === "MAINTENANCE";
   const canCreate = role === "SUPER_ADMIN" || role === "MANAGER";
-  const { data, isLoading } = useMaintenanceJobs();
+  const { data, isLoading, isError, refetch } = useMaintenanceJobs();
   const staff = useMaintenanceStaff(canCreate);
 
   const [view, setView] = useState<View>("board");
@@ -440,6 +441,18 @@ function MaintenanceContent() {
       <div className="md:hidden">
         {isLoading ? (
           <CardListSkeleton />
+        ) : isError ? (
+          <EmptyState
+            icon={TriangleAlert}
+            tone="red"
+            title="Could not load jobs"
+            description="Check your connection and try again."
+            action={
+              <Button variant="outline" onClick={() => void refetch()}>
+                Try again
+              </Button>
+            }
+          />
         ) : (
           <>
             <StatusTabs value={activeTab} onChange={setTab} counts={counts} />
@@ -467,7 +480,12 @@ function MaintenanceContent() {
       {/* Tablet and desktop: board or table. */}
       <div className="hidden md:block">
         {tableView ? (
-          <JobsTable jobs={jobs} isLoading={isLoading} />
+          <JobsTable
+            jobs={jobs}
+            isLoading={isLoading}
+            isError={isError}
+            onRetry={() => void refetch()}
+          />
         ) : isLoading ? (
           <CardListSkeleton rows={3} />
         ) : (

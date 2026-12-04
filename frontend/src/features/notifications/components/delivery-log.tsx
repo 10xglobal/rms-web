@@ -65,7 +65,7 @@ const columns: ColumnDef<Notification, unknown>[] = [
 
 /** Every email, SMS and WhatsApp message the system has sent. Cards below md, a table from md. */
 export function DeliveryLog() {
-  const { data, isLoading } = useNotifications();
+  const { data, isLoading, isError, refetch } = useNotifications();
   const [selected, setSelected] = useState<Notification | null>(null);
   const rows = useMemo(() => (data?.items ?? []).filter((n) => n.channel !== "IN_APP"), [data]);
   const filters = useMemo<DataTableFilter[]>(
@@ -93,6 +93,8 @@ export function DeliveryLog() {
         columns={columns}
         data={rows}
         isLoading={isLoading}
+        isError={isError}
+        onRetry={() => void refetch()}
         searchPlaceholder="Search by recipient or message"
         filters={filters}
         onRowClick={setSelected}

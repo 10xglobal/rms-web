@@ -39,7 +39,7 @@ const columns: ColumnDef<Tenant, unknown>[] = [
 export function TenantsView() {
   const router = useRouter();
   const { user } = useAuth();
-  const { data, isLoading } = useTenants();
+  const { data, isLoading, isError, refetch } = useTenants();
   const canWrite = user?.role === "SUPER_ADMIN" || user?.role === "MANAGER";
 
   return (
@@ -61,6 +61,8 @@ export function TenantsView() {
         columns={columns}
         data={data?.items ?? []}
         isLoading={isLoading}
+        isError={isError}
+        onRetry={() => void refetch()}
         searchPlaceholder="Search by name, ID, phone or unit"
         onRowClick={(tenant) => router.push(`/tenants/${tenant.id}`)}
         filters={[
