@@ -65,7 +65,7 @@ export function SettlementBreakdown({
         )}
       >
         <div className="min-w-0">
-          <p className="text-xs font-medium tracking-wide uppercase opacity-80">Equals</p>
+          <p className="text-xs font-medium tracking-wide uppercase">Equals</p>
           <p className="text-sm font-semibold">{outcome.label}</p>
         </div>
         <MoneyText cents={outcome.amountCents} className="text-xl font-bold md:text-2xl" />

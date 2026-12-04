@@ -70,7 +70,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
             ))}
           </ul>
         </div>
-        <p className="relative text-xs text-white/50">RMS placeholder branding</p>
+        <p className="relative text-xs text-white/70">RMS placeholder branding</p>
       </aside>
 
       {/* The form sheet overlaps the band on phones. */}

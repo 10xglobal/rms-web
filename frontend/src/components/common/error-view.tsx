@@ -25,7 +25,7 @@ export function ErrorView({
     >
       <Logo />
       <div className="mt-10 w-full max-w-md rounded-3xl border bg-card p-8 shadow-sm">
-        {code && <p className="text-5xl font-bold tracking-tight text-amber-600">{code}</p>}
+        {code && <p className="text-5xl font-bold tracking-tight text-amber-700">{code}</p>}
         <h1 className="mt-3 text-xl font-semibold text-foreground">{title}</h1>
         <p className="mt-2 text-sm text-muted-foreground">{description}</p>
         {children && (
