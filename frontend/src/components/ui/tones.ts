@@ -35,8 +35,8 @@ export const TONES: Record<Tone, ToneClasses> = {
   },
   amber: {
     solid: "bg-amber-500 text-navy-900",
-    soft: "bg-amber-50 text-amber-600",
-    text: "text-amber-600",
+    soft: "bg-amber-50 text-amber-700",
+    text: "text-amber-700",
     dot: "bg-amber-500",
     ring: "ring-amber-500",
   },

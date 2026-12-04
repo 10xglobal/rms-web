@@ -69,7 +69,7 @@ function PaymentsContent() {
   const params = useSearchParams();
   const invalidate = useInvalidate();
   const { user } = useAuth();
-  const { data, isLoading } = usePayments();
+  const { data, isLoading, isError, refetch } = usePayments();
   const items = useMemo(() => data?.items ?? [], [data]);
   const canRecord = user?.role === "SUPER_ADMIN" || user?.role === "ACCOUNTANT";
   const isTenant = user?.role === "TENANT";
@@ -94,6 +94,8 @@ function PaymentsContent() {
         columns={columns}
         data={items}
         isLoading={isLoading}
+        isError={isError}
+        onRetry={() => void refetch()}
         searchPlaceholder="Search by tenant, unit or reference"
         filters={[METHOD_FILTER]}
         onRowClick={(p) => p.receiptId && router.push(`/billing/receipts/${p.receiptId}`)}

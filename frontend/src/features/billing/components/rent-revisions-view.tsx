@@ -236,6 +236,11 @@ export function RentRevisionsView() {
             columns={upcomingColumns}
             data={upcoming}
             isLoading={leases.isLoading || settings.isLoading}
+            isError={leases.isError || settings.isError}
+            onRetry={() => {
+              void leases.refetch();
+              void settings.refetch();
+            }}
             searchPlaceholder="Search by tenant or unit"
             onRowClick={setPreview}
             emptyTitle="No revisions coming up"
@@ -248,6 +253,8 @@ export function RentRevisionsView() {
             columns={appliedColumns}
             data={appliedItems}
             isLoading={applied.isLoading}
+            isError={applied.isError}
+            onRetry={() => void applied.refetch()}
             searchPlaceholder="Search by tenant or unit"
             emptyTitle="No revisions applied yet"
           />

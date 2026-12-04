@@ -21,6 +21,7 @@
   --navy-100: #dce5f0;
   --navy-50: #eef3f9;
 
+  --amber-700: #8f5200;
   --amber-600: #e08e0b;
   --amber-500: #f5a623;
   --amber-100: #fdecc8;
@@ -35,7 +36,7 @@
   --info-strong: #1546a0;
   --warning: #f28c1b;
   --warning-soft: #fdeedb;
-  --warning-strong: #b25f06;
+  --warning-strong: #955004;
   --danger: #e5484d;
   --danger-soft: #fce8e9;
   --danger-strong: #b42a2f;
@@ -136,6 +137,7 @@
   --color-navy-300: var(--navy-300);
   --color-navy-100: var(--navy-100);
   --color-navy-50: var(--navy-50);
+  --color-amber-700: var(--amber-700);
   --color-amber-600: var(--amber-600);
   --color-amber-500: var(--amber-500);
   --color-amber-100: var(--amber-100);

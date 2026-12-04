@@ -139,7 +139,12 @@ function LedgerContent() {
             <KpiCard label="Total paid" value={<MoneyText cents={totals.paid} />} tone="green" />
           </div>
 
-          <LedgerEntriesTable entries={entries} isLoading={ledger.isLoading} />
+          <LedgerEntriesTable
+            entries={entries}
+            isLoading={ledger.isLoading}
+            isError={ledger.isError}
+            onRetry={() => void ledger.refetch()}
+          />
 
           {canRecord && lease && (
             <div className="lg:hidden">

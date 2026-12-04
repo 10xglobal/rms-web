@@ -101,7 +101,7 @@ const columns: ColumnDef<Expense, unknown>[] = [
           rel="noreferrer"
           onClick={(e) => e.stopPropagation()}
           onKeyDown={(e) => e.stopPropagation()}
-          className="inline-flex min-h-11 items-center gap-1 font-medium text-info md:min-h-0"
+          className="inline-flex min-h-11 items-center gap-1 font-medium text-info lg:min-h-0"
         >
           View <ExternalLink className="size-3.5" />
         </a>
@@ -215,7 +215,7 @@ function ExpensesContent() {
   const { user } = useAuth();
   const canWrite = user?.role === "SUPER_ADMIN" || user?.role === "ACCOUNTANT";
   const [tab, setTab] = useTabParam(TABS);
-  const { data, isLoading } = useExpenses();
+  const { data, isLoading, isError, refetch } = useExpenses();
   const categories = useExpenseCategories();
   const expenses = useMemo(() => data?.items ?? [], [data]);
   const months = useMemo(() => monthsWithExpenses(expenses), [expenses]);
@@ -352,6 +352,8 @@ function ExpensesContent() {
             columns={columns}
             data={inPeriod}
             isLoading={isLoading}
+            isError={isError}
+            onRetry={() => void refetch()}
             searchPlaceholder="Search by vendor, description or category"
             filters={filters}
             onRowClick={canWrite ? setEditing : undefined}

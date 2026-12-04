@@ -122,7 +122,7 @@ function InvoicesContent() {
   const params = useSearchParams();
   const invalidate = useInvalidate();
   const { user } = useAuth();
-  const { data, isLoading } = useInvoices();
+  const { data, isLoading, isError, refetch } = useInvoices();
   const items = useMemo(() => data?.items ?? [], [data]);
   const filters = useInvoiceFilters(items);
   const canCreate = user?.role === "SUPER_ADMIN" || user?.role === "ACCOUNTANT";
@@ -147,6 +147,8 @@ function InvoicesContent() {
         columns={invoiceColumns}
         data={items}
         isLoading={isLoading}
+        isError={isError}
+        onRetry={() => void refetch()}
         searchPlaceholder="Search by invoice, tenant or unit"
         filters={filters}
         onRowClick={(invoice) => router.push(`/billing/invoices/${invoice.id}`)}

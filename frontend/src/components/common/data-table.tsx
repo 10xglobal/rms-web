@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useState, type ReactNode } from "react";
+import { Fragment, useId, useState, type ReactNode } from "react";
 import {
   flexRender,
   getCoreRowModel,
@@ -26,6 +26,7 @@ import {
   Search,
   SearchX,
   SlidersHorizontal,
+  TriangleAlert,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -76,6 +77,9 @@ export interface DataTableProps<TData> {
   columns: ColumnDef<TData, unknown>[];
   data: TData[];
   isLoading?: boolean;
+  /** The query failed: shows an error state with a retry button instead of the empty message. */
+  isError?: boolean;
+  onRetry?: () => void;
   searchPlaceholder?: string;
   filters?: DataTableFilter[];
   /** Extra buttons shown at the right of the toolbar. */
@@ -106,6 +110,7 @@ function columnLabel<TData>(cell: Cell<TData, unknown>): string {
 
 /** The default mobile representation of a row: title, optional subtitle, status and detail pairs. */
 function RowCard<TData>({ row, onClick }: { row: Row<TData>; onClick?: () => void }) {
+  const titleId = useId();
   const cells = row.getAllCells();
   const firstId =
     cells.find((c) => c.column.columnDef.meta?.card === "title")?.column.id ??
@@ -123,7 +128,9 @@ function RowCard<TData>({ row, onClick }: { row: Row<TData>; onClick?: () => voi
     <>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <p className="truncate text-base">{byRole("title").map(render)}</p>
+          <p id={titleId} className="truncate text-base">
+            {byRole("title").map(render)}
+          </p>
           {subtitle.length > 0 && (
             <p className="mt-0.5 truncate text-xs text-muted-foreground">{subtitle.map(render)}</p>
           )}
@@ -146,18 +153,22 @@ function RowCard<TData>({ row, onClick }: { row: Row<TData>; onClick?: () => voi
 
   const classes = "block w-full rounded-2xl border bg-card p-4 text-left shadow-soft";
   if (!onClick) return <div className={classes}>{body}</div>;
+  // A stretched button covers the card, so links inside the card stay separate controls.
   return (
     <div
-      role="button"
-      tabIndex={0}
-      onClick={onClick}
-      onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onClick()}
       className={cn(
         classes,
-        "cursor-pointer transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40 active:bg-muted",
+        "relative transition-colors active:bg-muted [&_a]:relative [&_a]:z-10 [&_button:not([data-card-hit])]:relative [&_button:not([data-card-hit])]:z-10",
       )}
     >
       {body}
+      <button
+        type="button"
+        data-card-hit=""
+        onClick={onClick}
+        aria-labelledby={titleId}
+        className="absolute inset-0 cursor-pointer rounded-2xl outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40"
+      />
     </div>
   );
 }
@@ -171,6 +182,8 @@ export function DataTable<TData>({
   columns,
   data,
   isLoading = false,
+  isError = false,
+  onRetry,
   searchPlaceholder = "Search...",
   filters = [],
   toolbarActions,
@@ -373,6 +386,22 @@ export function DataTable<TData>({
             <TableSkeleton columns={Math.max(3, columns.length)} />
           </div>
         </>
+      ) : isError ? (
+        <div className="rounded-2xl border bg-card md:rounded-none md:border-0">
+          <EmptyState
+            icon={TriangleAlert}
+            tone="red"
+            title="Could not load this list"
+            description="Check your connection and try again."
+            action={
+              onRetry && (
+                <Button variant="outline" onClick={onRetry}>
+                  Try again
+                </Button>
+              )
+            }
+          />
+        </div>
       ) : rows.length === 0 ? (
         <div className="rounded-2xl border bg-card md:rounded-none md:border-0">
           <EmptyState icon={SearchX} title={emptyTitle} description={emptyDescription} />
@@ -418,7 +447,7 @@ export function DataTable<TData>({
                             <button
                               type="button"
                               onClick={header.column.getToggleSortingHandler()}
-                              className="inline-flex items-center gap-1.5 uppercase hover:text-foreground"
+                              className="inline-flex min-h-11 items-center gap-1.5 uppercase hover:text-foreground lg:min-h-0"
                             >
                               {flexRender(header.column.columnDef.header, header.getContext())}
                               {sorted === "asc" ? (

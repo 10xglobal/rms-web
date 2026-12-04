@@ -9,10 +9,10 @@ import { MoneyText } from "@/components/common/money-text";
 import { NativeSelect } from "@/components/ui/native-select";
 import { errorMessage, type ProfitLossMonth } from "@/lib/api";
 import { nowInColombo } from "@/lib/utils";
-import { IncomeExpenseChart } from "@/features/dashboard/components/charts";
+import { IncomeExpenseChart } from "@/features/dashboard/components/lazy-charts";
 import { useProfitLossReport } from "../hooks/use-reports";
 import { REPORTS, monthLabel, reportYears, share } from "../lib/reports";
-import { ShareBars } from "./report-charts";
+import { ShareBars } from "./lazy-report-charts";
 import {
   ReportCard,
   ReportSkeleton,

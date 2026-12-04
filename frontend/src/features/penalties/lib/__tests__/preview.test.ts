@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { previewPenalty } from "../preview";
+import { percentOfCents, previewPenalty } from "../preview";
 
 const simple = {
   penaltyRateBps: 100,
@@ -39,5 +39,14 @@ describe("previewPenalty", () => {
   it("compounds on unpaid penalties when asked", () => {
     const p = previewPenalty(10_000_000, 2, { ...simple, penaltyCompounding: true });
     expect(p.totalCents).toBe(100_000 + 101_000);
+  });
+});
+
+describe("percentOfCents", () => {
+  it("rounds half up to whole cents", () => {
+    expect(percentOfCents(1_000_00, 50)).toBe(500);
+    expect(percentOfCents(1, 5_000)).toBe(1);
+    expect(percentOfCents(3, 5_000)).toBe(2);
+    expect(percentOfCents(0, 250)).toBe(0);
   });
 });

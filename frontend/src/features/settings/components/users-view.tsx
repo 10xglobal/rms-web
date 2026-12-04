@@ -283,7 +283,7 @@ function EditDialog({ user, onClose }: { user: User | null; onClose: () => void 
 
 /** Users and their roles. Super admin only. Cards below md, a table from md. */
 export function UsersView() {
-  const { data, isLoading } = useUsers();
+  const { data, isLoading, isError, refetch } = useUsers();
   const [inviting, setInviting] = useState(false);
   const [editing, setEditing] = useState<User | null>(null);
   const filters = useMemo<DataTableFilter[]>(
@@ -320,6 +320,8 @@ export function UsersView() {
         columns={columns}
         data={data?.items ?? []}
         isLoading={isLoading}
+        isError={isError}
+        onRetry={() => void refetch()}
         searchPlaceholder="Search by name or email"
         filters={filters}
         onRowClick={setEditing}

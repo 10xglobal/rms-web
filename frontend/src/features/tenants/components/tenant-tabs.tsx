@@ -115,12 +115,14 @@ const leaseTabColumns = leaseColumns({ showTenant: false });
 
 export function LeasesTab({ tenant, canWrite }: { tenant: Tenant; canWrite: boolean }) {
   const router = useRouter();
-  const { data, isLoading } = useLeases({ ...ALL_ROWS, tenantId: tenant.id });
+  const { data, isLoading, isError, refetch } = useLeases({ ...ALL_ROWS, tenantId: tenant.id });
   return (
     <DataTable
       columns={leaseTabColumns}
       data={data?.items ?? []}
       isLoading={isLoading}
+      isError={isError}
+      onRetry={() => void refetch()}
       searchPlaceholder="Search leases"
       onRowClick={(lease) => router.push(`/leases/${lease.id}`)}
       emptyTitle="No leases yet"
@@ -169,12 +171,18 @@ const invoiceColumns: ColumnDef<Invoice, unknown>[] = [
 ];
 
 export function InvoicesTab({ tenantId }: { tenantId: Id }) {
-  const { data, isLoading } = useInvoices({ ...ALL_ROWS, tenantId, sort: "-dueDate" });
+  const { data, isLoading, isError, refetch } = useInvoices({
+    ...ALL_ROWS,
+    tenantId,
+    sort: "-dueDate",
+  });
   return (
     <DataTable
       columns={invoiceColumns}
       data={data?.items ?? []}
       isLoading={isLoading}
+      isError={isError}
+      onRetry={() => void refetch()}
       searchPlaceholder="Search invoices"
       emptyTitle="No invoices"
       emptyDescription="Rent and other invoices for this tenant appear here."
@@ -230,12 +238,18 @@ const paymentColumns: ColumnDef<Payment, unknown>[] = [
 ];
 
 export function PaymentsTab({ tenantId }: { tenantId: Id }) {
-  const { data, isLoading } = usePayments({ ...ALL_ROWS, tenantId, sort: "-paidAt" });
+  const { data, isLoading, isError, refetch } = usePayments({
+    ...ALL_ROWS,
+    tenantId,
+    sort: "-paidAt",
+  });
   return (
     <DataTable
       columns={paymentColumns}
       data={data?.items ?? []}
       isLoading={isLoading}
+      isError={isError}
+      onRetry={() => void refetch()}
       searchPlaceholder="Search payments"
       emptyTitle="No payments"
       emptyDescription="Payments recorded for this tenant appear here."
@@ -447,12 +461,18 @@ const notificationColumns: ColumnDef<Notification, unknown>[] = [
 ];
 
 export function NotificationsTab({ tenantId }: { tenantId: Id }) {
-  const { data, isLoading } = useNotifications({ ...ALL_ROWS, tenantId, sort: "-createdAt" });
+  const { data, isLoading, isError, refetch } = useNotifications({
+    ...ALL_ROWS,
+    tenantId,
+    sort: "-createdAt",
+  });
   return (
     <DataTable
       columns={notificationColumns}
       data={data?.items ?? []}
       isLoading={isLoading}
+      isError={isError}
+      onRetry={() => void refetch()}
       searchPlaceholder="Search messages"
       emptyTitle="No messages sent"
       emptyDescription="Reminders, receipts and notices sent to this tenant are logged here."

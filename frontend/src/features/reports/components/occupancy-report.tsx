@@ -13,7 +13,7 @@ import { errorMessage, type OccupancyVacantUnit } from "@/lib/api";
 import { formatDate } from "@/lib/utils";
 import { useOccupancyReport } from "../hooks/use-reports";
 import { REPORTS } from "../lib/reports";
-import { OccupancyTrendChart } from "./report-charts";
+import { OccupancyTrendChart } from "./lazy-report-charts";
 import {
   ReportCard,
   ReportSkeleton,

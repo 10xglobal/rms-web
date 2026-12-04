@@ -80,6 +80,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               children
             ) : (
               <EmptyState
+                as="h1"
                 icon={ShieldOff}
                 tone="red"
                 title="You do not have access to this page"
