@@ -9,6 +9,7 @@ import type {
   IsoDate,
   MonthlyCollection,
   MonthlyIncomeExpense,
+  OccupancyReport,
   OverdueTenant,
   ProfitLossReport,
   TenantStatementReport,
@@ -354,6 +355,69 @@ export function profitLossReport(db: Db, year: number): ProfitLossReport {
     totalExpensesCents: yearExpenses.total,
     netProfitCents: totalIncomeCents - yearExpenses.total,
     expensesByCategory: yearExpenses.rows,
+  };
+}
+
+/** Occupancy as of today, by block, with the units that are not let and a 12 month trend. */
+export function occupancyReport(db: Db, today: IsoDate): OccupancyReport {
+  const units = db.units;
+  const count = (status: string) => units.filter((u) => u.status === status).length;
+  const pct = (part: number, whole: number) => (whole === 0 ? 0 : Math.round((part * 100) / whole));
+  const blocks = [...new Set(units.map((u) => u.unitNo.split("-")[0]))].sort();
+  const byBlock = blocks.map((block) => {
+    const inBlock = units.filter((u) => u.unitNo.split("-")[0] === block);
+    const occupiedUnits = inBlock.filter((u) => u.status === "OCCUPIED").length;
+    return {
+      block,
+      totalUnits: inBlock.length,
+      occupiedUnits,
+      vacantUnits: inBlock.filter((u) => u.status === "VACANT").length,
+      maintenanceUnits: inBlock.filter((u) => u.status === "MAINTENANCE").length,
+      occupancyPct: pct(occupiedUnits, inBlock.length),
+    };
+  });
+  const notLet = units
+    .filter((u) => u.status !== "OCCUPIED")
+    .sort((a, b) => a.status.localeCompare(b.status) || a.unitNo.localeCompare(b.unitNo));
+  const currentMonth = monthOf(today);
+  const trend = Array.from({ length: 12 }, (_, i) => {
+    const month = addPeriods(currentMonth, i - 11);
+    let occupiedUnits: number;
+    if (month === currentMonth) {
+      occupiedUnits = count("OCCUPIED");
+    } else {
+      const end = lastOfMonth(month);
+      occupiedUnits = new Set(
+        db.leases
+          .filter(
+            (l) =>
+              l.status !== "DRAFT" &&
+              l.startDate <= end &&
+              (l.status === "ACTIVE" || (l.moveOutDate ?? l.endDate) >= end),
+          )
+          .map((l) => l.unitId),
+      ).size;
+    }
+    return { month, occupiedUnits, occupancyPct: pct(occupiedUnits, units.length) };
+  });
+  return {
+    asOf: today,
+    totalUnits: units.length,
+    occupiedUnits: count("OCCUPIED"),
+    vacantUnits: count("VACANT"),
+    maintenanceUnits: count("MAINTENANCE"),
+    occupancyPct: pct(count("OCCUPIED"), units.length),
+    potentialRentLostCents: notLet.reduce((sum, u) => sum + u.baseRentCents, 0),
+    byBlock,
+    vacant: notLet.map((u) => ({
+      unitId: u.id,
+      unitNo: u.unitNo,
+      type: u.type,
+      floor: u.floor,
+      status: u.status as "VACANT" | "MAINTENANCE",
+      baseRentCents: u.baseRentCents,
+    })),
+    trend,
   };
 }
 

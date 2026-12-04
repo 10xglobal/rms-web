@@ -139,7 +139,8 @@ export function LoginForm() {
           <p className="font-semibold">Demo mode</p>
           <p>
             Sign in with admin@rms.lk, manager@rms.lk, accountant@rms.lk, maintenance@rms.lk or
-            tenant@rms.lk and any password of 4 or more characters.
+            tenant@rms.lk (or tenant2@rms.lk, who owes rent) and any password of 4 or more
+            characters.
           </p>
         </div>
       )}

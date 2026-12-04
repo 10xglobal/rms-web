@@ -270,6 +270,24 @@ export interface ChangePasswordRequest {
   newPassword: string;
 }
 
+/** What a tenant sees of the property: contact and where to pay. */
+export interface PaymentInfo {
+  propertyName: string;
+  contactPhone: string;
+  contactEmail: string;
+  bank: BankDetails | null;
+}
+
+/** Contact details a tenant may change themselves. Everything else on the profile is staff only. */
+export type UpdateMyContactRequest = Partial<Pick<Tenant, "phone" | "email" | "whatsapp">>;
+
+/** Channels a tenant has switched on. In app alerts are always on and not listed. */
+export interface NotificationPreferences {
+  email: boolean;
+  sms: boolean;
+  whatsapp: boolean;
+}
+
 export interface CreateUserRequest {
   name: string;
   email: string;
@@ -326,6 +344,14 @@ export interface AuditLogFilters extends ListQuery {
 // Property and units
 // ---------------------------------------------------------------------------
 
+/** Where tenants pay. Shown on the tenant Pay info screen, there is no online payment. */
+export interface BankDetails {
+  bankName: string;
+  accountName: string;
+  accountNumber: string;
+  branch: string;
+}
+
 export interface Property {
   id: Id;
   name: string;
@@ -333,10 +359,17 @@ export interface Property {
   city: string;
   district: string;
   contactPhone: string;
+  contactEmail: string;
+  /** Printed in the header of generated PDFs. Set with POST /properties/{id}/logo. */
+  logo: FileRef | null;
+  /** Bank account for rent payments, null until set. */
+  bank: BankDetails | null;
   totalUnits: number;
 }
 
-export type CreatePropertyRequest = Omit<Property, "id" | "totalUnits">;
+export type CreatePropertyRequest = Omit<Property, "id" | "totalUnits" | "logo" | "bank"> & {
+  bank?: BankDetails | null;
+};
 export type UpdatePropertyRequest = Partial<CreatePropertyRequest>;
 
 export interface Unit {
@@ -786,11 +819,25 @@ export interface BillingSettings {
   penaltyCompounding: boolean;
   /** Annual rent increase on the lease anniversary, 1000 = 10%. */
   rentIncreaseBps: Bps;
-  /** Days before due date to send the first reminder. */
-  reminderDaysBeforeDue: number;
 }
 
 export type UpdateBillingSettingsRequest = BillingSettings;
+
+/** When the daily job sends payment reminders, overdue notices and lease expiry alerts. */
+export interface ReminderSchedule {
+  /** Days before the due date to send the first reminder, 0 turns the early reminder off. */
+  daysBeforeDue: number;
+  /** Send a reminder on the due date itself. */
+  onDueDate: boolean;
+  /** Repeat the overdue notice every N days after the first one. 0 sends it once. */
+  overdueEveryDays: number;
+  /** Lease expiry alerts, one switch per milestone. */
+  expiry90: boolean;
+  expiry60: boolean;
+  expiry30: boolean;
+}
+
+export type UpdateReminderScheduleRequest = ReminderSchedule;
 
 // ---------------------------------------------------------------------------
 // Maintenance
@@ -1132,7 +1179,7 @@ export interface NotificationTemplate {
   channel: NotificationChannel;
   name: string;
   subject: string;
-  /** Mustache style placeholders such as {{tenantName}} and {{amount}}. */
+  /** Mustache style placeholders such as {{tenant_name}} and {{amount}}. */
   body: string;
   active: boolean;
   /** Placeholders that may be used in this template. */
@@ -1312,6 +1359,49 @@ export interface ArrearsReport {
   asOf: IsoDate;
   rows: ArrearsRow[];
   totalCents: Cents;
+}
+
+export interface OccupancyBlockRow {
+  /** Building block, the part of the unit number before the dash ("A" for "A-101"). */
+  block: string;
+  totalUnits: number;
+  occupiedUnits: number;
+  vacantUnits: number;
+  maintenanceUnits: number;
+  /** Whole percent of units that are occupied. */
+  occupancyPct: number;
+}
+
+export interface OccupancyVacantUnit {
+  unitId: Id;
+  unitNo: string;
+  type: UnitType;
+  floor: number;
+  status: Extract<UnitStatus, "VACANT" | "MAINTENANCE">;
+  baseRentCents: Cents;
+}
+
+export interface OccupancyTrendPoint {
+  /** "2026-11" */
+  month: string;
+  occupiedUnits: number;
+  occupancyPct: number;
+}
+
+export interface OccupancyReport {
+  asOf: IsoDate;
+  totalUnits: number;
+  occupiedUnits: number;
+  vacantUnits: number;
+  maintenanceUnits: number;
+  occupancyPct: number;
+  /** Advertised monthly rent of the units that are vacant or under maintenance. */
+  potentialRentLostCents: Cents;
+  byBlock: OccupancyBlockRow[];
+  /** Units that are not let, vacant first. */
+  vacant: OccupancyVacantUnit[];
+  /** The last 12 months, oldest first. */
+  trend: OccupancyTrendPoint[];
 }
 
 /** Report endpoints return JSON by default. `format=pdf` or `xlsx` returns the file. */

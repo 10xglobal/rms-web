@@ -6,6 +6,7 @@ import { type Db, notify, renderTemplate } from "../../domain/db";
 import {
   arrearsReport,
   incomeExpenseReport,
+  occupancyReport,
   profitLossReport,
   tenantStatement,
 } from "../../domain/analytics";
@@ -282,6 +283,41 @@ export const commsHandlers = [
         ]),
       ],
       `profit-loss-${year}`,
+    );
+  }),
+  route("get", "/reports/occupancy", SA_MG_AC, (ctx) => {
+    const report = occupancyReport(ctx.db, ctx.today);
+    const format = reportFormat(ctx);
+    if (format === "json") return report;
+    return sendFile(
+      format,
+      `Occupancy as of ${report.asOf}`,
+      [
+        `Occupied ${report.occupiedUnits} of ${report.totalUnits} units (${report.occupancyPct}%)`,
+        `Vacant ${report.vacantUnits}, under maintenance ${report.maintenanceUnits}`,
+        `Rent not earned each month ${money(report.potentialRentLostCents)}`,
+        ...report.byBlock.map(
+          (b) => `Block ${b.block}: ${b.occupiedUnits} of ${b.totalUnits} (${b.occupancyPct}%)`,
+        ),
+        ...report.vacant
+          .slice(0, 30)
+          .map((u) => `${u.unitNo} ${u.status.toLowerCase()} ${money(u.baseRentCents)}`),
+      ],
+      [
+        ["Block", "Units", "Occupied", "Vacant", "Maintenance", "Occupancy %"],
+        ...report.byBlock.map((b) => [
+          b.block,
+          b.totalUnits,
+          b.occupiedUnits,
+          b.vacantUnits,
+          b.maintenanceUnits,
+          b.occupancyPct,
+        ]),
+        [],
+        ["Unit", "Status", "Type", "Floor", "Advertised rent"],
+        ...report.vacant.map((u) => [u.unitNo, u.status, u.type, u.floor, u.baseRentCents / 100]),
+      ],
+      `occupancy-${report.asOf}`,
     );
   }),
   route("get", "/reports/arrears", SA_MG_AC, (ctx) => {

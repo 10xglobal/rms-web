@@ -25,12 +25,14 @@ import type {
   Notification,
   NotificationChannel,
   NotificationEvent,
+  NotificationPreferences,
   NotificationTemplate,
   Payment,
   PaymentAllocation,
   Penalty,
   Property,
   Receipt,
+  ReminderSchedule,
   RentRevision,
   RoleRecord,
   Signature,
@@ -46,6 +48,9 @@ export interface Db {
   today: IsoDate;
   counters: Record<string, number>;
   settings: BillingSettings;
+  reminders: ReminderSchedule;
+  /** Channels each tenant has turned off. A tenant without an entry gets every channel. */
+  notificationPrefs: Record<Id, NotificationPreferences>;
   users: User[];
   roles: RoleRecord[];
   auditLogs: AuditLog[];
@@ -89,7 +94,15 @@ export const DEFAULT_SETTINGS: BillingSettings = {
   penaltyCapPct: null,
   penaltyCompounding: false,
   rentIncreaseBps: 1000,
-  reminderDaysBeforeDue: 3,
+};
+
+export const DEFAULT_REMINDERS: ReminderSchedule = {
+  daysBeforeDue: 3,
+  onDueDate: true,
+  overdueEveryDays: 0,
+  expiry90: true,
+  expiry60: true,
+  expiry30: true,
 };
 
 export function createEmptyDb(today: IsoDate): Db {
@@ -97,6 +110,8 @@ export function createEmptyDb(today: IsoDate): Db {
     today,
     counters: {},
     settings: { ...DEFAULT_SETTINGS },
+    reminders: { ...DEFAULT_REMINDERS },
+    notificationPrefs: {},
     users: [],
     roles: [],
     auditLogs: [],
@@ -215,7 +230,11 @@ export function addAudit(
 }
 
 export function renderTemplate(template: string, vars: Record<string, string>): string {
-  return template.replace(/\{\{\s*(\w+)\s*\}\}/g, (_, key: string) => vars[key] ?? "");
+  // Placeholders are snake_case in templates ({{tenant_name}}), the values are keyed camelCase.
+  return template.replace(/\{\{\s*(\w+)\s*\}\}/g, (_, key: string) => {
+    const camel = key.replace(/_([a-z])/g, (_m, c: string) => c.toUpperCase());
+    return vars[camel] ?? vars[key] ?? "";
+  });
 }
 
 /** Queues a notification using the active template for the event and channel. */
@@ -237,6 +256,12 @@ export function notify(
     (t) => t.event === input.event && t.channel === input.channel && t.active,
   );
   if (!template && !input.bodyOverride) return null;
+  const prefs = db.notificationPrefs[input.tenant.id];
+  if (!input.force && prefs) {
+    if (input.channel === "EMAIL" && !prefs.email) return null;
+    if (input.channel === "SMS" && !prefs.sms) return null;
+    if (input.channel === "WHATSAPP" && !prefs.whatsapp) return null;
+  }
   const recipient =
     input.channel === "EMAIL"
       ? input.tenant.email

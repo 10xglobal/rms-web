@@ -30,6 +30,10 @@ export function useProfitLossReport(query: ProfitLossQuery) {
   });
 }
 
+export function useOccupancyReport() {
+  return useQuery({ queryKey: ["reports", "occupancy"], queryFn: () => reportsApi.occupancy() });
+}
+
 export function useArrearsReport() {
   return useQuery({ queryKey: ["reports", "arrears"], queryFn: () => reportsApi.arrears() });
 }

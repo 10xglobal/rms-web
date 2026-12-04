@@ -182,8 +182,8 @@ export function InvoiceDetail({ id }: { id: Id }) {
       />
 
       <div className="grid gap-4 lg:grid-cols-3">
-        <div className="space-y-4 lg:col-span-2">
-          <div className="grid grid-cols-3 gap-3 lg:gap-4">
+        <div className="min-w-0 space-y-4 lg:col-span-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:gap-4">
             <KpiCard label="Amount" value={<MoneyText cents={invoice.amountCents} />} tone="blue" />
             <KpiCard label="Paid" value={<MoneyText cents={invoice.paidCents} />} tone="green" />
             <KpiCard

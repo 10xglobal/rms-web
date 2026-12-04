@@ -66,6 +66,8 @@ The frontend currently runs against an MSW mock of this exact contract (`NEXT_PU
 | GET | /audit-logs | SA | list params, userId, action, entity, from, to (search: user, entity, entityId) | none | `Paginated<AuditLog>` |
 | GET | /settings/billing | SA,MG,AC | none | none | `BillingSettings` |
 | PUT | /settings/billing | SA | none | `UpdateBillingSettingsRequest` | `BillingSettings` |
+| GET | /settings/reminders | SA,MG,AC | none | none | `ReminderSchedule` |
+| PUT | /settings/reminders | SA,MG | none | `UpdateReminderScheduleRequest` | `ReminderSchedule` |
 
 ### 2.3 Property and units
 
@@ -75,6 +77,12 @@ The frontend currently runs against an MSW mock of this exact contract (`NEXT_PU
 | GET | /properties/{id} | SA,MG,AC,MT | none | none | `Property` |
 | POST | /properties | SA,MG | none | `CreatePropertyRequest` | `Property` (201) |
 | PATCH | /properties/{id} | SA,MG | none | `UpdatePropertyRequest` | `Property` |
+| POST | /properties/{id}/logo | SA,MG | none | multipart `file` (image only, 422 otherwise) | `Property` (logo set) |
+| GET | /property/payment-info | SA,MG,AC,MT,TN | none | none | `PaymentInfo` (name, contact and bank details, the only property data a tenant can read) |
+| GET | /me/tenant | TN | none | none | `Tenant` (the signed in tenant) |
+| PATCH | /me/tenant | TN | none | `UpdateMyContactRequest` (phone, email, whatsapp only) | `Tenant` |
+| GET | /me/notification-preferences | TN | none | none | `NotificationPreferences` (all on by default) |
+| PUT | /me/notification-preferences | TN | none | `NotificationPreferences` | `NotificationPreferences` (a switched off channel is skipped when sending to this tenant, in app alerts always arrive) |
 | GET | /units | SA,MG,AC,MT,TN | list params, propertyId, status, type, floor (search: unitNo, tenant name). TN sees only their own unit | none | `Paginated<Unit>` |
 | GET | /units/{id} | SA,MG,AC,MT,TN | none | none | `Unit` |
 | POST | /units | SA,MG | none | `CreateUnitRequest` (409 on duplicate `unitNo` in the property) | `Unit` (201) |
@@ -146,7 +154,7 @@ Notes: `POST /payments` rejects the method `DEPOSIT_ADJUSTMENT` (created only by
 | PATCH | /maintenance-jobs/{id} | SA,MG,MT | none | `UpdateMaintenanceJobRequest` (status COMPLETED is rejected, use complete. MT cannot change assignee or chargeable) | `MaintenanceJob` |
 | POST | /maintenance-jobs/{id}/cost-lines | SA,MG,MT | none | `CreateCostLineRequest` | `CostLine` (201) |
 | DELETE | /maintenance-jobs/{id}/cost-lines/{lineId} | SA,MG,MT | none | none | 204 |
-| POST | /maintenance-jobs/{id}/photos | SA,MG,MT | none | multipart: `file` (image only, one per call, 409 on a cancelled job) | `FileRef` (201) |
+| POST | /maintenance-jobs/{id}/photos | SA,MG,MT,TN | none | multipart: `file` (image only, one per call, 409 on a cancelled job. TN: only on a request they raised) | `FileRef` (201) |
 | POST | /maintenance-jobs/{id}/complete | SA,MG,MT | none | none | `MaintenanceJob` |
 | POST | /maintenance-jobs/{id}/invoice | SA,AC | none | none | `Invoice` (201, type MAINTENANCE) |
 
@@ -216,7 +224,7 @@ Notes: `POST /settlements/{leaseId}` takes a lease id, every other `{id}` is a s
 | PATCH | /notification-templates/{id} | SA,MG | none | `UpdateNotificationTemplateRequest` | `NotificationTemplate` |
 | POST | /notification-templates/{id}/preview | SA,MG | none | `UpdateNotificationTemplateRequest` (unsaved subject or body) | `TemplatePreview` (rendered with sample data) |
 
-Template placeholders use `{{name}}`. Supported: `tenantName, unitNo, amount, dueDate, invoiceNo, effectiveDate, oldRent, newRent, endDate, days, receiptNo, status, outcome, refund`.
+Template placeholders use `{{snake_case}}`. Supported: `tenant_name, unit_no, amount, due_date, invoice_no, effective_date, old_rent, new_rent, end_date, days, receipt_no, status, outcome, refund`. Unknown placeholders render as an empty string. The preview endpoint renders the unsaved text with sample data from an active tenant, so the editor can show a live preview.
 
 ### 2.12 Dashboard and reports
 
@@ -227,6 +235,7 @@ Template placeholders use `{{name}}`. Supported: `tenantName, unitNo, amount, du
 | GET | /reports/income-expense | SA,MG,AC | month (required, `YYYY-MM`), format | none | `IncomeExpenseReport`, or a file |
 | GET | /reports/profit-loss | SA,MG,AC | year (required), format | none | `ProfitLossReport`, or a file |
 | GET | /reports/arrears | SA,MG,AC | format | none | `ArrearsReport`, or a file |
+| GET | /reports/occupancy | SA,MG,AC | format | none | `OccupancyReport`, or a file |
 
 `format` is `json` (default), `pdf` or `xlsx`. The mock returns CSV for xlsx.
 
@@ -305,11 +314,12 @@ Workflow: lease MOVE_OUT, move-out inspection completed and signed, `POST /settl
 
 ### 4.7 Expiry and reminder notifications
 
-Daily worker: PAYMENT_REMINDER `reminderDaysBeforeDue` days before the due date, PAYMENT_DUE_TODAY, OVERDUE_NOTICE the day after, and LEASE_EXPIRY_90, LEASE_EXPIRY_60, LEASE_EXPIRY_30 at those distances from `endDate`. Each is sent on the channels for which an active template exists (EMAIL, SMS, WHATSAPP, IN_APP).
+Daily worker, driven by `ReminderSchedule`: PAYMENT_REMINDER `daysBeforeDue` days before the due date (0 is off), PAYMENT_DUE_TODAY when `onDueDate`, OVERDUE_NOTICE the day after the due date and then every `overdueEveryDays` days (0 sends it once), and LEASE_EXPIRY_90, LEASE_EXPIRY_60, LEASE_EXPIRY_30 at those distances from `endDate` when the matching switch is on. Each is sent on the channels for which an active template exists (EMAIL, SMS, WHATSAPP, IN_APP).
 
 ## 5. Mock limitations
 
 - `xlsx` exports return CSV (`text/csv`, `.csv` filename).
+- The property logo is stored and returned but the mock PDFs do not print it. The backend should place it in the header of generated PDFs.
 - Data lives in memory and resets when the page reloads. Uploaded files are held in memory too.
 - The mock refresh endpoint accepts the previous bearer token instead of a cookie. Tokens never expire.
 - Any password of 4 or more characters is accepted for the demo users (`admin@rms.lk`, `manager@rms.lk`, `accountant@rms.lk`, `maintenance@rms.lk`, `tenant@rms.lk`).

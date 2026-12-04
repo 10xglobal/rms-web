@@ -3,20 +3,28 @@ import {
   ALL_ROWS,
   auditLogsApi,
   billingSettingsApi,
+  propertiesApi,
+  reminderScheduleApi,
   rolesApi,
   usersApi,
   type AuditLogFilters,
   type BillingSettings,
   type CreateUserRequest,
   type Id,
+  type ReminderSchedule,
   type UpdateRolePermissionsRequest,
   type UpdateUserRequest,
   type UserFilters,
 } from "@/lib/api";
 import { useInvalidate } from "@/lib/query/invalidate";
 
-export function useBillingSettings() {
-  return useQuery({ queryKey: ["billing-settings"], queryFn: () => billingSettingsApi.get() });
+/** Pass `enabled: false` for roles that cannot read the settings (tenants, maintenance). */
+export function useBillingSettings(enabled = true) {
+  return useQuery({
+    queryKey: ["billing-settings"],
+    queryFn: () => billingSettingsApi.get(),
+    enabled,
+  });
 }
 
 export function useUpdateBillingSettings() {
@@ -24,6 +32,26 @@ export function useUpdateBillingSettings() {
   return useMutation({
     mutationFn: (body: BillingSettings) => billingSettingsApi.update(body),
     onSuccess: () => invalidate("billing-settings", "audit-logs"),
+  });
+}
+
+export function useReminderSchedule() {
+  return useQuery({ queryKey: ["reminders"], queryFn: () => reminderScheduleApi.get() });
+}
+
+export function useUpdateReminderSchedule() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (body: ReminderSchedule) => reminderScheduleApi.update(body),
+    onSuccess: () => invalidate("reminders", "audit-logs"),
+  });
+}
+
+export function useUploadPropertyLogo() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: ({ id, form }: { id: Id; form: FormData }) => propertiesApi.uploadLogo(id, form),
+    onSuccess: () => invalidate("properties"),
   });
 }
 
