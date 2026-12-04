@@ -41,12 +41,33 @@ const updateUserBody = z.object({
   status: z.enum(USER_STATUSES).optional(),
 });
 
+const passwordTokenBody = z.object({
+  token: z.string().min(1),
+  password: z.string().min(8, "Use at least 8 characters"),
+});
+
+/** Demo links for the mock: `demo-reset` and `demo-invite` work, anything else is a dead link. */
+export const MOCK_RESET_TOKEN = "demo-reset";
+export const MOCK_INVITE_TOKEN = "demo-invite";
+
+function checkPasswordToken(token: string, kind: "reset" | "invite"): void {
+  const valid = kind === "reset" ? MOCK_RESET_TOKEN : MOCK_INVITE_TOKEN;
+  if (token !== valid) {
+    throw new DomainError(
+      410,
+      "TOKEN_INVALID",
+      kind === "reset"
+        ? "This reset link has expired or was already used. Request a new one."
+        : "This invite link has expired or was already used. Ask an administrator to invite you again.",
+    );
+  }
+}
+
 const billingBody = z.object({
   billingDay: z.number().int().min(1).max(28),
   penaltyRateBps: bps,
   penaltyGraceDays: z.number().int().min(0).max(90),
   penaltyCapPct: z.number().min(0).max(1000).nullable(),
-  penaltyCompounding: z.boolean(),
   rentIncreaseBps: bps,
 });
 
@@ -104,12 +125,12 @@ export const adminHandlers = [
     // Always succeeds so the endpoint cannot be used to discover which emails exist.
   }),
   route("post", "/auth/reset-password", "PUBLIC", async (ctx) => {
-    await ctx.json(
-      z.object({
-        token: z.string().min(1),
-        password: z.string().min(8, "Use at least 8 characters"),
-      }),
-    );
+    const body = await ctx.json(passwordTokenBody);
+    checkPasswordToken(body.token, "reset");
+  }),
+  route("post", "/auth/set-password", "PUBLIC", async (ctx) => {
+    const body = await ctx.json(passwordTokenBody);
+    checkPasswordToken(body.token, "invite");
   }),
   route("post", "/auth/change-password", "ANY", async (ctx) => {
     const body = await ctx.json(

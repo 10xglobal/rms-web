@@ -23,7 +23,6 @@ interface Draft {
   graceDays: string;
   noCap: boolean;
   capPct: string;
-  compounding: boolean;
   billingDay: string;
 }
 
@@ -34,7 +33,6 @@ function toDraft(s: BillingSettings): Draft {
     graceDays: String(s.penaltyGraceDays),
     noCap: s.penaltyCapPct === null,
     capPct: s.penaltyCapPct === null ? "" : String(s.penaltyCapPct),
-    compounding: s.penaltyCompounding,
     billingDay: String(s.billingDay),
   };
 }
@@ -68,7 +66,6 @@ function parseDraft(d: Draft): { value: BillingSettings | null; errors: Record<s
       penaltyRateBps: penaltyRate,
       penaltyGraceDays: Number(d.graceDays),
       penaltyCapPct: cap,
-      penaltyCompounding: d.compounding,
       billingDay: Number(d.billingDay),
     },
   };
@@ -163,7 +160,7 @@ export function RatesView() {
               label="Grace days"
               htmlFor="rate-grace"
               error={errors.graceDays}
-              hint="Days after the due date before penalties start."
+              hint="Free days after the due date. With 5, day 5 is free and the first penalty is on day 6."
             >
               <Input
                 id="rate-grace"
@@ -197,20 +194,6 @@ export function RatesView() {
                 />
               </FormField>
             )}
-            <label className="flex min-h-11 items-center justify-between gap-3 rounded-xl border px-4 py-2">
-              <span>
-                <span className="block text-sm font-medium">Compound penalties</span>
-                <span className="block text-xs text-muted-foreground">
-                  Charge penalty on unpaid penalties too.
-                </span>
-              </span>
-              <Switch
-                checked={draft.compounding}
-                disabled={!canEdit}
-                onCheckedChange={(v) => set("compounding", v)}
-                aria-label="Compound penalties"
-              />
-            </label>
           </div>
         </SectionCard>
         <SectionCard title="Penalty preview" className="lg:col-span-2">

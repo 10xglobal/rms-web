@@ -25,6 +25,7 @@ export const STATUS_REGISTRY: Record<string, StatusDefinition> = {
   // Units
   OCCUPIED: { label: "Occupied", tone: "green" },
   VACANT: { label: "Vacant", tone: "blue" },
+  MOVING_OUT: { label: "Moving out", tone: "orange" },
   MAINTENANCE: { label: "Maintenance", tone: "orange" },
   RESERVED: { label: "Reserved", tone: "purple" },
   // Tenants and leases
@@ -44,6 +45,11 @@ export const STATUS_REGISTRY: Record<string, StatusDefinition> = {
   WAIVER: { label: "Waiver", tone: "purple" },
   ADJUSTMENT: { label: "Adjustment", tone: "slate" },
   REVERSAL: { label: "Reversal", tone: "orange" },
+  CREDIT_APPLIED: { label: "Credit applied", tone: "green" },
+  // Payments and receipts
+  POSTED: { label: "Posted", tone: "green" },
+  REVERSED: { label: "Reversed", tone: "red" },
+  ISSUED: { label: "Issued", tone: "green" },
   // Inventory conditions
   NEW: { label: "New", tone: "blue" },
   GOOD: { label: "Good", tone: "green" },

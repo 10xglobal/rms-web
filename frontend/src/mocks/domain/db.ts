@@ -40,6 +40,7 @@ import type {
   Unit,
   User,
 } from "@/lib/api/types";
+import { formatDate } from "@/lib/utils/date";
 import { isoAt } from "../util/dates";
 
 /** In memory database. Records are stored in API shape, volatile fields are refreshed on read. */
@@ -90,9 +91,8 @@ export interface Db {
 export const DEFAULT_SETTINGS: BillingSettings = {
   billingDay: 25,
   penaltyRateBps: 100,
-  penaltyGraceDays: 0,
-  penaltyCapPct: null,
-  penaltyCompounding: false,
+  penaltyGraceDays: 5,
+  penaltyCapPct: 30,
   rentIncreaseBps: 1000,
 };
 
@@ -229,12 +229,26 @@ export function addAudit(
   return log;
 }
 
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
 export function renderTemplate(template: string, vars: Record<string, string>): string {
   // Placeholders are snake_case in templates ({{tenant_name}}), the values are keyed camelCase.
+  // Dates are always shown to tenants as "02 Dec 2026", never ISO.
   return template.replace(/\{\{\s*(\w+)\s*\}\}/g, (_, key: string) => {
     const camel = key.replace(/_([a-z])/g, (_m, c: string) => c.toUpperCase());
-    return vars[camel] ?? vars[key] ?? "";
+    const value = vars[camel] ?? vars[key] ?? "";
+    return ISO_DATE.test(value) ? formatDate(value) : value;
   });
+}
+
+/** True when the tenant has not switched this channel off. In app alerts are always allowed. */
+export function channelAllowed(db: Db, tenantId: Id, channel: NotificationChannel): boolean {
+  const prefs = db.notificationPrefs[tenantId];
+  if (!prefs) return true;
+  if (channel === "EMAIL") return prefs.email;
+  if (channel === "SMS") return prefs.sms;
+  if (channel === "WHATSAPP") return prefs.whatsapp;
+  return true;
 }
 
 /** Queues a notification using the active template for the event and channel. */
@@ -256,12 +270,8 @@ export function notify(
     (t) => t.event === input.event && t.channel === input.channel && t.active,
   );
   if (!template && !input.bodyOverride) return null;
-  const prefs = db.notificationPrefs[input.tenant.id];
-  if (!input.force && prefs) {
-    if (input.channel === "EMAIL" && !prefs.email) return null;
-    if (input.channel === "SMS" && !prefs.sms) return null;
-    if (input.channel === "WHATSAPP" && !prefs.whatsapp) return null;
-  }
+  // Tenant channel preferences apply to every send, manual ones included.
+  if (!channelAllowed(db, input.tenant.id, input.channel)) return null;
   const recipient =
     input.channel === "EMAIL"
       ? input.tenant.email

@@ -36,7 +36,11 @@ export type Role = (typeof ROLES)[number];
 export const USER_STATUSES = ["ACTIVE", "DISABLED"] as const;
 export type UserStatus = (typeof USER_STATUSES)[number];
 
-export const UNIT_STATUSES = ["VACANT", "OCCUPIED", "MAINTENANCE"] as const;
+/**
+ * MOVING_OUT: the lease has been terminated and the tenant is still in the unit. Set when the
+ * lease is terminated, cleared to VACANT when the deposit settlement is completed.
+ */
+export const UNIT_STATUSES = ["VACANT", "OCCUPIED", "MOVING_OUT", "MAINTENANCE"] as const;
 export type UnitStatus = (typeof UNIT_STATUSES)[number];
 
 export const UNIT_TYPES = ["STUDIO", "ONE_BED", "TWO_BED", "THREE_BED"] as const;
@@ -79,9 +83,19 @@ export const PAYMENT_METHODS = [
 ] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
+export const PAYMENT_STATUSES = ["POSTED", "REVERSED"] as const;
+export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
+
+export const RECEIPT_STATUSES = ["ISSUED", "REVERSED"] as const;
+export type ReceiptStatus = (typeof RECEIPT_STATUSES)[number];
+
 export const ALLOCATION_TARGETS = ["PENALTY", "INVOICE"] as const;
 export type AllocationTarget = (typeof ALLOCATION_TARGETS)[number];
 
+/**
+ * CREDIT_APPLIED is an informational row (zero debit and credit) written when account credit is
+ * applied to a new invoice. The credit is already inside the running balance.
+ */
 export const LEDGER_ENTRY_TYPES = [
   "INVOICE",
   "PENALTY",
@@ -89,6 +103,7 @@ export const LEDGER_ENTRY_TYPES = [
   "WAIVER",
   "ADJUSTMENT",
   "REVERSAL",
+  "CREDIT_APPLIED",
 ] as const;
 export type LedgerEntryType = (typeof LEDGER_ENTRY_TYPES)[number];
 
@@ -170,6 +185,7 @@ export const AUDIT_ACTIONS = [
   "APPROVE",
   "SIGN",
   "SETTLE",
+  "REVERSE",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -260,7 +276,14 @@ export interface ForgotPasswordRequest {
   email: string;
 }
 
+/** Token from the reset link emailed by POST /auth/forgot-password. Valid for 1 hour, single use. */
 export interface ResetPasswordRequest {
+  token: string;
+  password: string;
+}
+
+/** Token from the invite emailed when a user is created. Valid for 7 days, single use. */
+export interface SetPasswordRequest {
   token: string;
   password: string;
 }
@@ -627,6 +650,8 @@ export interface InvoiceDetail extends Invoice {
   penalties: Penalty[];
   /** Snapshot of the job cost lines at invoicing time. Empty unless type is MAINTENANCE. */
   lineItems: InvoiceLineItem[];
+  /** Account credit applied automatically when the invoice was created, 0 when none. */
+  creditAppliedCents: Cents;
 }
 
 export interface CreateInvoiceRequest {
@@ -679,8 +704,13 @@ export interface Payment {
   recordedByName: string;
   receiptId: Id | null;
   allocatedCents: Cents;
-  /** Amount left as account credit after allocation. */
+  /** Amount left as account credit after allocation. Credit applied later reduces it. */
   unallocatedCents: Cents;
+  status: PaymentStatus;
+  reversedAt: IsoDateTime | null;
+  reversedById: Id | null;
+  reversedByName: string | null;
+  reverseReason: string | null;
 }
 
 export interface PaymentAllocation {
@@ -692,6 +722,8 @@ export interface PaymentAllocation {
   /** For example "Rent 2026-11" or "Penalty 14 Nov 2026". */
   targetLabel: string;
   amountCents: Cents;
+  /** True when this is earlier account credit applied automatically to a new invoice. */
+  creditApplied: boolean;
 }
 
 export interface PaymentDetail extends Payment {
@@ -720,6 +752,12 @@ export interface CreatePaymentRequest {
   allocations?: ManualAllocation[];
 }
 
+/** Reverses a payment. SUPER_ADMIN and ACCOUNTANT only. The reason is stored in the audit log. */
+export interface ReversePaymentRequest {
+  /** At least 5 characters. */
+  reason: string;
+}
+
 export interface CreatePaymentResponse {
   payment: PaymentDetail;
   receipt: Receipt;
@@ -744,6 +782,8 @@ export interface Receipt {
   amountCents: Cents;
   method: PaymentMethod;
   issuedAt: IsoDateTime;
+  /** REVERSED once the payment has been reversed. The number is never reused. */
+  status: ReceiptStatus;
 }
 
 export interface ReceiptFilters extends ListQuery {
@@ -811,12 +851,10 @@ export interface BillingSettings {
   billingDay: number;
   /** Daily penalty on the overdue balance, 100 = 1%. */
   penaltyRateBps: Bps;
-  /** Days after the due date before penalties start. */
+  /** Days after the due date before penalties start. Default 5: the first penalty is day 6. */
   penaltyGraceDays: number;
-  /** Maximum total penalty as a percentage of the invoice, null for no cap. */
+  /** Maximum total penalty per invoice as a percentage of the invoice amount. Default 30. */
   penaltyCapPct: number | null;
-  /** True compounds penalties on penalties. Default false (simple). */
-  penaltyCompounding: boolean;
   /** Annual rent increase on the lease anniversary, 1000 = 10%. */
   rentIncreaseBps: Bps;
 }

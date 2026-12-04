@@ -47,10 +47,9 @@ import {
 import { addAudit, nextId, nextNumber, notify, postLedger, type Db } from "./db";
 import {
   allocateOldestFirst,
-  dailyPenalty,
   damageDeduction,
   deriveInvoiceStatus,
-  percentOf,
+  penaltyForDay,
   revisedRent,
   settlementRefund,
   type Charge,
@@ -190,8 +189,27 @@ export function leaseBalance(db: Db, leaseId: Id): LeaseBalance {
 }
 
 /**
- * 6.1 Monthly invoicing. One rent invoice per live lease for the period, using the lease's
- * current rent. Idempotent: running it again for the same period creates nothing new.
+ * Rent that applies to an invoice due on `date`. A revision applies from the first invoice due on
+ * or after the anniversary, so an invoice generated before the anniversary day (billing day is
+ * earlier than the due date) already carries the new rent. Does not change the lease: the daily
+ * revision job records the revision on the anniversary itself.
+ */
+export function rentOnDate(db: Db, lease: Lease, date: IsoDate): Cents {
+  let rent = lease.monthlyRentCents;
+  if (lease.status !== "ACTIVE") return rent;
+  const rateBps = lease.rentIncreaseBps ?? db.settings.rentIncreaseBps;
+  let next = lease.nextRevisionDate;
+  while (next <= date && next <= lease.endDate) {
+    rent = revisedRent(rent, rateBps);
+    next = addMonths(next, 12);
+  }
+  return rent;
+}
+
+/**
+ * 6.1 Monthly invoicing. One rent invoice per live lease for the period, at the rent in effect on
+ * the due date (see rentOnDate). Any account credit is applied to the invoice straight away.
+ * Idempotent: running it again for the same period creates nothing new.
  */
 export function generateInvoices(
   db: Db,
@@ -219,6 +237,7 @@ export function generateInvoices(
       skipped++;
       continue;
     }
+    const dueDate = `${period}-${String(lease.dueDay).padStart(2, "0")}`;
     created.push(
       createInvoice(
         db,
@@ -228,9 +247,9 @@ export function generateInvoices(
           type: "RENT",
           period,
           description: `Monthly rent ${period}`,
-          amountCents: lease.monthlyRentCents,
+          amountCents: rentOnDate(db, lease, dueDate),
           issueDate,
-          dueDate: `${period}-${String(lease.dueDay).padStart(2, "0")}`,
+          dueDate,
         },
         today,
         true,
@@ -277,7 +296,54 @@ export function createInvoice(
     date: input.issueDate,
     time: "00:30:00",
   });
+  applyCredit(db, invoice, today);
   return invoice;
+}
+
+/**
+ * Overpayment credit: money a tenant paid beyond what was owed stays on the payment as
+ * unallocated. When a new invoice is created it is applied automatically, oldest payment first.
+ * No money moves on the ledger (the credit is already inside the running balance), so an
+ * informational CREDIT_APPLIED row records it. Reversing the payment undoes it.
+ */
+export function applyCredit(db: Db, invoice: Invoice, today: IsoDate): Cents {
+  let remaining = invoice.amountCents;
+  let applied = 0;
+  const sources = db.payments
+    .filter((p) => p.leaseId === invoice.leaseId && p.status === "POSTED" && p.unallocatedCents > 0)
+    .sort((a, b) => a.paidAt.localeCompare(b.paidAt) || a.id.localeCompare(b.id));
+  for (const payment of sources) {
+    if (remaining <= 0) break;
+    const amountCents = Math.min(remaining, payment.unallocatedCents);
+    db.allocations.push({
+      id: nextId(db, "alc"),
+      paymentId: payment.id,
+      targetType: "INVOICE",
+      invoiceId: invoice.id,
+      penaltyId: null,
+      targetLabel:
+        invoice.type === "RENT" ? `Rent ${invoice.period ?? invoice.number}` : invoice.description,
+      amountCents,
+      creditApplied: true,
+    });
+    payment.unallocatedCents -= amountCents;
+    payment.allocatedCents += amountCents;
+    remaining -= amountCents;
+    applied += amountCents;
+  }
+  if (applied > 0) {
+    invoice.paidCents += applied;
+    syncInvoice(invoice, today);
+    postLedger(db, {
+      leaseId: invoice.leaseId,
+      type: "CREDIT_APPLIED",
+      description: `Credit applied to ${invoice.number}: ${formatMoney(applied)}`,
+      sourceRef: { type: "INVOICE", id: invoice.id },
+      date: invoice.issueDate,
+      time: "00:31:00",
+    });
+  }
+  return applied;
 }
 
 export function voidInvoice(
@@ -321,11 +387,12 @@ function penaltyKeySet(db: Db): Set<string> {
 }
 
 /**
- * Daily job: posts one penalty per overdue rent invoice for `date`. Simple, non compounding
- * by default: daily_penalty = round(overdue_balance x rate). Idempotent per invoice per day.
+ * Daily job: posts one penalty per overdue rent invoice for `date`. Simple and never on penalties:
+ * daily_penalty = round(unpaid rent x rate), after the grace days, capped per invoice.
+ * Idempotent per invoice per day.
  */
 export function accruePenalties(db: Db, date: IsoDate): Penalty[] {
-  const { penaltyRateBps, penaltyGraceDays, penaltyCapPct, penaltyCompounding } = db.settings;
+  const { penaltyRateBps, penaltyGraceDays, penaltyCapPct } = db.settings;
   const keys = penaltyKeySet(db);
   const created: Penalty[] = [];
   for (const inv of db.invoices) {
@@ -338,18 +405,20 @@ export function accruePenalties(db: Db, date: IsoDate): Penalty[] {
       continue;
     const balance = inv.amountCents - inv.paidCents;
     if (balance <= 0) continue;
-    if (diffDays(date, inv.dueDate) <= penaltyGraceDays) continue;
     const key = `${inv.id}|${date}`;
     if (keys.has(key)) continue;
 
-    const own = db.penalties.filter((p) => p.invoiceId === inv.id && p.status !== "WAIVED");
-    const unpaidPenalties = own.reduce((sum, p) => sum + (p.amountCents - p.paidCents), 0);
-    const base = balance + (penaltyCompounding ? unpaidPenalties : 0);
-    let amountCents = dailyPenalty(base, penaltyRateBps);
-    if (penaltyCapPct !== null) {
-      const cap = percentOf(inv.amountCents, penaltyCapPct * 100);
-      amountCents = Math.min(amountCents, cap - own.reduce((sum, p) => sum + p.amountCents, 0));
-    }
+    const own = db.penalties.filter((p) => p.invoiceId === inv.id);
+    const base = balance;
+    const amountCents = penaltyForDay({
+      daysOverdue: diffDays(date, inv.dueDate),
+      rentBalanceCents: base,
+      invoiceAmountCents: inv.amountCents,
+      accruedCents: own.reduce((sum, p) => sum + p.amountCents, 0),
+      rateBps: penaltyRateBps,
+      graceDays: penaltyGraceDays,
+      capPct: penaltyCapPct,
+    });
     if (amountCents <= 0) continue;
 
     const penalty: Penalty = {
@@ -552,6 +621,7 @@ export function recordPayment(
       penaltyId: charge.targetType === "PENALTY" ? charge.id : null,
       targetLabel: charge.label,
       amountCents,
+      creditApplied: false,
     };
     allocations.push(allocation);
     if (charge.targetType === "INVOICE") {
@@ -579,6 +649,11 @@ export function recordPayment(
     receiptId: null,
     allocatedCents: input.amountCents - unallocatedCents,
     unallocatedCents,
+    status: "POSTED",
+    reversedAt: null,
+    reversedById: null,
+    reversedByName: null,
+    reverseReason: null,
   };
   db.payments.push(payment);
   postLedger(db, {
@@ -603,6 +678,7 @@ export function recordPayment(
       amountCents: input.amountCents,
       method: input.method,
       issuedAt: input.paidAt,
+      status: "ISSUED",
     };
     db.receipts.push(receipt);
     payment.receiptId = receipt.id;
@@ -624,6 +700,55 @@ export function recordPayment(
     }
   }
   return { payment: { ...payment, allocations }, receipt };
+}
+
+/**
+ * Reverses a payment (bounced cheque, wrong tenant, keying error). Posts a REVERSAL debit for the
+ * full amount, takes back every allocation the payment made (including credit it later gave to
+ * new invoices) so the invoice and penalty balances come back, and voids the receipt. The payment
+ * and receipt rows stay for the audit trail. Deposit adjustments belong to a settlement and
+ * cannot be reversed here.
+ */
+export function reversePayment(
+  db: Db,
+  payment: Payment,
+  reason: string,
+  user: { id: Id; name: string },
+  at: IsoDateTime,
+): Payment {
+  if (payment.status === "REVERSED") throw conflict("Payment is already reversed");
+  if (payment.method === "DEPOSIT_ADJUSTMENT")
+    throw conflict("Deposit adjustments are part of a settlement and cannot be reversed");
+  const date = dateOf(at);
+  for (const a of db.allocations.filter((x) => x.paymentId === payment.id)) {
+    if (a.targetType === "INVOICE" && a.invoiceId) {
+      const invoice = mustFind(db.invoices, a.invoiceId, "Invoice");
+      invoice.paidCents -= a.amountCents;
+      syncInvoice(invoice, date);
+    } else if (a.penaltyId) {
+      const penalty = mustFind(db.penalties, a.penaltyId, "Penalty");
+      penalty.paidCents -= a.amountCents;
+      syncPenalty(penalty);
+    }
+  }
+  payment.status = "REVERSED";
+  payment.reversedAt = at;
+  payment.reversedById = user.id;
+  payment.reversedByName = user.name;
+  payment.reverseReason = reason;
+  payment.unallocatedCents = 0;
+  const receipt = db.receipts.find((r) => r.paymentId === payment.id);
+  if (receipt) receipt.status = "REVERSED";
+  postLedger(db, {
+    leaseId: payment.leaseId,
+    type: "REVERSAL",
+    debitCents: payment.amountCents,
+    description: `Payment reversed${receipt ? ` (${receipt.number})` : ""}: ${reason}`,
+    sourceRef: { type: "PAYMENT", id: payment.id },
+    date,
+    time: at.slice(11, 19),
+  });
+  return payment;
 }
 
 /** Reminders and overdue notices, run daily. */
@@ -1037,7 +1162,9 @@ export function calculateSettlement(db: Db, leaseId: Id, at: IsoDateTime): Depos
   const moveOut = [...db.inspections]
     .reverse()
     .find((i) => i.leaseId === leaseId && i.type === "MOVE_OUT");
-  const damagesCents = moveOut ? moveOut.totalDeductionCents : 0;
+  if (!moveOut || (moveOut.status !== "COMPLETED" && moveOut.status !== "SIGNED"))
+    throw conflict("Complete the move-out inspection before calculating the settlement");
+  const damagesCents = moveOut.totalDeductionCents;
   const figures = {
     depositCents: lease.depositCents,
     outstandingRentCents: balance.rentDueCents,
@@ -1058,7 +1185,7 @@ export function calculateSettlement(db: Db, leaseId: Id, at: IsoDateTime): Depos
       ...figures,
       refundCents: 0,
       status: "DRAFT",
-      moveOutInspectionId: moveOut?.id ?? null,
+      moveOutInspectionId: moveOut.id,
       approvedById: null,
       approvedByName: null,
       approvedAt: null,
@@ -1067,7 +1194,7 @@ export function calculateSettlement(db: Db, leaseId: Id, at: IsoDateTime): Depos
     };
     db.settlements.push(settlement);
   }
-  Object.assign(settlement, figures, { moveOutInspectionId: moveOut?.id ?? null });
+  Object.assign(settlement, figures, { moveOutInspectionId: moveOut.id });
   settlement.refundCents = settlementRefund(figures);
   return settlement;
 }
@@ -1172,11 +1299,14 @@ export function completeSettlement(
 // Leases
 // ---------------------------------------------------------------------------
 
-export function startMoveOut(lease: Lease, moveOutDate: IsoDate): Lease {
+/** Terminating a lease puts it in MOVE_OUT and its unit in MOVING_OUT until the settlement closes. */
+export function startMoveOut(db: Db, lease: Lease, moveOutDate: IsoDate): Lease {
   if (lease.status !== "ACTIVE" && lease.status !== "EXPIRED")
     throw conflict("Only an active lease can move out");
   lease.status = "MOVE_OUT";
   lease.moveOutDate = moveOutDate;
+  const unit = db.units.find((u) => u.id === lease.unitId);
+  if (unit) unit.status = "MOVING_OUT";
   return lease;
 }
 

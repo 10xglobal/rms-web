@@ -7,6 +7,7 @@ import {
   type CreatePaymentRequest,
   type Id,
   type PaymentFilters,
+  type ReversePaymentRequest,
   type ReceiptFilters,
 } from "@/lib/api";
 import { MONEY_ROOTS, useInvalidate } from "@/lib/query/invalidate";
@@ -32,6 +33,16 @@ export function useCreatePayment() {
   const invalidate = useInvalidate();
   return useMutation({
     mutationFn: (body: CreatePaymentRequest) => paymentsApi.create(body),
+    onSuccess: () => invalidate(...MONEY_ROOTS),
+  });
+}
+
+/** Reverses a payment. Every money screen refetches because balances and statuses change. */
+export function useReversePayment() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: Id; body: ReversePaymentRequest }) =>
+      paymentsApi.reverse(id, body),
     onSuccess: () => invalidate(...MONEY_ROOTS),
   });
 }
