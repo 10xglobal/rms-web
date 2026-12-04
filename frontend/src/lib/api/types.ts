@@ -711,6 +711,7 @@ export interface Payment {
   reversedById: Id | null;
   reversedByName: string | null;
   reverseReason: string | null;
+  reverseReasonType: ReversalReasonType | null;
 }
 
 export interface PaymentAllocation {
@@ -752,9 +753,17 @@ export interface CreatePaymentRequest {
   allocations?: ManualAllocation[];
 }
 
+/**
+ * Why a payment is reversed. CHEQUE_BOUNCED backfills the late penalties for the days the invoice
+ * looked paid, the other types do not.
+ */
+export const REVERSAL_REASON_TYPES = ["MISTAKE", "CHEQUE_BOUNCED", "OTHER"] as const;
+export type ReversalReasonType = (typeof REVERSAL_REASON_TYPES)[number];
+
 /** Reverses a payment. SUPER_ADMIN and ACCOUNTANT only. The reason is stored in the audit log. */
 export interface ReversePaymentRequest {
-  /** At least 5 characters. */
+  reasonType: ReversalReasonType;
+  /** Free text, at least 5 characters. */
   reason: string;
 }
 

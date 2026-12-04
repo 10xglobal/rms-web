@@ -167,3 +167,18 @@ Running list of API contract changes and backend decisions for Dasun. The contra
 - Where: mocks/domain/engine.ts `calculateSettlement`, mocks/domain/db.ts `renderTemplate` and `channelAllowed`, mocks/server/handlers/comms.ts, api-contract.md sections 2.10 and 2.11
 - Change: (1) `POST /settlements/{leaseId}` now returns 409 until the move-out inspection is COMPLETED or SIGNED (also when there is none). (2) Message previews and sends render any date value as "02 Dec 2026", never ISO. (3) `POST /notifications/send` respects tenant channel preferences (D10): 422 with `errors.channel` when the channel is switched off, in app is always allowed.
 - Backend action: enforce the same three rules.
+
+### 2026-12-04: critical notices always go by email
+
+- Type: decision
+- Where: mocks/domain/db.ts (`CRITICAL_EVENTS`, `channelAllowed`), mocks/server/handlers/comms.ts, features/portal profile (notification preferences note), api-contract.md sections 2.3 and 2.11, `__tests__/decisions.test.ts`
+- Change: decided by Dunith (D10, refined). `OVERDUE_NOTICE`, `RENT_REVISION_NOTICE` and `SETTLEMENT_STATEMENT` are critical: they are always sent by email even if the tenant switched email off, while their SMS and WhatsApp copies still respect preferences. Applies to automated and manual sends. The tenant preferences screen shows "Important notices about overdue rent, rent changes and your deposit are always sent by email." No shape change.
+- Backend action: in the notification sender, skip the email preference check for those three events only. Keep the 422 for a manual send on a switched off channel unless it is email for a critical event.
+
+### 2026-12-04: payment reversal reason types and penalty backfill
+
+- Type: new field, decision
+- Where: `ReversePaymentRequest.reasonType` (required), `Payment.reverseReasonType`, `REVERSAL_REASON_TYPES` (types.ts, mocks/domain/engine.ts `reversePayment` and `backfillPenalties`, mocks/server/handlers/billing.ts, features/billing reverse dialog, api-contract.md sections 2.6 and 4.5.2, `__tests__/decisions.test.ts`)
+- Change: decided by Dunith (D15, refined). The reverse request now carries `reasonType` MISTAKE, CHEQUE_BOUNCED or OTHER next to the free text `reason`. CHEQUE_BOUNCED backfills late penalties for each RENT invoice the payment had cleared, one per day from the day it looked paid up to the day before the reversal, respecting grace days, the unpaid rent base, the per invoice cap and existing penalty days. The other types never backfill. Breaking change for callers of the earlier endpoint: `reasonType` is now required (422 without it).
+- Backend action: add the column and enum, require `reasonType`, run the backfill in the reversal transaction (idempotent on `(invoiceId, date)`), audit the type with the reason.
+

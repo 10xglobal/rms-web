@@ -1,6 +1,11 @@
 import { z } from "zod";
 import type { InvoiceDetail, Payment, PaymentDetail } from "@/lib/api/types";
-import { ALLOCATION_TARGETS, INVOICE_TYPES, PAYMENT_METHODS } from "@/lib/api/types";
+import {
+  ALLOCATION_TARGETS,
+  INVOICE_TYPES,
+  PAYMENT_METHODS,
+  REVERSAL_REASON_TYPES,
+} from "@/lib/api/types";
 import {
   createInvoice,
   generateInvoices,
@@ -219,7 +224,10 @@ export const billingHandlers = [
   route("post", "/payments/:id/reverse", SA_AC, async (ctx) => {
     const payment = mustFind(ctx.db.payments, ctx.params.id, "Payment");
     const body = await ctx.json(
-      z.object({ reason: z.string().trim().min(5, "Give a reason of at least 5 characters") }),
+      z.object({
+        reasonType: z.enum(REVERSAL_REASON_TYPES),
+        reason: z.string().trim().min(5, "Give a reason of at least 5 characters"),
+      }),
     );
     const reversed = reversePayment(
       ctx.db,
@@ -227,12 +235,13 @@ export const billingHandlers = [
       body.reason,
       { id: ctx.user?.id ?? "", name: ctx.user?.name ?? "" },
       ctx.now,
+      body.reasonType,
     );
     ctx.audit(
       "REVERSE",
       "Payment",
       payment.id,
-      { status: "REVERSED", reason: body.reason },
+      { status: "REVERSED", reasonType: body.reasonType, reason: body.reason },
       { status: "POSTED", amountCents: payment.amountCents },
     );
     return paymentDetail(ctx, reversed);

@@ -83,7 +83,7 @@ The frontend currently runs against an MSW mock of this exact contract (`NEXT_PU
 | GET | /me/tenant | TN | none | none | `Tenant` (the signed in tenant) |
 | PATCH | /me/tenant | TN | none | `UpdateMyContactRequest` (phone, email, whatsapp only) | `Tenant` |
 | GET | /me/notification-preferences | TN | none | none | `NotificationPreferences` (all on by default) |
-| PUT | /me/notification-preferences | TN | none | `NotificationPreferences` | `NotificationPreferences` (a switched off channel is skipped when sending to this tenant, in app alerts always arrive) |
+| PUT | /me/notification-preferences | TN | none | `NotificationPreferences` | `NotificationPreferences` (a switched off channel is skipped when sending to this tenant, in app alerts always arrive, and critical notices always go by email: `OVERDUE_NOTICE`, `RENT_REVISION_NOTICE` and `SETTLEMENT_STATEMENT`) |
 | GET | /units | SA,MG,AC,MT,TN | list params, propertyId, status, type, floor (search: unitNo, tenant name). TN sees only their own unit | none | `Paginated<Unit>` |
 | GET | /units/{id} | SA,MG,AC,MT,TN | none | none | `Unit` |
 | POST | /units | SA,MG | none | `CreateUnitRequest` (409 on duplicate `unitNo` in the property) | `Unit` (201) |
@@ -135,7 +135,7 @@ Notes: a lease whose `endDate` has passed while ACTIVE is reported as EXPIRED. `
 | GET | /payments | SA,MG,AC,TN | list params, leaseId, tenantId, method, from, to (default sort `-paidAt`) | none | `Paginated<Payment>` |
 | GET | /payments/{id} | SA,MG,AC,TN | none | none | `PaymentDetail` |
 | POST | /payments | SA,AC | none | `CreatePaymentRequest` | `CreatePaymentResponse` (201: payment with allocations, plus receipt) |
-| POST | /payments/{id}/reverse | SA,AC | none | `ReversePaymentRequest` (reason at least 5 characters) | `PaymentDetail` (status REVERSED; 409 when already reversed or the method is `DEPOSIT_ADJUSTMENT`) |
+| POST | /payments/{id}/reverse | SA,AC | none | `ReversePaymentRequest` (`reasonType` MISTAKE, CHEQUE_BOUNCED or OTHER, `reason` at least 5 characters) | `PaymentDetail` (status REVERSED; 409 when already reversed or the method is `DEPOSIT_ADJUSTMENT`) |
 | GET | /receipts | SA,MG,AC,TN | list params, leaseId, tenantId, from, to | none | `Paginated<Receipt>` |
 | GET | /receipts/{id} | SA,MG,AC,TN | none | none | `Receipt` |
 | GET | /receipts/{id}/pdf | SA,MG,AC,TN | none | none | PDF |
@@ -220,7 +220,7 @@ Notes: `POST /settlements/{leaseId}` takes a lease id, every other `{id}` is a s
 | ------ | ---- | ----- | ----- | ------------ | -------- |
 | GET | /notifications | SA,MG,AC,MT,TN | list params, channel, status, event, tenantId, unreadOnly, mine (staff: in app inbox of the caller). TN sees their own | none | `Paginated<Notification>` |
 | POST | /notifications/read-all | SA,MG,AC,MT,TN | mine | none | 204 |
-| POST | /notifications/send | SA,MG,AC | none | `SendNotificationRequest` (422 when no active template exists or the tenant switched that channel off) | `Notification` (201) |
+| POST | /notifications/send | SA,MG,AC | none | `SendNotificationRequest` (422 when no active template exists or the tenant switched that channel off, except email for a critical event, see 7.5) | `Notification` (201) |
 | POST | /notifications/{id}/read | SA,MG,AC,MT,TN | none | none | `Notification` |
 | GET | /notification-templates | SA,MG,AC | none | none | `NotificationTemplate[]` |
 | PATCH | /notification-templates/{id} | SA,MG | none | `UpdateNotificationTemplateRequest` | `NotificationTemplate` |
@@ -308,7 +308,7 @@ Credit is applied automatically. When any new invoice is created (monthly job or
 
 #### 4.5.2 Payment reversal
 
-`POST /payments/{id}/reverse` (SA, AC, reason required, at least 5 characters). In one transaction: post a `REVERSAL` ledger debit for the full payment amount, take back every allocation of the payment (including credit it had applied to later invoices, which lowers those invoices' `paidCents` and re-derives their status) so the invoice and penalty balances come back, set `Payment.status` REVERSED with `reversedAt`, `reversedById`, `reversedByName` and `reverseReason`, set the receipt `status` REVERSED (the number is never reused, the PDF is stamped REVERSED), set `unallocatedCents` to 0 and write an audit entry with action `REVERSE`. A reversed payment is no longer a source of credit. Penalties are not back-filled for the days the invoice looked paid. `DEPOSIT_ADJUSTMENT` payments and already reversed payments return 409. Reversed allocations are hidden from `InvoiceDetail.allocations`.
+`POST /payments/{id}/reverse` (SA, AC, `reasonType` MISTAKE, CHEQUE_BOUNCED or OTHER, `reason` required, at least 5 characters). In one transaction: post a `REVERSAL` ledger debit for the full payment amount, take back every allocation of the payment (including credit it had applied to later invoices, which lowers those invoices' `paidCents` and re-derives their status) so the invoice and penalty balances come back, set `Payment.status` REVERSED with `reversedAt`, `reversedById`, `reversedByName` and `reverseReason`, set the receipt `status` REVERSED (the number is never reused, the PDF is stamped REVERSED), set `unallocatedCents` to 0 and write an audit entry with action `REVERSE`. A reversed payment is no longer a source of credit. Penalties are back-filled only for `reasonType` CHEQUE_BOUNCED: for each RENT invoice the payment had cleared, one penalty per day from the day it looked paid (the payment date, or the invoice issue date for credit applied to a later invoice) up to the day before the reversal, using the normal rules (grace days, unpaid rent as the base, the per invoice cap, skip days that already have a penalty). Today is left to the daily job. MISTAKE and OTHER never back-fill. `Payment.reverseReasonType` stores the type. `DEPOSIT_ADJUSTMENT` payments and already reversed payments return 409. Reversed allocations are hidden from `InvoiceDetail.allocations`.
 
 ### 4.6 Deposit settlement
 

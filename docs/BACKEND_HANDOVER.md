@@ -396,7 +396,7 @@ Base path `/api/v1`. 125 endpoints: 47 are P1, 54 are P2, 24 are P3. This is the
 | GET | `/me/tenant` | TN | none | `Tenant` (the signed in tenant) | P1 |
 | PATCH | `/me/tenant` | TN | Body `UpdateMyContactRequest` (phone, email, whatsapp only) | `Tenant` | P1 |
 | GET | `/me/notification-preferences` | TN | none | `NotificationPreferences` (all on by default) | P2 |
-| PUT | `/me/notification-preferences` | TN | Body `NotificationPreferences` | `NotificationPreferences` (a switched off channel is skipped when sending to this tenant, in app alerts always arrive) | P2 |
+| PUT | `/me/notification-preferences` | TN | Body `NotificationPreferences` | `NotificationPreferences` (a switched off channel is skipped when sending to this tenant, in app alerts always arrive, critical notices always go by email, see 7.5) | P2 |
 | GET | `/units` | SA,MG,AC,MT,TN | Query `UnitFilters`: propertyId, status, type, floor (search: unitNo, tenant name). TN sees only their own unit | `Paginated<Unit>` | P1 |
 | GET | `/units/{id}` | SA,MG,AC,MT,TN | none | `Unit` | P1 |
 | POST | `/units` | SA,MG | Body `CreateUnitRequest` (409 on duplicate `unitNo` in the property) | `Unit` (201) | P1 |
@@ -446,7 +446,7 @@ Base path `/api/v1`. 125 endpoints: 47 are P1, 54 are P2, 24 are P3. This is the
 | GET | `/payments` | SA,MG,AC,TN | Query `PaymentFilters`: leaseId, tenantId, method, from, to (default sort `-paidAt`) | `Paginated<Payment>` | P1 |
 | GET | `/payments/{id}` | SA,MG,AC,TN | none | `PaymentDetail` | P1 |
 | POST | `/payments` | SA,AC | Body `CreatePaymentRequest` | `CreatePaymentResponse` (201: payment with allocations, plus receipt) | P1 |
-| POST | `/payments/{id}/reverse` | SA,AC | Body `ReversePaymentRequest` (reason at least 5 characters) | `PaymentDetail` (status REVERSED; 409 when already reversed or the method is `DEPOSIT_ADJUSTMENT`) | P2 |
+| POST | `/payments/{id}/reverse` | SA,AC | Body `ReversePaymentRequest` (`reasonType` MISTAKE, CHEQUE_BOUNCED or OTHER, `reason` at least 5 characters) | `PaymentDetail` (status REVERSED; 409 when already reversed or the method is `DEPOSIT_ADJUSTMENT`) | P2 |
 | GET | `/receipts` | SA,MG,AC,TN | Query `ReceiptFilters`: leaseId, tenantId, from, to | `Paginated<Receipt>` | P1 |
 | GET | `/receipts/{id}` | SA,MG,AC,TN | none | `Receipt` | P1 |
 | GET | `/receipts/{id}/pdf` | SA,MG,AC,TN | none | PDF | P1 |
@@ -521,7 +521,7 @@ Base path `/api/v1`. 125 endpoints: 47 are P1, 54 are P2, 24 are P3. This is the
 | ------ | ---- | ----- | ----- | ------ | - |
 | GET | `/notifications` | SA,MG,AC,MT,TN | Query `NotificationFilters`: channel, status, event, tenantId, unreadOnly, mine (staff: in app inbox of the caller). TN sees their own | `Paginated<Notification>` | P2 |
 | POST | `/notifications/read-all` | SA,MG,AC,MT,TN | Query mine | 204 | P2 |
-| POST | `/notifications/send` | SA,MG,AC | Body `SendNotificationRequest` (422 when no active template exists or the tenant switched that channel off) | `Notification` (201) | P2 |
+| POST | `/notifications/send` | SA,MG,AC | Body `SendNotificationRequest` (422 when no active template exists or the tenant switched that channel off, except email for a critical event, see 7.5) | `Notification` (201) | P2 |
 | POST | `/notifications/{id}/read` | SA,MG,AC,MT,TN | none | `Notification` | P2 |
 | GET | `/notification-templates` | SA,MG,AC | none | `NotificationTemplate[]` | P2 |
 | PATCH | `/notification-templates/{id}` | SA,MG | Body `UpdateNotificationTemplateRequest` | `NotificationTemplate` | P2 |
@@ -684,15 +684,15 @@ for each RENT invoice, status != VOID, lease status in (ACTIVE, MOVE_OUT, EXPIRE
 
 Concurrency: take a row lock on the lease (2.9) so two simultaneous payments cannot both allocate to the same invoice.
 
-**Reversal (D15, decided 2026-12-04).** `POST /payments/{id}/reverse {reason}` (SA, AC). Reason required, minimum 5 characters (422). 409 if the payment is already REVERSED or its method is `DEPOSIT_ADJUSTMENT` (settlements own those). In one transaction:
+**Reversal (D15, decided 2026-12-04).** `POST /payments/{id}/reverse {reasonType, reason}` (SA, AC). `reasonType` is MISTAKE ("Recorded by mistake"), CHEQUE_BOUNCED ("Cheque bounced") or OTHER, required (422). `reason` is free text, required, minimum 5 characters (422). 409 if the payment is already REVERSED or its method is `DEPOSIT_ADJUSTMENT` (settlements own those). In one transaction:
 
 1. Post a `REVERSAL` ledger **debit** for the full payment amount (description `Payment reversed (RCT-...): reason`), `sourceRef` the payment.
 2. Take back **every** allocation row of the payment, including the `creditApplied` rows it gave to later invoices (4.5): lower each invoice's `paidCents` or each penalty's `paidCents` and re-derive the status (a PAID invoice past its due date becomes OVERDUE). The balances the payment cleared come back.
-3. Set `Payment.status = REVERSED`, `reversedAt`, `reversedById`, `reversedByName`, `reverseReason`, and `unallocatedCents = 0` (a reversed payment is never a credit source).
+3. Set `Payment.status = REVERSED`, `reversedAt`, `reversedById`, `reversedByName`, `reverseReason`, `reverseReasonType`, and `unallocatedCents = 0` (a reversed payment is never a credit source).
 4. Set `Receipt.status = REVERSED`. The receipt number is never reused or deleted, and the receipt PDF is stamped REVERSED (the screen shows a REVERSED banner with who, when and why).
 5. Audit action `REVERSE` on `Payment` with the reason (new `AuditAction` value).
 
-Reversed allocations are hidden from `InvoiceDetail.allocations` and `creditAppliedCents`. Penalties are **not** back filled for the days the invoice looked paid (same rule as missed job days). Reversing does not touch invoice status of VOID invoices. The frontend shows "Reverse payment" on the receipt detail screen for SA and AC (the receipt is the payment detail screen, and payments list rows open it) and a Reversed badge on the payments list.
+Reversed allocations are hidden from `InvoiceDetail.allocations` and `creditAppliedCents`. **Penalty backfill (decided 2026-12-04):** only for `reasonType` CHEQUE_BOUNCED, the days the invoice looked paid are charged after the ledger debit, in the same transaction. For each RENT invoice the payment had cleared, run the daily penalty rule (4.3) for every day from the day it looked paid (the payment date, or the invoice `issueDate` when the payment gave it credit, 4.5) up to the day **before** the reversal. Each day uses the usual rules: grace days, the unpaid rent after the reversal as the base, the per invoice cap (earlier penalties count), and days that already have a penalty are skipped (the `(invoiceId, date)` key), so it is idempotent. Today is left to the daily job. Backfilled penalties carry their own accrual dates and post `PENALTY` ledger debits dated those days. MISTAKE and OTHER never backfill. Unit tests: `decisions.test.ts` (backfill, no backfill, cap, grace). Reversing does not touch invoice status of VOID invoices. The frontend shows "Reverse payment" on the receipt detail screen for SA and AC (the receipt is the payment detail screen, and payments list rows open it) and a Reversed badge on the payments list.
 
 ### 4.5 Overpayment credit (D3, decided 2026-12-04: auto apply)
 
@@ -1000,7 +1000,7 @@ Status lifecycle: `QUEUED` (row created when enqueued) to `SENT` (provider accep
 `NotificationTemplate.variables` lists the snake_case names found in the subject and body. Format every date placeholder for humans ("02 Dec 2026"), never ISO. The mock does this for any value that looks like `YYYY-MM-DD`, and previews and manual sends use the same renderer. Periods such as `2026-12` stay as they are.
 
 - **Preview:** `POST /notification-templates/{id}/preview` takes the **unsaved** `{subject?, body?}` and returns `{subject, body}` rendered with sample data taken from an active tenant (their name, unit, open invoice, lease end), so the editor shows a live preview. `PATCH` stores `subject`, `body`, `active` and `updatedAt`, audits `UPDATE`.
-- `POST /notifications/send` (SA, MG, AC): `{tenantId, channel, event, body?}`. 422 `errors.event` when no active template exists for that event and channel and no `body` override. Uses the tenant's current data for placeholders. A manual send respects the tenant's channel preferences (D10, decided): if the tenant switched the channel off, respond 422 with `errors.channel`.
+- `POST /notifications/send` (SA, MG, AC): `{tenantId, channel, event, body?}`. 422 `errors.event` when no active template exists for that event and channel and no `body` override. Uses the tenant's current data for placeholders. A manual send respects the tenant's channel preferences (D10, decided): if the tenant switched the channel off, respond 422 with `errors.channel`, except email for a critical event (7.5), which is always allowed.
 
 ### 7.3 Events and reminder schedule
 
@@ -1043,6 +1043,7 @@ Lease expiry: ACTIVE leases only. When `endDate - today` equals exactly 90, 60 o
 
 - `GET /me/notification-preferences` (TN) returns `{ email, sms, whatsapp }`, **all true by default** (no row means all on). `PUT` stores all three. In app is always on and not listed.
 - The sender **skips a switched off channel** for that tenant when sending automated notifications (reminders, receipts, notices). A skipped channel creates no row.
+- **Critical notices (D10, decided 2026-12-04):** `OVERDUE_NOTICE`, `RENT_REVISION_NOTICE` and `SETTLEMENT_STATEMENT` are always sent by **email** even when the tenant switched email off. Their other channels (SMS, WHATSAPP) still respect the preferences. The tenant profile screen says: "Important notices about overdue rent, rent changes and your deposit are always sent by email." The mock enforces this in `channelAllowed` (`CRITICAL_EVENTS` in `mocks/domain/db.ts`), for automated and manual sends alike.
 - Staff can edit tenant contact details (`PATCH /tenants/{id}`), tenants can edit only `phone`, `email` and `whatsapp` themselves (`PATCH /me/tenant`, 422 on invalid values).
 
 ---
@@ -1051,7 +1052,7 @@ Lease expiry: ACTIVE leases only. When `endDate - today` equals exactly 90, 60 o
 
 Derived from `types.ts`. Read it as an outline, not a finished schema: several fields share a line here for brevity, put one field per line in the real file (Prisma requires it) and add the relations and `@relation` names it needs. Conventions: UUID ids, money `Decimal @db.Decimal(12, 2)` converted with `toCents` and `fromCents` (2.1), rates `Int` bps, dates `@db.Date`, timestamps `DateTime` (timestamptz), JSON for audit before and after.
 
-**Enums:** one Prisma enum per exported list in `types.ts` with identical names and spelling: `Role` (ROLES), `UserStatus`, `UnitStatus` (VACANT, OCCUPIED, MOVING_OUT, MAINTENANCE), `UnitType`, `TenantStatus`, `IdType`, `LeaseStatus`, `InvoiceType`, `InvoiceStatus`, `PaymentMethod`, `AllocationTarget`, `PaymentStatus`, `ReceiptStatus`, `LedgerEntryType` (adds CREDIT_APPLIED), `PenaltyStatus`, `MaintenanceStatus`, `MaintenancePriority`, `CostLineType`, `InventoryCategory`, `ItemCondition`, `InspectionType`, `InspectionStatus`, `SignerType`, `SignatureSubject`, `SettlementStatus`, `NotificationChannel`, `NotificationStatus`, `NotificationEvent`, `AuditAction` (adds REVERSE).
+**Enums:** one Prisma enum per exported list in `types.ts` with identical names and spelling: `Role` (ROLES), `UserStatus`, `UnitStatus` (VACANT, OCCUPIED, MOVING_OUT, MAINTENANCE), `UnitType`, `TenantStatus`, `IdType`, `LeaseStatus`, `InvoiceType`, `InvoiceStatus`, `PaymentMethod`, `AllocationTarget`, `PaymentStatus`, `ReversalReasonType`, `ReceiptStatus`, `LedgerEntryType` (adds CREDIT_APPLIED), `PenaltyStatus`, `MaintenanceStatus`, `MaintenancePriority`, `CostLineType`, `InventoryCategory`, `ItemCondition`, `InspectionType`, `InspectionStatus`, `SignerType`, `SignatureSubject`, `SettlementStatus`, `NotificationChannel`, `NotificationStatus`, `NotificationEvent`, `AuditAction` (adds REVERSE).
 
 ```prisma
 generator client { provider = "prisma-client-js" }
@@ -1202,7 +1203,7 @@ model Payment {
   amount Decimal @db.Decimal(12, 2)  method PaymentMethod  reference String?
   paidAt DateTime  recordedById String  unallocated Decimal @db.Decimal(12, 2)
   status PaymentStatus @default(POSTED)         // POSTED or REVERSED
-  reversedAt DateTime?  reversedById String?  reverseReason String?
+  reversedAt DateTime?  reversedById String?  reverseReason String?  reverseReasonType ReversalReasonType?   // MISTAKE, CHEQUE_BOUNCED, OTHER
   allocations PaymentAllocation[]  receipt Receipt?
   @@index([leaseId, paidAt]) @@index([paidAt])
 }
@@ -1473,12 +1474,12 @@ Rows marked **DECIDED by Dunith** are settled, build exactly what the row says (
 | D7 | How does a new user get a password? `CreateUserRequest` has no password, and the frontend has no reset page (only `/forgot-password`) | A: email an invite with a single-use set-password link. B: generate a temp password shown once | **DECIDED by Dunith, 2026-12-04:** option A. An admin creating a user triggers an invite email with a single use set password link (`POST /auth/set-password`, 7 days). The frontend has `/reset-password` (forgot password link) and `/set-password` (invite link). New endpoint in 2.4 and 3.1 | Dunith (decided) |
 | D8 | Is a `DEPOSIT_ADJUSTMENT` cash? The mock counts it in the income report but not in dashboard collections | Include in income. Exclude everywhere | Exclude everywhere, income and collections are cash received only | Client (accountant) |
 | D9 | Which events create IN_APP alerts, for tenants and for staff? No in-app templates are seeded and staff alerts are mock data only | Tenant: mirror each tenant event. Staff: new maintenance request, job assigned, payment recorded, lease expiring, job failure | Seed IN_APP templates for every tenant event. Staff alerts: new tenant maintenance request (managers), job assigned (that technician), failed scheduled job (super admins). Nothing else in v1 | Dunith |
-| D10 | Does a manual `POST /notifications/send` bypass the tenant's channel preferences? The mock does | Bypass. Respect the preference | **DECIDED by Dunith, 2026-12-04:** manual sends respect the tenant's channel preferences. 422 `errors.channel` when the channel is switched off. In app is always allowed. No exceptions for event type (the earlier suggested exception for `OVERDUE_NOTICE` and `SETTLEMENT_STATEMENT` is dropped) | Dunith (decided) |
+| D10 | Does a manual `POST /notifications/send` bypass the tenant's channel preferences? The mock does | Bypass. Respect the preference | **DECIDED by Dunith, 2026-12-04:** manual sends respect the tenant's channel preferences (422 `errors.channel` when the channel is switched off, in app always allowed), with one exception: `OVERDUE_NOTICE`, `RENT_REVISION_NOTICE` and `SETTLEMENT_STATEMENT` are critical and always go by email even if the tenant switched email off. Their other channels still respect preferences. Details in 7.5 | Dunith (decided) |
 | D11 | Email, SMS and WhatsApp providers (open in proposal 14.2) | SES or Resend. Dialog, Notify.lk or Twilio. Meta WhatsApp Cloud | Build a provider interface plus a log driver first, then add real providers once the client has accounts. Resend for email in development | Client |
 | D12 | Object storage and file URLs | S3, R2, local disk. Signed URLs on the API or provider presigned URLs | R2 or S3 in production, MinIO in Docker Compose for dev. Signed URLs served by the API (6.1) so the URL stays on one origin and can be revoked | Dasun |
 | D13 | Id format | UUID v4, UUID v7, cuid | UUID (`@default(uuid())`), opaque to the frontend | Dasun |
 | D14 | Money column type | `NUMERIC(12,2)` as approved in the proposal. Integer cents | `NUMERIC(12,2)` with `toCents` and `fromCents` in one place. Max Rs. 10 billion, plenty | Dasun |
-| D15 | Payment corrections: the contract has no way to reverse a mistaken payment, yet voiding a paid invoice tells staff to reverse allocations first | A: add `POST /payments/{id}/reverse` (SA, AC): reversing ledger entry, allocations undone, receipt marked void, audit. B: no endpoint in v1, fix with adjustments in the database | **DECIDED by Dunith, 2026-12-04:** option A. `POST /payments/{id}/reverse` (SA, AC, reason required): reversing ledger entry, allocations undone, invoice balances restored, receipt voided and shown as REVERSED, audit action `REVERSE`. Details in 4.4 | Dunith (decided) |
+| D15 | Payment corrections: the contract has no way to reverse a mistaken payment, yet voiding a paid invoice tells staff to reverse allocations first | A: add `POST /payments/{id}/reverse` (SA, AC): reversing ledger entry, allocations undone, receipt marked void, audit. B: no endpoint in v1, fix with adjustments in the database | **DECIDED by Dunith, 2026-12-04:** option A. `POST /payments/{id}/reverse` (SA, AC) takes a `reasonType` (Recorded by mistake, Cheque bounced, Other) and a reason: reversing ledger entry, allocations undone, invoice balances restored, receipt voided and shown as REVERSED, audit action `REVERSE`. **Cheque bounced backfills** the late penalties for the days the invoice looked paid (grace and cap respected), the other types do not. Details in 4.4 | Dunith (decided) |
 | D16 | Are on-screen signatures enough legally (open in proposal 14.2) | Drawn signature plus metadata. Add a certified e-signature later | Store PNG, name, time, IP, user agent and an image hash. Client confirms with legal | Client |
 | D17 | Login lockout and 2FA (proposal section 10) | Lockout after N failures, optional TOTP | Rate limit plus lockout after 5 failures for 15 minutes (429 `TOO_MANY_ATTEMPTS`), no 2FA in v1 | Dasun, client |
 | D18 | A voided maintenance invoice: can the job be invoiced again? The mock keeps `invoiceId` set and costs locked forever | Keep locked. Clear `invoiceId` and unlock costs on void | Clear it, so staff can correct and re-invoice | Dunith |

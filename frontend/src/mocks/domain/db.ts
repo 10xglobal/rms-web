@@ -241,8 +241,24 @@ export function renderTemplate(template: string, vars: Record<string, string>): 
   });
 }
 
-/** True when the tenant has not switched this channel off. In app alerts are always allowed. */
-export function channelAllowed(db: Db, tenantId: Id, channel: NotificationChannel): boolean {
+/** Critical notices always go out by email, whatever the tenant's preferences say. */
+export const CRITICAL_EVENTS: readonly NotificationEvent[] = [
+  "OVERDUE_NOTICE",
+  "RENT_REVISION_NOTICE",
+  "SETTLEMENT_STATEMENT",
+];
+
+/**
+ * True when the tenant has not switched this channel off. In app alerts are always allowed, and so
+ * is email for a critical event (other channels still follow the preferences).
+ */
+export function channelAllowed(
+  db: Db,
+  tenantId: Id,
+  channel: NotificationChannel,
+  event?: NotificationEvent,
+): boolean {
+  if (channel === "EMAIL" && event && CRITICAL_EVENTS.includes(event)) return true;
   const prefs = db.notificationPrefs[tenantId];
   if (!prefs) return true;
   if (channel === "EMAIL") return prefs.email;
@@ -271,7 +287,7 @@ export function notify(
   );
   if (!template && !input.bodyOverride) return null;
   // Tenant channel preferences apply to every send, manual ones included.
-  if (!channelAllowed(db, input.tenant.id, input.channel)) return null;
+  if (!channelAllowed(db, input.tenant.id, input.channel, input.event)) return null;
   const recipient =
     input.channel === "EMAIL"
       ? input.tenant.email

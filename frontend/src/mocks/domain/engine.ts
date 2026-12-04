@@ -30,6 +30,7 @@ import type {
   Penalty,
   Receipt,
   RentRevision,
+  ReversalReasonType,
   Signature,
   SignerType,
   SignatureSubject,
@@ -392,21 +393,30 @@ function penaltyKeySet(db: Db): Set<string> {
  * Idempotent per invoice per day.
  */
 export function accruePenalties(db: Db, date: IsoDate): Penalty[] {
-  const { penaltyRateBps, penaltyGraceDays, penaltyCapPct } = db.settings;
-  const keys = penaltyKeySet(db);
   const created: Penalty[] = [];
   for (const inv of db.invoices) {
-    if (inv.type !== "RENT" || inv.status === "VOID") continue;
+    const penalty = accrueInvoicePenalty(db, inv, date);
+    if (penalty) created.push(penalty);
+  }
+  return created;
+}
+
+/** One invoice, one day. Returns null when nothing is charged (see accruePenalties). */
+function accrueInvoicePenalty(db: Db, inv: Invoice, date: IsoDate): Penalty | null {
+  const { penaltyRateBps, penaltyGraceDays, penaltyCapPct } = db.settings;
+  const keys = penaltyKeySet(db);
+  {
+    if (inv.type !== "RENT" || inv.status === "VOID") return null;
     const lease = db.leases.find((l) => l.id === inv.leaseId);
     if (
       !lease ||
       (lease.status !== "ACTIVE" && lease.status !== "MOVE_OUT" && lease.status !== "EXPIRED")
     )
-      continue;
+      return null;
     const balance = inv.amountCents - inv.paidCents;
-    if (balance <= 0) continue;
+    if (balance <= 0) return null;
     const key = `${inv.id}|${date}`;
-    if (keys.has(key)) continue;
+    if (keys.has(key)) return null;
 
     const own = db.penalties.filter((p) => p.invoiceId === inv.id);
     const base = balance;
@@ -419,7 +429,7 @@ export function accruePenalties(db: Db, date: IsoDate): Penalty[] {
       graceDays: penaltyGraceDays,
       capPct: penaltyCapPct,
     });
-    if (amountCents <= 0) continue;
+    if (amountCents <= 0) return null;
 
     const penalty: Penalty = {
       id: nextId(db, "pen"),
@@ -440,7 +450,6 @@ export function accruePenalties(db: Db, date: IsoDate): Penalty[] {
     };
     db.penalties.push(penalty);
     keys.add(key);
-    created.push(penalty);
     postLedger(db, {
       leaseId: lease.id,
       type: "PENALTY",
@@ -450,8 +459,8 @@ export function accruePenalties(db: Db, date: IsoDate): Penalty[] {
       date,
       time: "01:00:00",
     });
+    return penalty;
   }
-  return created;
 }
 
 export function waivePenalty(
@@ -654,6 +663,7 @@ export function recordPayment(
     reversedById: null,
     reversedByName: null,
     reverseReason: null,
+    reverseReasonType: null,
   };
   db.payments.push(payment);
   postLedger(db, {
@@ -715,16 +725,23 @@ export function reversePayment(
   reason: string,
   user: { id: Id; name: string },
   at: IsoDateTime,
+  reasonType: ReversalReasonType = "OTHER",
 ): Payment {
   if (payment.status === "REVERSED") throw conflict("Payment is already reversed");
   if (payment.method === "DEPOSIT_ADJUSTMENT")
     throw conflict("Deposit adjustments are part of a settlement and cannot be reversed");
   const date = dateOf(at);
+  const paidDate = dateOf(payment.paidAt);
+  /** Rent invoices the payment had cleared, with the first day they looked paid because of it. */
+  const looksPaidFrom = new Map<Id, IsoDate>();
   for (const a of db.allocations.filter((x) => x.paymentId === payment.id)) {
     if (a.targetType === "INVOICE" && a.invoiceId) {
       const invoice = mustFind(db.invoices, a.invoiceId, "Invoice");
       invoice.paidCents -= a.amountCents;
       syncInvoice(invoice, date);
+      const from = a.creditApplied ? invoice.issueDate : paidDate;
+      const known = looksPaidFrom.get(invoice.id);
+      if (!known || from < known) looksPaidFrom.set(invoice.id, from);
     } else if (a.penaltyId) {
       const penalty = mustFind(db.penalties, a.penaltyId, "Penalty");
       penalty.paidCents -= a.amountCents;
@@ -736,6 +753,7 @@ export function reversePayment(
   payment.reversedById = user.id;
   payment.reversedByName = user.name;
   payment.reverseReason = reason;
+  payment.reverseReasonType = reasonType;
   payment.unallocatedCents = 0;
   const receipt = db.receipts.find((r) => r.paymentId === payment.id);
   if (receipt) receipt.status = "REVERSED";
@@ -748,7 +766,24 @@ export function reversePayment(
     date,
     time: at.slice(11, 19),
   });
+  if (reasonType === "CHEQUE_BOUNCED") backfillPenalties(db, looksPaidFrom, date);
   return payment;
+}
+
+/**
+ * A bounced cheque means the invoice was never really paid, so the late penalties the daily job
+ * skipped while it looked paid are charged now, one per day from the day it looked paid up to
+ * yesterday (today is left to the normal daily job). Each day follows the usual rules: grace
+ * days, the unpaid rent as the base and the per invoice cap. Days that already have a penalty are
+ * skipped, so it is safe to run twice. Other reversal reasons never backfill.
+ */
+function backfillPenalties(db: Db, from: Map<Id, IsoDate>, today: IsoDate): void {
+  for (const [invoiceId, start] of from) {
+    const inv = mustFind(db.invoices, invoiceId, "Invoice");
+    for (let day = start; day < today; day = addDays(day, 1)) {
+      accrueInvoicePenalty(db, inv, day);
+    }
+  }
 }
 
 /** Reminders and overdue notices, run daily. */

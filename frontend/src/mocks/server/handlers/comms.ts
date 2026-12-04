@@ -127,7 +127,7 @@ export const commsHandlers = [
       }),
     );
     const tenant = mustFind(ctx.db.tenants, body.tenantId, "Tenant");
-    if (!channelAllowed(ctx.db, tenant.id, body.channel)) {
+    if (!channelAllowed(ctx.db, tenant.id, body.channel, body.event)) {
       throw invalid(`${tenant.fullName} has switched off ${body.channel.toLowerCase()} messages`, {
         channel: ["This tenant opted out of this channel"],
       });

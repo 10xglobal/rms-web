@@ -233,6 +233,80 @@ describe("overpayment credit and payment reversal", () => {
   });
 });
 
+describe("reversal reason types and penalty backfill", () => {
+  /** Rent due 5 Nov, penalties accrue days 6 to 14, paid in full on 20 Nov (day 15). */
+  function paidLate() {
+    const { db } = setup();
+    generateInvoices(db, "2026-11", "2026-10-25", "2026-10-25");
+    for (let d = 6; d <= 14; d++) accruePenalties(db, addDays("2026-11-05", d));
+    const payment = pay(db, rs(109_000), "2026-11-20T10:00:00+05:30");
+    for (let d = 15; d <= 19; d++) accruePenalties(db, addDays("2026-11-05", d));
+    expect(db.penalties).toHaveLength(9);
+    return { db, payment };
+  }
+
+  it("backfills penalties for the days the invoice looked paid when the cheque bounced", () => {
+    const { db, payment } = paidLate();
+    reversePayment(
+      db,
+      payment,
+      "Bank notice received",
+      USER,
+      "2026-11-25T09:00:00+05:30",
+      "CHEQUE_BOUNCED",
+    );
+    const added = db.penalties.slice(9);
+    expect(added.map((p) => p.date)).toEqual([
+      "2026-11-20",
+      "2026-11-21",
+      "2026-11-22",
+      "2026-11-23",
+      "2026-11-24",
+    ]);
+    expect(added.every((p) => p.amountCents === rs(1_000))).toBe(true);
+    expect(payment.reverseReasonType).toBe("CHEQUE_BOUNCED");
+  });
+
+  it("does not backfill for a mistake or other reasons", () => {
+    for (const type of ["MISTAKE", "OTHER"] as const) {
+      const { db, payment } = paidLate();
+      reversePayment(db, payment, "Keying error", USER, "2026-11-25T09:00:00+05:30", type);
+      expect(db.penalties).toHaveLength(9);
+    }
+  });
+
+  it("backfill respects the grace days and the cap", () => {
+    const { db, payment } = paidLate();
+    // Reversed long after: only 30 percent of the invoice (Rs. 30,000) can ever accrue.
+    reversePayment(
+      db,
+      payment,
+      "Bank notice received",
+      USER,
+      "2027-03-01T09:00:00+05:30",
+      "CHEQUE_BOUNCED",
+    );
+    const total = db.penalties.reduce((sum, p) => sum + p.amountCents, 0);
+    expect(total).toBe(rs(30_000));
+  });
+
+  it("does not backfill days inside the grace period", () => {
+    const { db } = setup();
+    generateInvoices(db, "2026-11", "2026-10-25", "2026-10-25");
+    const payment = pay(db, rs(100_000), "2026-11-02T10:00:00+05:30");
+    reversePayment(
+      db,
+      payment,
+      "Bank notice received",
+      USER,
+      "2026-11-09T09:00:00+05:30",
+      "CHEQUE_BOUNCED",
+    );
+    // Days 2 to 8 of the period: day 5 is the due date, grace runs to 10 Nov, nothing is charged.
+    expect(db.penalties).toHaveLength(0);
+  });
+});
+
 describe("move out", () => {
   it("terminating sets the unit to MOVING_OUT", () => {
     const { db, lease } = setup();
@@ -277,5 +351,21 @@ describe("messages", () => {
     expect(channelAllowed(db, "ten_1", "WHATSAPP")).toBe(false);
     expect(channelAllowed(db, "ten_1", "IN_APP")).toBe(true);
     expect(channelAllowed(db, "ten_2", "EMAIL")).toBe(true);
+  });
+
+  it("always sends critical notices by email, other channels still follow preferences", () => {
+    const { db } = setup();
+    db.notificationPrefs["ten_1"] = { email: false, sms: false, whatsapp: false };
+    for (const event of [
+      "OVERDUE_NOTICE",
+      "RENT_REVISION_NOTICE",
+      "SETTLEMENT_STATEMENT",
+    ] as const) {
+      expect(channelAllowed(db, "ten_1", "EMAIL", event)).toBe(true);
+      expect(channelAllowed(db, "ten_1", "SMS", event)).toBe(false);
+      expect(channelAllowed(db, "ten_1", "WHATSAPP", event)).toBe(false);
+    }
+    expect(channelAllowed(db, "ten_1", "EMAIL", "PAYMENT_REMINDER")).toBe(false);
+    expect(channelAllowed(db, "ten_1", "EMAIL", "RECEIPT_ISSUED")).toBe(false);
   });
 });

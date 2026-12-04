@@ -15,11 +15,22 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/input";
-import { errorMessage, type Payment } from "@/lib/api";
+import { NativeSelect } from "@/components/ui/native-select";
+import { errorMessage, type Payment, type ReversalReasonType } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useReversePayment } from "../hooks/use-payments";
 
 export const MIN_REASON_LENGTH = 5;
+
+const REASON_TYPES: { value: ReversalReasonType; label: string; hint: string }[] = [
+  { value: "MISTAKE", label: "Recorded by mistake", hint: "No penalties are added." },
+  {
+    value: "CHEQUE_BOUNCED",
+    label: "Cheque bounced",
+    hint: "Late penalties are added for the days the invoice looked paid.",
+  },
+  { value: "OTHER", label: "Other", hint: "No penalties are added." },
+];
 
 /**
  * Reverse a payment. Super Admin and Accountant only, and a reason is required (it goes to the
@@ -60,6 +71,7 @@ function ReverseForm({
   onClose: () => void;
 }) {
   const reverse = useReversePayment();
+  const [reasonType, setReasonType] = useState<ReversalReasonType>("MISTAKE");
   const [reason, setReason] = useState("");
   const [touched, setTouched] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
@@ -75,7 +87,7 @@ function ReverseForm({
     if (reasonError) return;
     setServerError(null);
     try {
-      await reverse.mutateAsync({ id: payment.id, body: { reason: trimmed } });
+      await reverse.mutateAsync({ id: payment.id, body: { reasonType, reason: trimmed } });
       toast.success("Payment reversed", "The invoices it paid are unpaid again.");
       onClose();
     } catch (error) {
@@ -120,7 +132,25 @@ function ReverseForm({
           </p>
         )}
         <FormField
-          label="Reason"
+          label="Reason type"
+          htmlFor="reverse-type"
+          required
+          hint={REASON_TYPES.find((r) => r.value === reasonType)?.hint}
+        >
+          <NativeSelect
+            id="reverse-type"
+            value={reasonType}
+            onChange={(e) => setReasonType(e.target.value as ReversalReasonType)}
+          >
+            {REASON_TYPES.map((r) => (
+              <option key={r.value} value={r.value}>
+                {r.label}
+              </option>
+            ))}
+          </NativeSelect>
+        </FormField>
+        <FormField
+          label="Details"
           htmlFor="reverse-reason"
           required
           error={touched ? reasonError : undefined}
