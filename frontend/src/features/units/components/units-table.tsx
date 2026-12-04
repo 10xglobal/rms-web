@@ -83,6 +83,7 @@ export function UnitsView() {
             options: [
               { label: "Occupied", value: "OCCUPIED" },
               { label: "Vacant", value: "VACANT" },
+              { label: "Moving out", value: "MOVING_OUT" },
               { label: "Maintenance", value: "MAINTENANCE" },
             ],
           },

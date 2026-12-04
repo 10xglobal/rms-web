@@ -21,6 +21,36 @@ export function dailyPenalty(overdueBalanceCents: Cents, rateBps: Bps = 100): Ce
   return percentOf(overdueBalanceCents, rateBps);
 }
 
+export interface PenaltyDayInput {
+  /** Whole days past the due date on the day being charged. */
+  daysOverdue: number;
+  /** Unpaid rent left on the invoice. Penalties are never part of the base. */
+  rentBalanceCents: Cents;
+  /** Original invoice amount, the base of the cap. */
+  invoiceAmountCents: Cents;
+  /** Penalties already charged on this invoice (waived ones included). */
+  accruedCents: Cents;
+  rateBps: Bps;
+  graceDays: number;
+  /** Cap as a whole percent of the invoice amount, null for no cap. */
+  capPct: number | null;
+}
+
+/**
+ * 6.3 Late penalty for one day: simple (never on penalties), on the unpaid rent only, starting the
+ * day after the grace period (grace 5 means day 5 is free and day 6 is the first charge), and
+ * stopping once the penalties on the invoice reach the cap. Returns 0 when nothing is charged.
+ */
+export function penaltyForDay(input: PenaltyDayInput): Cents {
+  if (input.daysOverdue <= input.graceDays || input.rentBalanceCents <= 0) return 0;
+  let amount = dailyPenalty(input.rentBalanceCents, input.rateBps);
+  if (input.capPct !== null) {
+    const cap = percentOf(input.invoiceAmountCents, input.capPct * 100);
+    amount = Math.min(amount, cap - input.accruedCents);
+  }
+  return Math.max(0, amount);
+}
+
 /** 6.2 Annual rent increase: new_rent = round(current_rent x (1 + 10%)). */
 export function revisedRent(currentRentCents: Cents, rateBps: Bps = 1000): Cents {
   return currentRentCents + percentOf(currentRentCents, rateBps);

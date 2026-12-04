@@ -49,7 +49,7 @@ export function PenaltyRulesCard() {
         {data.penaltyCapPct === null
           ? ", with no cap"
           : `, capped at ${data.penaltyCapPct}% of the invoice`}
-        {data.penaltyCompounding ? ", compounding." : "."}
+        . Charged on unpaid rent only, never on penalties.
       </p>
       <PenaltyExample rules={data} />
     </SectionCard>

@@ -66,10 +66,18 @@ function LineItems({ invoice }: { invoice: InvoiceDetailData }) {
             <MoneyText cents={invoice.amountCents} />
           </dd>
         </div>
+        {invoice.creditAppliedCents > 0 && (
+          <div className="flex justify-between text-success-strong">
+            <dt>Credit applied</dt>
+            <dd>
+              <MoneyText cents={invoice.creditAppliedCents} />
+            </dd>
+          </div>
+        )}
         <div className="flex justify-between">
           <dt className="text-muted-foreground">Paid</dt>
           <dd>
-            <MoneyText cents={invoice.paidCents} />
+            <MoneyText cents={invoice.paidCents - invoice.creditAppliedCents} />
           </dd>
         </div>
         <div className="flex justify-between font-semibold">
@@ -104,6 +112,7 @@ function PaymentHistory({ invoice }: { invoice: InvoiceDetailData }) {
               <li key={a.id} className="flex items-center gap-3 py-3">
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium">
+                    {a.creditApplied ? "Credit applied, " : ""}
                     {payment ? <DateText value={payment.paidAt} /> : "Payment"}
                   </p>
                   <p className="truncate text-xs text-muted-foreground">

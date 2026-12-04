@@ -5,7 +5,6 @@ const simple = {
   penaltyRateBps: 100,
   penaltyGraceDays: 0,
   penaltyCapPct: null,
-  penaltyCompounding: false,
 };
 
 describe("previewPenalty", () => {
@@ -36,9 +35,18 @@ describe("previewPenalty", () => {
     expect(p.capped).toBe(true);
   });
 
-  it("compounds on unpaid penalties when asked", () => {
-    const p = previewPenalty(10_000_000, 2, { ...simple, penaltyCompounding: true });
-    expect(p.totalCents).toBe(100_000 + 101_000);
+  it("never charges penalty on penalty", () => {
+    const p = previewPenalty(10_000_000, 3, simple);
+    expect(p.totalCents).toBe(300_000);
+  });
+
+  it("uses the shipped defaults: free through day 5, first charge on day 6, cap at 30%", () => {
+    const defaults = { penaltyRateBps: 100, penaltyGraceDays: 5, penaltyCapPct: 30 };
+    expect(previewPenalty(10_000_000, 5, defaults).totalCents).toBe(0);
+    expect(previewPenalty(10_000_000, 6, defaults).firstDayCents).toBe(100_000);
+    const long = previewPenalty(10_000_000, 60, defaults);
+    expect(long.totalCents).toBe(3_000_000);
+    expect(long.capped).toBe(true);
   });
 });
 

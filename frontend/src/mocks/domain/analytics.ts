@@ -79,7 +79,7 @@ export function dashboardSummary(
   if (from > to) [from, to] = [to, from];
   const monthCount = Math.min(36, diffMonths(to, from) + 1);
   from = addPeriods(to, -(monthCount - 1));
-  const occupied = db.units.filter((u) => u.status === "OCCUPIED").length;
+  const occupied = db.units.filter(isLet).length;
   const vacant = db.units.filter((u) => u.status === "VACANT").length;
   const maintenance = db.units.filter((u) => u.status === "MAINTENANCE").length;
   const total = db.units.length;
@@ -359,6 +359,11 @@ export function profitLossReport(db: Db, year: number): ProfitLossReport {
 }
 
 /** Occupancy as of today, by block, with the units that are not let and a 12 month trend. */
+/** A unit with a tenant in it. MOVING_OUT units are still let and still pay rent until settlement. */
+function isLet(unit: { status: string }): boolean {
+  return unit.status === "OCCUPIED" || unit.status === "MOVING_OUT";
+}
+
 export function occupancyReport(db: Db, today: IsoDate): OccupancyReport {
   const units = db.units;
   const count = (status: string) => units.filter((u) => u.status === status).length;
@@ -366,7 +371,7 @@ export function occupancyReport(db: Db, today: IsoDate): OccupancyReport {
   const blocks = [...new Set(units.map((u) => u.unitNo.split("-")[0]))].sort();
   const byBlock = blocks.map((block) => {
     const inBlock = units.filter((u) => u.unitNo.split("-")[0] === block);
-    const occupiedUnits = inBlock.filter((u) => u.status === "OCCUPIED").length;
+    const occupiedUnits = inBlock.filter(isLet).length;
     return {
       block,
       totalUnits: inBlock.length,
@@ -377,14 +382,14 @@ export function occupancyReport(db: Db, today: IsoDate): OccupancyReport {
     };
   });
   const notLet = units
-    .filter((u) => u.status !== "OCCUPIED")
+    .filter((u) => !isLet(u))
     .sort((a, b) => a.status.localeCompare(b.status) || a.unitNo.localeCompare(b.unitNo));
   const currentMonth = monthOf(today);
   const trend = Array.from({ length: 12 }, (_, i) => {
     const month = addPeriods(currentMonth, i - 11);
     let occupiedUnits: number;
     if (month === currentMonth) {
-      occupiedUnits = count("OCCUPIED");
+      occupiedUnits = units.filter(isLet).length;
     } else {
       const end = lastOfMonth(month);
       occupiedUnits = new Set(
@@ -403,10 +408,10 @@ export function occupancyReport(db: Db, today: IsoDate): OccupancyReport {
   return {
     asOf: today,
     totalUnits: units.length,
-    occupiedUnits: count("OCCUPIED"),
+    occupiedUnits: units.filter(isLet).length,
     vacantUnits: count("VACANT"),
     maintenanceUnits: count("MAINTENANCE"),
-    occupancyPct: pct(count("OCCUPIED"), units.length),
+    occupancyPct: pct(units.filter(isLet).length, units.length),
     potentialRentLostCents: notLet.reduce((sum, u) => sum + u.baseRentCents, 0),
     byBlock,
     vacant: notLet.map((u) => ({

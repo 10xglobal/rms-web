@@ -402,7 +402,7 @@ export const portfolioHandlers = [
     const body = await ctx.json(
       z.object({ moveOutDate: isoDate, reason: z.string().min(2, "Give a reason") }),
     );
-    startMoveOut(lease, body.moveOutDate);
+    startMoveOut(ctx.db, lease, body.moveOutDate);
     ctx.audit("UPDATE", "Lease", lease.id, {
       status: "MOVE_OUT",
       moveOutDate: body.moveOutDate,

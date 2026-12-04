@@ -8,7 +8,7 @@ import { ArrowLeft, CheckCircle2, Loader2, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { authApi } from "@/lib/api";
+import { USE_MOCKS, authApi } from "@/lib/api";
 import { forgotPasswordSchema, type ForgotPasswordValues } from "../schemas/login";
 
 export function ForgotPasswordForm() {
@@ -37,6 +37,18 @@ export function ForgotPasswordForm() {
         <p className="text-sm text-muted-foreground">
           If an account exists for {sentTo}, we have sent instructions to reset the password.
         </p>
+        {USE_MOCKS && (
+          <div className="rounded-xl bg-amber-50 p-3.5 text-left text-xs leading-relaxed text-navy-800">
+            <p className="font-semibold">Demo mode</p>
+            <p>
+              No email is sent here.{" "}
+              <Link href="/reset-password?token=demo-reset" className="font-semibold underline">
+                Open the reset link
+              </Link>
+              .
+            </p>
+          </div>
+        )}
         <Button asChild variant="outline" className="w-full">
           <Link href="/login">Back to sign in</Link>
         </Button>

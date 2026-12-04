@@ -629,7 +629,7 @@ export function buildSeed(today: IsoDate = todayColombo()): Db {
     const lease = leaseOf.get(plan.index) as Lease;
     const moveOut = moveOutDates[plan.index];
     at(moveOut, () => {
-      startMoveOut(lease, moveOut);
+      startMoveOut(db, lease, moveOut);
       const { inspection } = createInspection(
         db,
         {
@@ -681,7 +681,7 @@ export function buildSeed(today: IsoDate = todayColombo()): Db {
 
   // M2 has given notice and the move-out inspection is under way.
   const m2 = leaseOf.get(M2) as Lease;
-  at(addDays(today, -2), () => startMoveOut(m2, moveOutDates[M2]));
+  at(addDays(today, -2), () => startMoveOut(db, m2, moveOutDates[M2]));
   at(addDays(today, -1), () => {
     const { inspection } = createInspection(
       db,
@@ -1040,7 +1040,7 @@ export function buildSeed(today: IsoDate = todayColombo()): Db {
   // The move-out inspection is signed by both. The settlement waits on the tenant signature.
   {
     const lease = leaseOf.get(DUE_DEMO) as Lease;
-    startMoveOut(lease, addDays(today, 5));
+    startMoveOut(db, lease, addDays(today, 5));
     const { inspection } = createInspection(
       db,
       {

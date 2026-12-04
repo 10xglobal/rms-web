@@ -11,6 +11,7 @@ import { Fab } from "@/components/common/fab";
 import { MoneyText } from "@/components/common/money-text";
 import { PageHeader } from "@/components/common/page-header";
 import { PullToRefresh } from "@/components/common/pull-to-refresh";
+import { StatusBadge } from "@/components/common/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { Payment } from "@/lib/api";
@@ -43,6 +44,12 @@ const columns: ColumnDef<Payment, unknown>[] = [
     accessorKey: "reference",
     header: "Reference",
     cell: ({ row }) => row.original.reference ?? "-",
+  },
+  {
+    accessorKey: "status",
+    header: "Status",
+    cell: ({ row }) =>
+      row.original.status === "REVERSED" ? <StatusBadge status="REVERSED" /> : "-",
   },
   {
     accessorKey: "unallocatedCents",

@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { Notification } from "@/lib/api/types";
 import { NOTIFICATION_CHANNELS, NOTIFICATION_EVENTS } from "@/lib/api/types";
 import { formatMoney } from "@/lib/utils/money";
-import { type Db, notify, renderTemplate } from "../../domain/db";
+import { type Db, channelAllowed, notify, renderTemplate } from "../../domain/db";
 import {
   arrearsReport,
   incomeExpenseReport,
@@ -127,6 +127,11 @@ export const commsHandlers = [
       }),
     );
     const tenant = mustFind(ctx.db.tenants, body.tenantId, "Tenant");
+    if (!channelAllowed(ctx.db, tenant.id, body.channel, body.event)) {
+      throw invalid(`${tenant.fullName} has switched off ${body.channel.toLowerCase()} messages`, {
+        channel: ["This tenant opted out of this channel"],
+      });
+    }
     const sent = notify(ctx.db, {
       event: body.event,
       channel: body.channel,
