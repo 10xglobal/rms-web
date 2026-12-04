@@ -50,7 +50,8 @@ The frontend currently runs against an MSW mock of this exact contract (`NEXT_PU
 | POST | /auth/logout | ANY | none | none | 204 (clears the cookie) |
 | GET | /auth/me | ANY | none | none | `User` |
 | POST | /auth/forgot-password | PUBLIC | none | `ForgotPasswordRequest` | 204 (always, to avoid revealing which emails exist) |
-| POST | /auth/reset-password | PUBLIC | none | `ResetPasswordRequest` (password at least 8 characters) | 204 |
+| POST | /auth/reset-password | PUBLIC | none | `ResetPasswordRequest` (password at least 8 characters, token from the emailed link, valid 1 hour, single use) | 204 (410 `TOKEN_INVALID` when the token is expired or used) |
+| POST | /auth/set-password | PUBLIC | none | `SetPasswordRequest` (password at least 8 characters, token from the invite email, valid 7 days, single use) | 204 (410 `TOKEN_INVALID` when the token is expired or used) |
 | POST | /auth/change-password | ANY | none | `ChangePasswordRequest` | 204 |
 
 ### 2.2 Users, roles, audit, settings
@@ -106,7 +107,7 @@ The frontend currently runs against an MSW mock of this exact contract (`NEXT_PU
 | POST | /leases | SA,MG | none | `CreateLeaseRequest` (409 when the unit already has a live lease or is under maintenance) | `Lease` (201, status ACTIVE, unit becomes OCCUPIED, tenant ACTIVE) |
 | PATCH | /leases/{id} | SA,MG | none | `UpdateLeaseRequest` | `Lease` |
 | POST | /leases/{id}/renew | SA,MG | none | `RenewLeaseRequest` | `Lease` |
-| POST | /leases/{id}/terminate | SA,MG | none | `TerminateLeaseRequest` | `Lease` (status MOVE_OUT) |
+| POST | /leases/{id}/terminate | SA,MG | none | `TerminateLeaseRequest` | `Lease` (status MOVE_OUT, unit becomes MOVING_OUT) |
 | GET | /leases/{id}/balance | SA,MG,AC,TN | none | none | `LeaseBalance` |
 | GET | /leases/{id}/outstanding-charges | SA,MG,AC,TN | none | none | `OutstandingCharge[]` (unpaid penalties and invoice balances a payment can be applied to, in AUTO allocation order: penalties, rent, maintenance, then oldest first) |
 | GET | /leases/{id}/ledger | SA,MG,AC,TN | list params, from, to (default sort `-createdAt`) | none | `Paginated<LedgerEntry>` |
@@ -134,6 +135,7 @@ Notes: a lease whose `endDate` has passed while ACTIVE is reported as EXPIRED. `
 | GET | /payments | SA,MG,AC,TN | list params, leaseId, tenantId, method, from, to (default sort `-paidAt`) | none | `Paginated<Payment>` |
 | GET | /payments/{id} | SA,MG,AC,TN | none | none | `PaymentDetail` |
 | POST | /payments | SA,AC | none | `CreatePaymentRequest` | `CreatePaymentResponse` (201: payment with allocations, plus receipt) |
+| POST | /payments/{id}/reverse | SA,AC | none | `ReversePaymentRequest` (reason at least 5 characters) | `PaymentDetail` (status REVERSED; 409 when already reversed or the method is `DEPOSIT_ADJUSTMENT`) |
 | GET | /receipts | SA,MG,AC,TN | list params, leaseId, tenantId, from, to | none | `Paginated<Receipt>` |
 | GET | /receipts/{id} | SA,MG,AC,TN | none | none | `Receipt` |
 | GET | /receipts/{id}/pdf | SA,MG,AC,TN | none | none | PDF |
@@ -210,7 +212,7 @@ Notes: a MOVE_OUT inspection starts from what the latest move-in inspection of t
 | POST | /settlements/{id}/complete | SA,MG,AC | none | none | `SettlementDetail` (409 unless APPROVED) |
 | GET | /settlements/{id}/statement/pdf | SA,MG,AC,TN | none | none | PDF |
 
-Notes: `POST /settlements/{leaseId}` takes a lease id, every other `{id}` is a settlement id. Completing posts damage charges to the ledger, applies the deposit as a `DEPOSIT_ADJUSTMENT` payment (no receipt), closes the lease, frees the unit and marks the tenant FORMER. A negative `refundCents` is a balance due from the tenant. The UI calls approve and then complete in one action for SA and MG, so approval closes the lease and the unit becomes VACANT. If complete fails the settlement stays APPROVED and an explicit Complete action is offered (SA, MG, AC).
+Notes: `POST /settlements/{leaseId}` takes a lease id, every other `{id}` is a settlement id. Completing posts damage charges to the ledger, applies the deposit as a `DEPOSIT_ADJUSTMENT` payment (no receipt), closes the lease, sets the unit to VACANT (it has been MOVING_OUT since the lease was terminated) and marks the tenant FORMER. Calculating a settlement returns 409 until the move-out inspection is COMPLETED or SIGNED. A negative `refundCents` is a balance due from the tenant. The UI calls approve and then complete in one action for SA and MG, so approval closes the lease and the unit becomes VACANT. If complete fails the settlement stays APPROVED and an explicit Complete action is offered (SA, MG, AC).
 
 ### 2.11 Notifications and templates
 
@@ -218,7 +220,7 @@ Notes: `POST /settlements/{leaseId}` takes a lease id, every other `{id}` is a s
 | ------ | ---- | ----- | ----- | ------------ | -------- |
 | GET | /notifications | SA,MG,AC,MT,TN | list params, channel, status, event, tenantId, unreadOnly, mine (staff: in app inbox of the caller). TN sees their own | none | `Paginated<Notification>` |
 | POST | /notifications/read-all | SA,MG,AC,MT,TN | mine | none | 204 |
-| POST | /notifications/send | SA,MG,AC | none | `SendNotificationRequest` (422 when no active template exists) | `Notification` (201) |
+| POST | /notifications/send | SA,MG,AC | none | `SendNotificationRequest` (422 when no active template exists or the tenant switched that channel off) | `Notification` (201) |
 | POST | /notifications/{id}/read | SA,MG,AC,MT,TN | none | none | `Notification` |
 | GET | /notification-templates | SA,MG,AC | none | none | `NotificationTemplate[]` |
 | PATCH | /notification-templates/{id} | SA,MG | none | `UpdateNotificationTemplateRequest` | `NotificationTemplate` |
@@ -280,15 +282,15 @@ A background job runs on `BillingSettings.billingDay` (default the 25th) and cre
 
 ### 4.2 Annual rent increase
 
-On each lease anniversary (`Lease.nextRevisionDate`) the job applies `new_rent = current_rent + round(current_rent x rate)`, where `rate` is `Lease.rentIncreaseBps` or else `BillingSettings.rentIncreaseBps` (default 1000 = 10%). It writes a `RentRevision`, updates `monthlyRentCents`, advances `nextRevisionDate` by 12 months and sends a RENT_REVISION_NOTICE.
+The new rent applies from the FIRST invoice due on or after the anniversary. The monthly job creates an invoice before its due date, so an invoice generated on the billing day for a period whose due date falls on or after the anniversary already carries the new rent (rent used for an invoice is the rent in effect on its `dueDate`). On each lease anniversary (`Lease.nextRevisionDate`) the job applies `new_rent = current_rent + round(current_rent x rate)`, where `rate` is `Lease.rentIncreaseBps` or else `BillingSettings.rentIncreaseBps` (default 1000 = 10%). It writes a `RentRevision`, updates `monthlyRentCents`, advances `nextRevisionDate` by 12 months and sends a RENT_REVISION_NOTICE.
 
 Example: rent Rs. 85,500.00 (8550000 cents) gives a new rent of Rs. 94,050.00 (9405000 cents).
 
 ### 4.3 Late penalties
 
-Each day, for every RENT invoice whose due date is more than `penaltyGraceDays` ago and whose balance is above zero, the job posts one `Penalty` row (idempotent per invoice and day): `daily_penalty = round(balance x penaltyRateBps / 10000)` (default 1% of the unpaid invoice balance, simple, not compounding). Optional `penaltyCapPct` caps total penalties at a percentage of the invoice. Each penalty posts a PENALTY debit to the ledger. Penalties are separate payable items, not part of the invoice amount.
+Decided defaults: grace 5 days (`penaltyGraceDays`), 1% per day (`penaltyRateBps` 100), cap 30% of the invoice amount per invoice (`penaltyCapPct` 30, null means no cap). Each day, for every RENT invoice that is more than `penaltyGraceDays` days past its due date and has an unpaid balance, the job posts one `Penalty` row (idempotent per invoice and day): `daily_penalty = round(unpaid rent x penaltyRateBps / 10000)`. The base is the unpaid RENT balance only: penalties are never part of the base (there is no compounding), so a penalty on penalty never happens and maintenance or penalty invoices never accrue. Total penalties on one invoice (waived ones included) stop at `penaltyCapPct` of the invoice `amountCents`. Each penalty posts a PENALTY debit to the ledger. Penalties are separate payable items, not part of the invoice amount.
 
-Example: invoice balance Rs. 100,000.00 gives Rs. 1,000.00 per day, so Rs. 10,000.00 after ten days. If the tenant pays Rs. 40,000.00 on day 3, later days charge 1% of Rs. 60,000.00 (Rs. 600.00).
+Day count: with grace 5, day 5 after the due date is free and day 6 is the first penalty. Example: rent Rs. 100,000.00 gives Rs. 1,000.00 per day from day 6, so Rs. 5,000.00 on day 10, and the cap of Rs. 30,000.00 is reached on day 35. If the tenant pays Rs. 40,000.00 on day 8, later days charge 1% of Rs. 60,000.00 (Rs. 600.00).
 
 ### 4.4 Invoice status
 
@@ -296,9 +298,17 @@ Derived, never set directly except VOID (sticky). PAID when `paidCents >= amount
 
 ### 4.5 Payment allocation
 
-`allocationMode: "AUTO"` applies the payment to open charges ordered by kind (penalties first, then rent, then maintenance), then by date ascending (oldest first), then by id. Anything left over is kept as credit (`unallocatedCents`) and is not applied automatically. `"MANUAL"` uses the supplied `allocations`. Each allocation is `PENALTY` (a `Penalty` id) or `INVOICE`. The server posts a PAYMENT credit to the ledger, updates `paidCents` and statuses, issues a receipt (`RCT-YYYY-NNNNNN`) and sends a RECEIPT_ISSUED notification.
+`allocationMode: "AUTO"` applies the payment to open charges ordered by kind (penalties first, then rent, then maintenance), then by date ascending (oldest first), then by id. Anything left over is kept as credit (`unallocatedCents`, see 4.5.1). `"MANUAL"` uses the supplied `allocations`. Each allocation is `PENALTY` (a `Penalty` id) or `INVOICE`. The server posts a PAYMENT credit to the ledger, updates `paidCents` and statuses, issues a receipt (`RCT-YYYY-NNNNNN`) and sends a RECEIPT_ISSUED notification.
 
 Example: open items are a Rs. 3,000.00 penalty, October rent Rs. 100,000.00 and November rent Rs. 100,000.00. A Rs. 150,000.00 payment allocates 3,000.00 to the penalty, 100,000.00 to October and 47,000.00 to November.
+
+#### 4.5.1 Overpayment credit
+
+Credit is applied automatically. When any new invoice is created (monthly job or manual), the server applies unallocated credit from the lease's POSTED payments to it, oldest payment first, up to the invoice amount. Each use is a `PaymentAllocation` with `creditApplied: true` that reduces the payment's `unallocatedCents` and raises its `allocatedCents`, increases the invoice `paidCents` (so it can be PAID on creation) and sets `InvoiceDetail.creditAppliedCents`. No money moves on the ledger (the credit already sits inside the running balance), so one informational `CREDIT_APPLIED` ledger row (zero debit, zero credit) is written per invoice.
+
+#### 4.5.2 Payment reversal
+
+`POST /payments/{id}/reverse` (SA, AC, reason required, at least 5 characters). In one transaction: post a `REVERSAL` ledger debit for the full payment amount, take back every allocation of the payment (including credit it had applied to later invoices, which lowers those invoices' `paidCents` and re-derives their status) so the invoice and penalty balances come back, set `Payment.status` REVERSED with `reversedAt`, `reversedById`, `reversedByName` and `reverseReason`, set the receipt `status` REVERSED (the number is never reused, the PDF is stamped REVERSED), set `unallocatedCents` to 0 and write an audit entry with action `REVERSE`. A reversed payment is no longer a source of credit. Penalties are not back-filled for the days the invoice looked paid. `DEPOSIT_ADJUSTMENT` payments and already reversed payments return 409. Reversed allocations are hidden from `InvoiceDetail.allocations`.
 
 ### 4.6 Deposit settlement
 

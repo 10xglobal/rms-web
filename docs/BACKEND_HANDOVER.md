@@ -33,11 +33,11 @@ The frontend is complete and runs against an in-browser mock of the API. This do
 | ---- | ------ | ----- |
 | Frontend (`/frontend`): Next.js 15 mobile-first PWA, every role, all screens | Done | Dunith |
 | Typed API layer (`frontend/src/lib/api`): one service file per module, `types.ts` is the contract | Done | Dunith |
-| Mock backend (`frontend/src/mocks`): MSW handlers for all 123 endpoints, business rules engine, 12 month seed, unit tests | Done | Dunith |
+| Mock backend (`frontend/src/mocks`): MSW handlers for all 125 endpoints, business rules engine, 12 month seed, unit tests | Done | Dunith |
 | Contract docs: `docs/api-contract.md`, `docs/backend-notes.md` | Done, kept in sync by a test | Dunith |
 | Backend (`/backend`): API, database, jobs, documents, notifications, seed, deployment | Not started (placeholder README only) | Dasun |
 
-You own everything in `/backend`: the API (all 123 endpoints in section 3), PostgreSQL schema and migrations, the BullMQ worker and scheduled jobs, PDF and `.xlsx` generation, the notification service, file storage, the seed script, OpenAPI docs, tests, Docker Compose for local dev and the deployment runbooks listed in the proposal (section 15).
+You own everything in `/backend`: the API (all 125 endpoints in section 3), PostgreSQL schema and migrations, the BullMQ worker and scheduled jobs, PDF and `.xlsx` generation, the notification service, file storage, the seed script, OpenAPI docs, tests, Docker Compose for local dev and the deployment runbooks listed in the proposal (section 15).
 
 You do not edit `/frontend`. If the contract must change, see 1.4.
 
@@ -156,8 +156,8 @@ These are the documented mock limitations (`api-contract.md` section 5). Everyth
 | Data lives in memory and resets on page reload, uploads too | Persist everything in PostgreSQL and object storage |
 | Refresh accepts the previous bearer token, tokens never expire | Refresh from the HTTP-only cookie only, rotate it, access token lives 15 minutes. See 2.4 |
 | Any password of 4 or more characters works for demo users | Real password hashing and verification. Seed password `demo1234` |
+| Reset and invite links are not emailed: the demo tokens `demo-reset` and `demo-invite` always work | Real single use tokens (reset 1 hour, invite 7 days), emailed through the notification service. See 2.4 |
 | Nightly jobs are replayed over the seed, only penalty accrual runs on every request, invoice generation only on demand | Run all jobs on BullMQ schedules (section 5) |
-| Overpayment credit is recorded (`unallocatedCents`) but never applied to later invoices | Decision D3 in section 10 |
 | PDFs are one page plain text placeholders | Render real branded documents. See 6.2 |
 | Derived fields (`status`, `daysToExpiry`, unit and tenant current lease) are recomputed on every request | Store or compute them deliberately. See 5 (`sync-statuses`) and 8 |
 
@@ -207,7 +207,7 @@ export const fromCents = (cents: number): Prisma.Decimal => new Prisma.Decimal(c
 - "Today" for every business rule is the **Colombo calendar date**, never the server's UTC date. Use one clock helper (Luxon or date-fns-tz with `Asia/Colombo`) and inject it so tests and the seed can time travel.
 - Never do `new Date("2026-12-02")` and then local getters: that shifts dates. Read `@db.Date` values with UTC accessors or format them through the helper.
 - Sri Lanka has no daylight saving, so `+05:30` is always correct, but use the IANA zone in code.
-- Lists and the UI display dates as "02 Dec 2026". Documents and messages must too (the mock currently inserts ISO dates into message text, do not copy that).
+- Lists and the UI display dates as "02 Dec 2026". Documents and messages must too (the mock renders ISO dates as "02 Dec 2026" in template text, match that).
 
 ### 2.3 IDs and human numbers
 
@@ -243,7 +243,8 @@ POST /auth/logout -> 204, cookie cleared, refresh token revoked
 | Login errors | 401 `INVALID_CREDENTIALS` for a wrong email or password (same message for both), 403 `ACCOUNT_DISABLED` for a disabled user. Login and refresh are called with `anonymous: true`, so they never trigger the refresh-and-retry loop |
 | Login side effects | Update `lastLoginAt`, write an audit row (`LOGIN`). Logout writes `LOGOUT` |
 | Forgot password | `POST /auth/forgot-password` always returns 204, whether or not the email exists. Email a single-use, time limited token link |
-| Reset password | `POST /auth/reset-password {token, password}`, password at least 8 characters, 204. Revoke all refresh tokens afterwards. Note: the frontend has no reset page yet, see D7 |
+| Reset password | `POST /auth/reset-password {token, password}`, password at least 8 characters, 204. Revoke all refresh tokens afterwards. The token comes from the emailed link `/reset-password?token=...` (valid 1 hour, single use, 410 `TOKEN_INVALID` when expired or used). The page exists in the frontend (D7) |
+| Set password (invite) | `POST /auth/set-password {token, password}`, 204. Sent when an admin creates a user: the invite email links to `/set-password?token=...` (valid 7 days, single use, 410 `TOKEN_INVALID`). The new user cannot sign in until a password is set. Revoke nothing, there are no sessions yet |
 | Change password | `POST /auth/change-password {currentPassword, newPassword}`, new password at least 8 characters, 422 with `errors.currentPassword` when the current one is wrong. Write an audit row |
 | Hashing | Argon2id (or bcrypt). Rate limit login and forgot-password by IP and by email. Account lockout after repeated failures (D17) |
 | Frontend storage | The access token lives in memory plus `localStorage` (remember me) or `sessionStorage`. The refresh token is never visible to JavaScript |
@@ -347,7 +348,7 @@ Implementation notes:
 
 ## 3. API endpoints by module
 
-Base path `/api/v1`. 123 endpoints: 47 are P1, 52 are P2, 24 are P3. This is the same set as `docs/api-contract.md` section 2, with priorities added. Request and response names refer to `frontend/src/lib/api/types.ts`. Filter types extend `ListQuery` (`page`, `pageSize`, `search`, `sort`).
+Base path `/api/v1`. 125 endpoints: 47 are P1, 54 are P2, 24 are P3. This is the same set as `docs/api-contract.md` section 2, with priorities added. Request and response names refer to `frontend/src/lib/api/types.ts`. Filter types extend `ListQuery` (`page`, `pageSize`, `search`, `sort`).
 
 **Priority:** **P1** needed for the core flow (log in, set up property, units, tenants, leases, then invoice, payment, receipt, dashboard, tenant portal basics). **P2** automation and finance (penalties, rent revisions, notifications, maintenance, expenses, reports, user admin). **P3** inventory, inspections, settlements and admin extras.
 
@@ -362,7 +363,8 @@ Base path `/api/v1`. 123 endpoints: 47 are P1, 52 are P2, 24 are P3. This is the
 | POST | `/auth/logout` | ANY | none | 204 (clears the cookie) | P1 |
 | GET | `/auth/me` | ANY | none | `User` | P1 |
 | POST | `/auth/forgot-password` | PUBLIC | Body `ForgotPasswordRequest` | 204 (always, to avoid revealing which emails exist) | P2 |
-| POST | `/auth/reset-password` | PUBLIC | Body `ResetPasswordRequest` (password at least 8 characters) | 204 | P2 |
+| POST | `/auth/reset-password` | PUBLIC | Body `ResetPasswordRequest` (password at least 8 characters, token valid 1 hour, single use) | 204 (410 `TOKEN_INVALID` when expired or used) | P2 |
+| POST | `/auth/set-password` | PUBLIC | Body `SetPasswordRequest` (password at least 8 characters, invite token valid 7 days, single use) | 204 (410 `TOKEN_INVALID` when expired or used) | P2 |
 | POST | `/auth/change-password` | ANY | Body `ChangePasswordRequest` | 204 | P2 |
 
 ### 3.2 Users, roles, audit, settings
@@ -418,7 +420,7 @@ Base path `/api/v1`. 123 endpoints: 47 are P1, 52 are P2, 24 are P3. This is the
 | POST | `/leases` | SA,MG | Body `CreateLeaseRequest` (409 when the unit already has a live lease or is under maintenance) | `Lease` (201, status ACTIVE, unit becomes OCCUPIED, tenant ACTIVE) | P1 |
 | PATCH | `/leases/{id}` | SA,MG | Body `UpdateLeaseRequest` | `Lease` | P1 |
 | POST | `/leases/{id}/renew` | SA,MG | Body `RenewLeaseRequest` | `Lease` | P1 |
-| POST | `/leases/{id}/terminate` | SA,MG | Body `TerminateLeaseRequest` | `Lease` (status MOVE_OUT) | P1 |
+| POST | `/leases/{id}/terminate` | SA,MG | Body `TerminateLeaseRequest` | `Lease` (status MOVE_OUT, unit becomes MOVING_OUT) | P1 |
 | GET | `/leases/{id}/balance` | SA,MG,AC,TN | none | `LeaseBalance` | P1 |
 | GET | `/leases/{id}/outstanding-charges` | SA,MG,AC,TN | none | `OutstandingCharge[]` (unpaid penalties and invoice balances a payment can be applied to, in AUTO allocation order: penalties, rent, maintenance, then oldest first) | P1 |
 | GET | `/leases/{id}/ledger` | SA,MG,AC,TN | Query `LedgerFilters`: from, to (default sort `-createdAt`) | `Paginated<LedgerEntry>` | P1 |
@@ -444,6 +446,7 @@ Base path `/api/v1`. 123 endpoints: 47 are P1, 52 are P2, 24 are P3. This is the
 | GET | `/payments` | SA,MG,AC,TN | Query `PaymentFilters`: leaseId, tenantId, method, from, to (default sort `-paidAt`) | `Paginated<Payment>` | P1 |
 | GET | `/payments/{id}` | SA,MG,AC,TN | none | `PaymentDetail` | P1 |
 | POST | `/payments` | SA,AC | Body `CreatePaymentRequest` | `CreatePaymentResponse` (201: payment with allocations, plus receipt) | P1 |
+| POST | `/payments/{id}/reverse` | SA,AC | Body `ReversePaymentRequest` (reason at least 5 characters) | `PaymentDetail` (status REVERSED; 409 when already reversed or the method is `DEPOSIT_ADJUSTMENT`) | P2 |
 | GET | `/receipts` | SA,MG,AC,TN | Query `ReceiptFilters`: leaseId, tenantId, from, to | `Paginated<Receipt>` | P1 |
 | GET | `/receipts/{id}` | SA,MG,AC,TN | none | `Receipt` | P1 |
 | GET | `/receipts/{id}/pdf` | SA,MG,AC,TN | none | PDF | P1 |
@@ -518,7 +521,7 @@ Base path `/api/v1`. 123 endpoints: 47 are P1, 52 are P2, 24 are P3. This is the
 | ------ | ---- | ----- | ----- | ------ | - |
 | GET | `/notifications` | SA,MG,AC,MT,TN | Query `NotificationFilters`: channel, status, event, tenantId, unreadOnly, mine (staff: in app inbox of the caller). TN sees their own | `Paginated<Notification>` | P2 |
 | POST | `/notifications/read-all` | SA,MG,AC,MT,TN | Query mine | 204 | P2 |
-| POST | `/notifications/send` | SA,MG,AC | Body `SendNotificationRequest` (422 when no active template exists) | `Notification` (201) | P2 |
+| POST | `/notifications/send` | SA,MG,AC | Body `SendNotificationRequest` (422 when no active template exists or the tenant switched that channel off) | `Notification` (201) | P2 |
 | POST | `/notifications/{id}/read` | SA,MG,AC,MT,TN | none | `Notification` | P2 |
 | GET | `/notification-templates` | SA,MG,AC | none | `NotificationTemplate[]` | P2 |
 | PATCH | `/notification-templates/{id}` | SA,MG | Body `UpdateNotificationTemplateRequest` | `NotificationTemplate` | P2 |
@@ -584,7 +587,7 @@ Descriptions the UI shows (copy the style): `INV-2026-000123 Monthly rent 2026-1
 - **Trigger:** job `generate-invoices` (section 5) on `BillingSettings.billingDay` (default 25, range 1 to 28), or `POST /invoices/generate {period}` on demand (SA, AC). Both call the same service.
 - **Period:** the job creates **next month's** invoice (run on 25 Nov creates period `2026-12`). The on demand endpoint takes any `YYYY-MM`.
 - **Which leases:** status ACTIVE, MOVE_OUT or EXPIRED (the "live" statuses) that cover the period: `startDate <= last day of period` and, if `moveOutDate` is set, `moveOutDate >= first day of period`, else `endDate >= first day of period` (EXPIRED leases keep being billed until settled). DRAFT and CLOSED leases are never billed.
-- **Invoice fields:** `type RENT`, `period`, `description "Monthly rent 2026-12"`, `amountCents = lease.monthlyRentCents` (the rent now, not the rent at period start, see D1), `issueDate` = the day the job ran, `dueDate` = `period` + `-` + `dueDay` (zero padded, `dueDay` is 1 to 28), `sentAt` set because it is sent immediately.
+- **Invoice fields:** `type RENT`, `period`, `description "Monthly rent 2026-12"`, `amountCents` = the rent in effect on the invoice's `dueDate` (`lease.monthlyRentCents`, or the revised rent when the lease anniversary falls on or before the due date, see 4.2 and D1). Account credit is applied afterwards as a separate allocation (4.5). `issueDate` = the day the job ran, `dueDate` = `period` + `-` + `dueDay` (zero padded, `dueDay` is 1 to 28), `sentAt` set because it is sent immediately.
 - **Idempotent:** at most one non void RENT invoice per lease and period. Enforce with a partial unique index (section 8) and make the service skip existing ones. Response `{period, created, skipped}`. A voided invoice does not block regeneration.
 - **No proration:** a lease starting mid month is billed the full month (D4). A lease created after the billing day does not get its first month automatically: staff run `POST /invoices/generate` for that period (idempotent, only creates what is missing).
 - **Manual invoices:** `POST /invoices` (SA, AC) creates a DRAFT with `issueDate`, `dueDate` as given, no `sentAt`. `POST /invoices/{id}/send` sets `sentAt` (idempotent, a second call keeps the first timestamp) and moves DRAFT to SENT.
@@ -602,7 +605,7 @@ Descriptions the UI shows (copy the style): `INV-2026-000123 Monthly rent 2026-1
 
 `balanceCents = amount - paid` (0 when VOID). `paidCents` is the sum of allocations against the invoice. Today is the Colombo date. An invoice due today is not overdue until tomorrow.
 
-**Void:** `POST /invoices/{id}/void {reason}` (SA, AC). 409 if already void. 409 if any payment is allocated to it ("Reverse the payment allocations before voiding a paid invoice", see D15 for the missing reversal endpoint). Posts a `REVERSAL` credit for the unpaid amount and audits `VOID`.
+**Void:** `POST /invoices/{id}/void {reason}` (SA, AC). 409 if already void. 409 if any payment is allocated to it ("Reverse the payment allocations before voiding a paid invoice": reverse the payment first with `POST /payments/{id}/reverse`, 4.4). Posts a `REVERSAL` credit for the unpaid amount and audits `VOID`.
 
 **Worked example.** Lease rent Rs. 85,500.00 (`8550000`), `dueDay` 5. The job runs on 25 Nov 2026 and creates `INV-2026-000211`, period `2026-12`, issue 2026-11-25, due 2026-12-05, amount `8550000`, status SENT. On 6 Dec with nothing paid it is OVERDUE with balance `8550000`.
 
@@ -614,7 +617,7 @@ Descriptions the UI shows (copy the style): `INV-2026-000123 Monthly rent 2026-1
 - **Job:** `rent-revision` daily. For each ACTIVE lease while `nextRevisionDate <= today` **and** `nextRevisionDate <= endDate`: create a `RentRevision` with `effectiveDate = nextRevisionDate` (the anniversary, not today), update `lease.monthlyRentCents`, advance `nextRevisionDate` by 12 months, and notify. A `while` loop catches up if the job was down for days, each missed anniversary producing its own revision.
 - **Never revised:** a lease that ends before its anniversary, and any lease that is not ACTIVE (MOVE_OUT, EXPIRED, CLOSED, DRAFT).
 - **First anniversary:** `nextRevisionDate = startDate + 12 months` at lease creation.
-- **Effect on invoices:** the new rent applies to invoices **generated after** the revision runs. Invoices already issued keep their amount (D1 covers the one awkward case).
+- **Effect on invoices (D1, decided 2026-12-04):** the new rent applies from the **first invoice due on or after the anniversary**. The rent used for an invoice is the rent in effect on its `dueDate`. The monthly job runs on the 25th for the next month, so a lease whose anniversary is 1 to 5 Dec (due day 5) gets the December invoice, created on 25 Nov, at the NEW rent even though the daily revision job has not run yet. Implementation in the mock (`rentOnDate`): start from `lease.monthlyRentCents`, and while `nextRevisionDate <= dueDate` and `<= endDate` apply the increase and step 12 months, without persisting. The revision job later records the `RentRevision` and persists the rent as before, so nothing is raised twice. Invoices already issued keep their amount. Boundary: anniversary on the due date counts (new rent), anniversary the day after the due date does not (old rent). Unit tests: `frontend/src/mocks/__tests__/decisions.test.ts`.
 - **Notice:** each revision gets a PDF notice (`GET /rent-revisions/{id}/notice/pdf`, `RentRevision.noticeDocument` is a `FileRef` whose `url` points at that endpoint), `noticeSentAt` is set, and a `RENT_REVISION_NOTICE` EMAIL is sent with the PDF attached.
 - **Admin override:** `POST /leases/{id}/rent-revisions {effectiveDate, rateBps}` (SA, MG) creates a one off revision with a custom date and rate, applies it to `monthlyRentCents` and sends the notice. The mock does **not** advance `nextRevisionDate` here, so the regular anniversary revision still runs later. Keep that behaviour (the override is an extra step, not a reschedule) unless the client says otherwise.
 - **Audit:** admin override writes `CREATE RentRevision`. Job revisions have a null user.
@@ -627,10 +630,9 @@ The Rates and Rules screen edits `BillingSettings` (`GET|PUT /settings/billing`,
 | Field | Meaning | Default | Validation (mock) |
 | ----- | ------- | ------- | ----------------- |
 | `billingDay` | Day of month the invoice job runs | 25 | integer 1 to 28 |
-| `penaltyRateBps` | Daily penalty rate on the unpaid balance | 100 (1%) | integer 0 to 10000 |
-| `penaltyGraceDays` | Days after the due date before penalties start | 0 | integer 0 to 90 |
-| `penaltyCapPct` | Max total penalty per invoice as a % of the invoice amount, `null` for no cap | `null` | number 0 to 1000 or null |
-| `penaltyCompounding` | `true` adds unpaid penalties to the base | `false` (simple) | boolean |
+| `penaltyRateBps` | Daily penalty rate on the unpaid rent | 100 (1%) | integer 0 to 10000 |
+| `penaltyGraceDays` | Free days after the due date. With 5, day 5 is free and the first penalty is on day 6 | 5 | integer 0 to 90 |
+| `penaltyCapPct` | Max total penalty per invoice as a % of the invoice amount, `null` for no cap | 30 | number 0 to 1000 or null |
 | `rentIncreaseBps` | Default annual increase (4.2) | 1000 | integer 0 to 10000 |
 
 **Daily algorithm** (job `accrue-penalties`, date = today):
@@ -638,10 +640,10 @@ The Rates and Rules screen edits `BillingSettings` (`GET|PUT /settings/billing`,
 ```
 for each RENT invoice, status != VOID, lease status in (ACTIVE, MOVE_OUT, EXPIRED):
   balance = amount - paid                     skip if balance <= 0
-  skip if daysBetween(dueDate, today) <= graceDays          // first penalty is the day AFTER due date + grace
+  skip if daysBetween(dueDate, today) <= graceDays          // grace 5: day 5 free, first penalty on day 6
   skip if a penalty already exists for (invoice, today)     // idempotency key
-  own = non waived penalties of this invoice
-  base = balance + (compounding ? sum(unpaid of own) : 0)
+  own = ALL penalties of this invoice (waived ones included, they still use cap room)
+  base = balance                                            // unpaid RENT only, never penalties
   amount = roundDivide(base x rateBps, 10000)
   if capPct != null:
     cap = roundDivide(invoice.amount x capPct x 100, 10000)
@@ -652,13 +654,13 @@ for each RENT invoice, status != VOID, lease status in (ACTIVE, MOVE_OUT, EXPIRE
 ```
 
 - Only **RENT** invoices accrue penalties. Maintenance and manual invoices do not.
-- Simple by default: the base is the unpaid **invoice** balance only, penalties never charge penalties. Penalties are separate payable items and are **not** part of the invoice amount, so they never change an invoice's `amountCents` or status.
+- Decided 2026-12-04 (D2): simple only. There is no compounding setting. The base is the unpaid **rent** balance of the invoice, penalties never charge penalties. Penalties are separate payable items and are **not** part of the invoice amount, so they never change an invoice's `amountCents` or status.
 - The row stores `rateBps` and `overdueBaseCents` as a snapshot of what was used.
-- Waived penalties do not count toward the cap (so waiving frees cap room, mock behaviour).
+- Waived penalties **do** count toward the cap, so waiving never lets more penalty accrue than the cap allows.
 - Penalty status: `ACCRUED`, `PARTLY_PAID` (`0 < paid < amount`), `PAID`, `WAIVED`. Recompute after every allocation.
 - Idempotency: unique `(invoiceId, date)`. The mock does not back fill days the job missed, and neither should v1 (you cannot reconstruct historical balances cheaply). Retries on the same day are safe.
 
-**Worked example.** Invoice Rs. 100,000.00 (`10000000`) due 2026-12-05, grace 0, 1%, no cap. Penalties start 6 Dec at `100000` (Rs. 1,000.00) per day, so after ten days with no payment Rs. 10,000.00 (`1000000`) has accrued. If the tenant pays Rs. 40,000.00 on day 3 (after that day's run), the base drops to `6000000`: days 1 to 3 are `100000` each (Rs. 3,000.00), days 4 to 10 are `60000` each (Rs. 4,200.00), total Rs. 7,200.00 after ten days.
+**Worked example (defaults: grace 5, 1%, cap 30%).** Invoice Rs. 100,000.00 (`10000000`) due 2026-12-05. 10 Dec is day 5: no penalty. 11 Dec is day 6: the first penalty `100000` (Rs. 1,000.00). After day 10 (15 Dec) with no payment Rs. 5,000.00 (`500000`) has accrued. The cap of Rs. 30,000.00 (`3000000`) is reached on day 35 and nothing more accrues. If the tenant pays Rs. 42,000.00 after the run on day 7 (the Rs. 2,000.00 of penalties is cleared first, then Rs. 40,000.00 of rent), the base drops to `6000000` and day 8 charges `60000` (Rs. 600.00). Unit tests: `frontend/src/mocks/__tests__/decisions.test.ts` and `frontend/src/features/penalties/lib/__tests__/preview.test.ts`.
 
 **Waiver:** `POST /penalties/{id}/waive {reason}` (SA only). Reason required, **minimum 5 characters** (422 otherwise). 409 if already WAIVED or already PAID. The waived amount is the **unpaid** part (`amount - paid`), posted as a `WAIVER` ledger credit. Sets `waivedById`, `waiveReason`, `waivedAt`, status `WAIVED`, audit `WAIVE`. Waived penalties disappear from outstanding charges and from the lease balance.
 
@@ -682,20 +684,36 @@ for each RENT invoice, status != VOID, lease status in (ACTIVE, MOVE_OUT, EXPIRE
 
 Concurrency: take a row lock on the lease (2.9) so two simultaneous payments cannot both allocate to the same invoice.
 
-### 4.5 Overpayment credit
+**Reversal (D15, decided 2026-12-04).** `POST /payments/{id}/reverse {reason}` (SA, AC). Reason required, minimum 5 characters (422). 409 if the payment is already REVERSED or its method is `DEPOSIT_ADJUSTMENT` (settlements own those). In one transaction:
+
+1. Post a `REVERSAL` ledger **debit** for the full payment amount (description `Payment reversed (RCT-...): reason`), `sourceRef` the payment.
+2. Take back **every** allocation row of the payment, including the `creditApplied` rows it gave to later invoices (4.5): lower each invoice's `paidCents` or each penalty's `paidCents` and re-derive the status (a PAID invoice past its due date becomes OVERDUE). The balances the payment cleared come back.
+3. Set `Payment.status = REVERSED`, `reversedAt`, `reversedById`, `reversedByName`, `reverseReason`, and `unallocatedCents = 0` (a reversed payment is never a credit source).
+4. Set `Receipt.status = REVERSED`. The receipt number is never reused or deleted, and the receipt PDF is stamped REVERSED (the screen shows a REVERSED banner with who, when and why).
+5. Audit action `REVERSE` on `Payment` with the reason (new `AuditAction` value).
+
+Reversed allocations are hidden from `InvoiceDetail.allocations` and `creditAppliedCents`. Penalties are **not** back filled for the days the invoice looked paid (same rule as missed job days). Reversing does not touch invoice status of VOID invoices. The frontend shows "Reverse payment" on the receipt detail screen for SA and AC (the receipt is the payment detail screen, and payments list rows open it) and a Reversed badge on the payments list.
+
+### 4.5 Overpayment credit (D3, decided 2026-12-04: auto apply)
 
 - If a payment exceeds everything outstanding, the excess is `Payment.unallocatedCents`. Example: Rs. 150,000.00 against one Rs. 100,000.00 invoice allocates `10000000`, leaves `5000000` unallocated, and the ledger balance becomes `-5000000`.
 - `LeaseBalance.creditCents = max(0, -ledgerBalanceCents)` (the ledger balance is the single source). `ledgerBalanceCents` is the last ledger row's `balanceAfterCents` (0 when none).
-- **The mock never applies the credit to later invoices.** The credit sits on the account and the tenant screens show it. What the real backend should do is decision D3. Do not build an apply-credit feature before it is decided.
+- **Auto apply.** Whenever a new invoice is created (monthly job or `POST /invoices`), after the invoice and its ledger debit are written, apply credit to it: take the lease's POSTED payments with `unallocatedCents > 0`, oldest `paidAt` first (then id), and give the invoice `min(invoice amount remaining, payment.unallocatedCents)` from each until the invoice is covered or the credit runs out.
+- Each use is a `PaymentAllocation` against the **original payment** with `creditApplied = true` and a normal `targetLabel` (`Rent 2026-12`). It lowers the payment's `unallocatedCents` and raises its `allocatedCents`, raises the invoice's `paidCents` (so the invoice can be PAID the moment it is created) and is returned in `InvoiceDetail.allocations`.
+- **Ledger:** no money moves (the credit already sits inside the running balance), so write one informational row per invoice: type `CREDIT_APPLIED` (new `LedgerEntryType`), debit 0, credit 0, description `Credit applied to INV-...: Rs. x`, `sourceRef` the invoice. The balance after is unchanged.
+- **Invoice detail** returns `creditAppliedCents` (sum of its live `creditApplied` allocations, 0 when none) and the screen shows a "Credit applied" line above "Paid" (Paid shows the cash paid, `paidCents - creditAppliedCents`).
+- Credit goes to invoices only, never to penalties, and is applied once at creation (it is not retried later when the credit arrives after the invoice exists: a new payment allocates AUTO to open charges as usual).
+- Reversing the payment undoes the credit it gave (4.4). A reversed payment is never used as credit.
+- Unit tests: `frontend/src/mocks/__tests__/decisions.test.ts`.
 
 ### 4.6 Lease lifecycle and lease balance
 
 | Action | Rules |
 | ------ | ----- |
-| `POST /leases` | Two request flow on the frontend (lease, then agreement upload), see D23. Terminating does not change the unit status until settlement completes, see D24. 422 if `endDate <= startDate`. 409 if the unit already has a live lease or its status is MAINTENANCE. Creates status ACTIVE, sets `initialRentCents = monthlyRentCents`, `nextRevisionDate = startDate + 12 months`, unit to OCCUPIED, tenant to ACTIVE. Audit `CREATE`. `dueDay` 1 to 28 |
+| `POST /leases` | Two request flow on the frontend (lease, then agreement upload), see D23. 422 if `endDate <= startDate`. 409 if the unit already has a live lease or its status is MAINTENANCE. Creates status ACTIVE, sets `initialRentCents = monthlyRentCents`, `nextRevisionDate = startDate + 12 months`, unit to OCCUPIED, tenant to ACTIVE. Audit `CREATE`. `dueDay` 1 to 28 |
 | `PATCH /leases/{id}` | Only `endDate`, `dueDay`, `depositCents`, `rentIncreaseBps` (nullable). 422 if `endDate <= startDate` |
 | `POST /leases/{id}/renew` | Only ACTIVE or EXPIRED, else 409. `endDate` must be after the current end date (422). Sets status ACTIVE, optional new `monthlyRentCents` |
-| `POST /leases/{id}/terminate` | Only ACTIVE or EXPIRED, else 409. Sets MOVE_OUT and `moveOutDate`. `reason` required (min 2 chars), stored in the audit row |
+| `POST /leases/{id}/terminate` | Only ACTIVE or EXPIRED, else 409. Sets MOVE_OUT and `moveOutDate`, and sets the unit to **MOVING_OUT** (D24, decided 2026-12-04, new `UnitStatus` value). `reason` required (min 2 chars), stored in the audit row. Settlement completion sets the unit to VACANT |
 | Expiry | ACTIVE with `endDate < today` is reported EXPIRED. The `sync-statuses` job persists it |
 | Live statuses | ACTIVE, MOVE_OUT, EXPIRED. A unit may have at most one live lease (enforce with a partial unique index). `Unit.currentLeaseId` and `currentTenantName` come from the live lease |
 | Units | `PATCH /units/{id}` returns 409 when changing `status` of a unit with a live lease. `unitNo` is unique per property (409, case insensitive) |
@@ -781,7 +799,7 @@ deduction = (missing + damaged) x replacementCostCents
 | ---- | -------- | ----- |
 | Lease to MOVE_OUT | `POST /leases/{id}/terminate` | |
 | Move-out inspection completed, signed by both | inspections | |
-| Calculate | `POST /settlements/{leaseId}` (SA, MG) | Lease must be MOVE_OUT (409 otherwise). **Reject with 409 while the move-out inspection is SCHEDULED or IN_PROGRESS** (decided 2026-12-03, the mock does not enforce it yet but a settlement may only be calculated after the inspection is COMPLETED). Creates the DRAFT, or recalculates it in place while DRAFT or PENDING_APPROVAL. 409 once APPROVED or COMPLETED. Audit `SETTLE` |
+| Calculate | `POST /settlements/{leaseId}` (SA, MG) | Lease must be MOVE_OUT (409 otherwise). **Reject with 409 while the move-out inspection is missing, SCHEDULED or IN_PROGRESS** (decided 2026-12-03, enforced by the mock since 2026-12-04): a settlement may only be calculated once the inspection is COMPLETED or SIGNED. Creates the DRAFT, or recalculates it in place while DRAFT or PENDING_APPROVAL. 409 once APPROVED or COMPLETED. Audit `SETTLE` |
 | Sign | `POST /settlements/{id}/signatures` (SA, MG, TN) | Only while DRAFT or PENDING_APPROVAL (409 otherwise). 409 on a duplicate signer. When TENANT and MANAGER have both signed, DRAFT becomes PENDING_APPROVAL. Audit `SIGN` |
 | Approve | `POST /settlements/{id}/approve` (SA, MG) | 409 unless PENDING_APPROVAL. Sets APPROVED, `approvedById`, `approvedAt`. Audit `APPROVE` |
 | Complete | `POST /settlements/{id}/complete` (SA, MG, AC) | 409 unless APPROVED. **Completing twice must 409 and never post the deposit adjustment twice** |
@@ -791,7 +809,7 @@ deduction = (missing + damaged) x replacementCostCents
 1. If `damagesCents > 0`: ledger `ADJUSTMENT` debit of `damagesCents` ("Damage charges from move-out inspection").
 2. `totalOwed = outstandingRent + penalties + maintenance + damages`. `applied = min(deposit, totalOwed)`. If `applied > 0`: record a `DEPOSIT_ADJUSTMENT` payment of `applied` through the normal AUTO allocation (reference `Settlement <id>`), **no receipt**, no receipt notification. Because damage charges are not an invoice, the part of `applied` that covers damages shows as `unallocatedCents` on that payment. That is expected, ignore `unallocatedCents` for `DEPOSIT_ADJUSTMENT` rows when showing credit.
 3. If `refundCents > 0`: ledger `ADJUSTMENT` debit of `refundCents` ("Deposit refund paid to tenant").
-4. Set the settlement COMPLETED and `completedAt`, the lease CLOSED, the unit VACANT, the tenant FORMER.
+4. Set the settlement COMPLETED and `completedAt`, the lease CLOSED, the unit VACANT (it was MOVING_OUT since termination), the tenant FORMER.
 5. After commit enqueue `SETTLEMENT_STATEMENT` EMAIL with the statement PDF (`refund` = absolute amount formatted, `outcome` = `refund` or `balance due`).
 
 The UI calls approve then complete as one action for SA and MG (D25 asks whether to merge them). If complete fails the settlement stays APPROVED and the UI offers Complete on its own (SA, MG, AC). Keep both calls separate and individually safe.
@@ -841,7 +859,7 @@ All reports use the same definitions so the dashboard, the income report and the
 | Income and expense (`month` required `YYYY-MM`) | `IncomeExpenseReport`: income by rent, maintenance, penalties, expenses by category, net |
 | Profit and loss (`year` required, 2000 to 2100) | 12 `ProfitLossMonth` rows, year totals, year expenses by category |
 | Arrears (as of today) | Per live lease, unpaid non void non PENALTY invoice balances bucketed by days past due: `currentCents` (not yet due), `days1to30Cents`, `days31to60Cents`, `days61PlusCents`, plus unpaid `penaltiesCents`. Only leases with a total above 0, largest first |
-| Occupancy (as of today) | Totals by status, `byBlock` (block = unit number before the dash), `vacant` (VACANT and MAINTENANCE units, vacant first then by `unitNo`), `potentialRentLostCents` = sum of `baseRentCents` of those, 12 month `trend` (current month uses live counts, earlier months count units with a non DRAFT lease that started by month end and was ACTIVE or ended on or after month end) |
+| Occupancy (as of today) | MOVING_OUT units count as occupied (a tenant is still in and paying rent). Totals by status, `byBlock` (block = unit number before the dash), `vacant` (VACANT and MAINTENANCE units, vacant first then by `unitNo`), `potentialRentLostCents` = sum of `baseRentCents` of those, 12 month `trend` (current month uses live counts, earlier months count units with a non DRAFT lease that started by month end and was ACTIVE or ended on or after month end) |
 
 Validation: missing `leaseId` is 422 (`leaseId: ["Required"]`), a bad month is 422 (`month: ["Use the format YYYY-MM"]`), a bad year is 422, `format` other than `json`, `pdf`, `xlsx` is 422. TN may only read their own lease statement (403 otherwise). Reports are SA, MG, AC only. Performance target: reports under 10 seconds, common pages under 2 seconds.
 
@@ -979,10 +997,10 @@ Status lifecycle: `QUEUED` (row created when enqueued) to `SENT` (provider accep
 | `outcome` | `refund` or `balance due` | settlement statement |
 | `refund` | Absolute settlement amount, formatted | settlement statement |
 
-`NotificationTemplate.variables` lists the snake_case names found in the subject and body. Format dates for humans ("02 Dec 2026"), the mock currently inserts ISO dates.
+`NotificationTemplate.variables` lists the snake_case names found in the subject and body. Format every date placeholder for humans ("02 Dec 2026"), never ISO. The mock does this for any value that looks like `YYYY-MM-DD`, and previews and manual sends use the same renderer. Periods such as `2026-12` stay as they are.
 
 - **Preview:** `POST /notification-templates/{id}/preview` takes the **unsaved** `{subject?, body?}` and returns `{subject, body}` rendered with sample data taken from an active tenant (their name, unit, open invoice, lease end), so the editor shows a live preview. `PATCH` stores `subject`, `body`, `active` and `updatedAt`, audits `UPDATE`.
-- `POST /notifications/send` (SA, MG, AC): `{tenantId, channel, event, body?}`. 422 `errors.event` when no active template exists for that event and channel and no `body` override. Uses the tenant's current data for placeholders. The mock bypasses channel preferences on a manual send (D10).
+- `POST /notifications/send` (SA, MG, AC): `{tenantId, channel, event, body?}`. 422 `errors.event` when no active template exists for that event and channel and no `body` override. Uses the tenant's current data for placeholders. A manual send respects the tenant's channel preferences (D10, decided): if the tenant switched the channel off, respond 422 with `errors.channel`.
 
 ### 7.3 Events and reminder schedule
 
@@ -1033,7 +1051,7 @@ Lease expiry: ACTIVE leases only. When `endDate - today` equals exactly 90, 60 o
 
 Derived from `types.ts`. Read it as an outline, not a finished schema: several fields share a line here for brevity, put one field per line in the real file (Prisma requires it) and add the relations and `@relation` names it needs. Conventions: UUID ids, money `Decimal @db.Decimal(12, 2)` converted with `toCents` and `fromCents` (2.1), rates `Int` bps, dates `@db.Date`, timestamps `DateTime` (timestamptz), JSON for audit before and after.
 
-**Enums:** one Prisma enum per exported list in `types.ts` with identical names and spelling: `Role` (ROLES), `UserStatus`, `UnitStatus`, `UnitType`, `TenantStatus`, `IdType`, `LeaseStatus`, `InvoiceType`, `InvoiceStatus`, `PaymentMethod`, `AllocationTarget`, `LedgerEntryType`, `PenaltyStatus`, `MaintenanceStatus`, `MaintenancePriority`, `CostLineType`, `InventoryCategory`, `ItemCondition`, `InspectionType`, `InspectionStatus`, `SignerType`, `SignatureSubject`, `SettlementStatus`, `NotificationChannel`, `NotificationStatus`, `NotificationEvent`, `AuditAction`.
+**Enums:** one Prisma enum per exported list in `types.ts` with identical names and spelling: `Role` (ROLES), `UserStatus`, `UnitStatus` (VACANT, OCCUPIED, MOVING_OUT, MAINTENANCE), `UnitType`, `TenantStatus`, `IdType`, `LeaseStatus`, `InvoiceType`, `InvoiceStatus`, `PaymentMethod`, `AllocationTarget`, `PaymentStatus`, `ReceiptStatus`, `LedgerEntryType` (adds CREDIT_APPLIED), `PenaltyStatus`, `MaintenanceStatus`, `MaintenancePriority`, `CostLineType`, `InventoryCategory`, `ItemCondition`, `InspectionType`, `InspectionStatus`, `SignerType`, `SignatureSubject`, `SettlementStatus`, `NotificationChannel`, `NotificationStatus`, `NotificationEvent`, `AuditAction` (adds REVERSE).
 
 ```prisma
 generator client { provider = "prisma-client-js" }
@@ -1066,8 +1084,9 @@ model RefreshToken {
   createdAt  DateTime  @default(now())
   @@index([userId])
 }
-model PasswordResetToken {
-  id String @id @default(uuid())  userId String  tokenHash String @unique
+model PasswordResetToken {                   // reset links (1 hour) and invite links (7 days)
+  id String @id @default(uuid())  userId String  kind String           // "RESET" or "INVITE"
+  tokenHash String @unique
   expiresAt DateTime  usedAt DateTime?  createdAt DateTime @default(now())
 }
 model RoleRecord {                           // GET /roles
@@ -1089,7 +1108,7 @@ model AuditLog {                             // append only, no update or delete
 model BillingSettings {
   id Int @id @default(1)
   billingDay Int  penaltyRateBps Int  penaltyGraceDays Int
-  penaltyCapPct Int?  penaltyCompounding Boolean  rentIncreaseBps Int
+  penaltyCapPct Int?  rentIncreaseBps Int
 }
 model ReminderSchedule {
   id Int @id @default(1)
@@ -1182,6 +1201,8 @@ model Payment {
   id String @id @default(uuid())  leaseId String
   amount Decimal @db.Decimal(12, 2)  method PaymentMethod  reference String?
   paidAt DateTime  recordedById String  unallocated Decimal @db.Decimal(12, 2)
+  status PaymentStatus @default(POSTED)         // POSTED or REVERSED
+  reversedAt DateTime?  reversedById String?  reverseReason String?
   allocations PaymentAllocation[]  receipt Receipt?
   @@index([leaseId, paidAt]) @@index([paidAt])
 }
@@ -1189,11 +1210,13 @@ model PaymentAllocation {
   id String @id @default(uuid())  paymentId String  payment Payment @relation(fields: [paymentId], references: [id])
   targetType AllocationTarget  invoiceId String?  penaltyId String?  targetLabel String
   amount Decimal @db.Decimal(12, 2)
+  creditApplied Boolean @default(false)         // true: earlier account credit applied to a new invoice (4.5)
   @@index([invoiceId]) @@index([penaltyId])
 }
 model Receipt {
   id String @id @default(uuid())  number String @unique  paymentId String @unique  payment Payment @relation(fields: [paymentId], references: [id])
   issuedAt DateTime
+  status ReceiptStatus @default(ISSUED)         // ISSUED or REVERSED, the number is never reused
 }
 model LedgerEntry {                              // append only
   id String @id @default(uuid())  seq BigInt @default(autoincrement())
@@ -1341,7 +1364,7 @@ All users ACTIVE, `lastLoginAt` within the last few days, `createdAt` 10 to 18 m
 | Item | Seed |
 | ---- | ---- |
 | Property | Lakeview Residencies, 48/2 Kotte Road, Rajagiriya, Sri Jayawardenepura Kotte, district Colombo, phone +94 11 288 0044, `office@lakeview-residencies.lk`, no logo. Bank: Commercial Bank of Ceylon, account name "Lakeview Residencies (Pvt) Ltd", number 8001234567, branch Colombo 07 |
-| `BillingSettings` | `billingDay 25`, `penaltyRateBps 100`, `penaltyGraceDays 0`, `penaltyCapPct null`, `penaltyCompounding false`, `rentIncreaseBps 1000` |
+| `BillingSettings` | `billingDay 25`, `penaltyRateBps 100`, `penaltyGraceDays 5`, `penaltyCapPct 30`, `rentIncreaseBps 1000` |
 | `ReminderSchedule` | `daysBeforeDue 3`, `onDueDate true`, `overdueEveryDays 0`, `expiry90 true`, `expiry60 true`, `expiry30 true` |
 | Expense categories | Common Area Maintenance (recurring default true), Taxes (false), Salaries (true), Utilities (true), Security (true), Cleaning (true), Repairs (false), Other (false) |
 | Notification templates | 13 active templates, copy `TEMPLATE_DEFS` in `frontend/src/mocks/seed/catalog.ts` verbatim (bodies included): PAYMENT_REMINDER SMS and WHATSAPP, PAYMENT_DUE_TODAY SMS, OVERDUE_NOTICE EMAIL and SMS, RENT_REVISION_NOTICE EMAIL, LEASE_EXPIRY_90, 60 and 30 EMAIL, RECEIPT_ISSUED EMAIL, MONTHLY_STATEMENT EMAIL, MAINTENANCE_UPDATE SMS, SETTLEMENT_STATEMENT EMAIL. Add IN_APP templates if D9 says so |
@@ -1369,7 +1392,7 @@ Seeded role permissions (`ROLE_DEFS` in `catalog.ts`):
 | 4 | THREE_BED | 3 | 1,240 | 175,000 |
 
   `baseRentCents = (base + (floor - 1) x 2,500) x 100`.
-- **Status at seed time:** 29 OCCUPIED, 8 VACANT, 3 MAINTENANCE (A-502, B-104, B-504). The three MAINTENANCE units each have a large refurbishment job (bathroom refurbishment, water seepage repair and repaint, rewiring and AC replacement).
+- **Status at seed time:** 26 OCCUPIED, 3 MOVING_OUT (A-103, A-304, B-303, the leases in MOVE_OUT), 8 VACANT, 3 MAINTENANCE (A-502, B-104, B-504). The three MAINTENANCE units each have a large refurbishment job (bathroom refurbishment, water seepage repair and repaint, rewiring and AC replacement).
 - **Inventory** per unit (13 to 16 items, 590 in total): Main door key x3, Mailbox key x1, Ceiling fan (beds + 1), LED light fittings (4 + 2 x beds), Curtain rods and rings (beds + 1), Kitchen sink with tap, Bathroom set (2 if two or more bedrooms else 1), Water heater (geyser), Refrigerator, Gas cooker with regulator, Air conditioner (split) x beds, Bed with mattress x beds, Wardrobe x beds, plus Sofa set (3+1+1) for non studios and Dining table with chairs and Washing machine for two or more bedrooms. Replacement costs in Rs.: key 1,500, mailbox key 500, fan 14,000, LED 2,500, curtain rods 6,000, sink 28,000, bathroom set 85,000, geyser 45,000, fridge 120,000, cooker 38,000, AC 165,000, bed 95,000, wardrobe 70,000, sofa 150,000, dining 110,000, washing machine 95,000. Conditions NEW 25%, GOOD 55%, FAIR 15%, POOR 5%, with a remark on FAIR and POOR items. Categories: KEY, FIXTURE, FITTING, APPLIANCE, FURNITURE.
 
 ### 9.4 Tenants, leases, history
@@ -1418,10 +1441,10 @@ Seeded role permissions (`ROLE_DEFS` in `catalog.ts`):
 
 | Data | Count and shape |
 | ---- | --------------- |
-| Rent invoices | about 294: 267 PAID, 10 OVERDUE, 17 SENT, plus 4 PAID maintenance invoices. 12 or more distinct periods |
+| Rent invoices | about 294: 268 PAID, 9 OVERDUE, 17 SENT, plus 4 PAID maintenance invoices. 12 or more distinct periods |
 | Payments and receipts | about 269 payments, 267 receipts (the 2 completed settlements add DEPOSIT_ADJUSTMENT payments without receipts) |
-| Penalties | about 1,356 rows: 1,184 PAID, 170 ACCRUED, 2 WAIVED (waived with a reason by the admin) |
-| Ledger | about 1,928 rows, balances consistent with invoices, payments, penalties |
+| Penalties | about 762 rows with the default grace 5 and cap 30%: 642 PAID, 118 ACCRUED, 2 WAIVED (waived with a reason by the admin) |
+| Ledger | about 1,334 rows, balances consistent with invoices, payments, penalties |
 | Maintenance jobs | 29: 21 COMPLETED, 3 IN_PROGRESS, 1 APPROVED, 3 REQUESTED, 1 CANCELLED. 20 routine jobs from 10 templates (leaking tap, AC not cooling, water heater, blocked drain, electrical short, door lock, repaint, ceiling fan, intercom, gas regulator), 4 chargeable tenant damage jobs that were invoiced (broken mirror, wardrobe door, drain misuse, cooker glass top), tenant raised requests, 3 refurbishment jobs on the MAINTENANCE units. Each completed job has a labour line and a material line |
 | Expenses | about 81: each month Salaries (Rs. 385,000 over 6 months ago, 410,000 since), Security 210,000, Cleaning 95,000, Utilities 152,000 to 191,000, Common Area Maintenance 48,000 to 60,000, all `recurring true` and sometimes with a receipt file, plus Taxes (Rs. 240,000 quarterly rates on the 15th of Mar, Jun, Sep and Dec, not recurring), Other (one annual building insurance premium of Rs. 480,000 about 8 months ago), plus "Repairs" expenses from non chargeable completed jobs |
 | Inspections | 17: move-in for tenants 0, 1, 3, 7, 10, 12, 15, 18, 22, 25, 29, 30 (completed and signed, except tenant 0), move-outs for 29, 30, 22, 8 and 25 with damaged or missing items (wardrobe, curtain rods, fridge seal, keys, AC) and sample photos |
@@ -1429,7 +1452,7 @@ Seeded role permissions (`ROLE_DEFS` in `catalog.ts`):
 | Notifications | about 318 delivered rows from the last 75 days, produced by the same reminder, receipt and revision logic, plus in-app alerts for each demo login (staff and both tenants, tenant ones carry `tenantId` and `userId`) |
 | Audit log | a few dozen rows (logins, waivers, approvals) |
 
-Expected dashboard at seed: 40 units, 29 occupied (73%), 8 vacant, 3 under maintenance, a few overdue tenants, leases expiring within 30, 60 and 90 days, open maintenance jobs, 12 months of charts.
+Expected dashboard at seed: 40 units, 29 occupied including 3 moving out (73%), 8 vacant, 3 under maintenance, a few overdue tenants, leases expiring within 30, 60 and 90 days, open maintenance jobs, 12 months of charts.
 
 Exact random values need not match the mock (its generator is a seeded PRNG with seed 20261202, you cannot reproduce it bit for bit). **Identities, structure, relationships and the rules above must match.** The Playwright smoke tests depend on: the 8 logins, password `demo1234`, tenant 1's name and a non zero rent line, unit A-304 under "Moving out" with a DRAFT settlement signed by the manager only, and the Record Payment flow finding a lease with a "Unit ... rent" outstanding item.
 
@@ -1437,25 +1460,25 @@ Exact random values need not match the mock (its generator is a seeded PRNG with
 
 ## 10. Decisions still needed
 
-Use these defaults until the named person answers, then record the outcome in `docs/backend-notes.md`. "Who decides" is the person who owns the answer, not who types the code.
+Rows marked **DECIDED by Dunith** are settled, build exactly what the row says (the frontend and mocks already do). For the rest, use the recommended default until the named person answers, then record the outcome in `docs/backend-notes.md`. "Who decides" is the person who owns the answer, not who types the code.
 
 | ID | Question | Options | Recommended | Who decides |
 | -- | -------- | ------- | ----------- | ----------- |
-| D1 | After an anniversary, which invoice is the first at the new rent? The mock applies the new rent to invoices generated after the revision runs, so a Dec 1 anniversary leaves the December invoice (issued 25 Nov) at the old rent | A: invoices generated after the revision (mock). B: any invoice for a period starting on or after `effectiveDate`, looked up from rent history | A for v1 (matches mock and tests), ask the client if December at the old rent is acceptable | Client, via Dunith |
-| D2 | [FE notes] Penalty rules: simple or compounding, grace days, cap (open in proposal 14.2) | Simple or compounding. Grace 0 or more days. Cap or none | Simple, grace 0, no cap, all three already configurable in `BillingSettings` | Client |
-| D3 | [FE notes] What happens to overpayment credit | A: stays as account credit, staff handle it manually (mock). B: auto apply to the next invoices when they are issued (new allocation rows against the original payment, `unallocatedCents` shrinks). C: refund only | B, because an unapplied credit makes a prepaying tenant go overdue and accrue penalties. Needs no new endpoint. Build only after the client confirms | Client (accountant), Dunith |
+| D1 | After an anniversary, which invoice is the first at the new rent? The mock applies the new rent to invoices generated after the revision runs, so a Dec 1 anniversary leaves the December invoice (issued 25 Nov) at the old rent | A: invoices generated after the revision (mock). B: any invoice for a period starting on or after `effectiveDate`, looked up from rent history | **DECIDED by Dunith, 2026-12-04:** option B in effect. The new rent applies from the FIRST invoice due on or after the anniversary (rent in effect on the invoice `dueDate`). A December anniversary on or before the due date means the December invoice, created 25 Nov, is already at the new rent. Details in 4.2. Mock fixed, unit tests added | Dunith (decided) |
+| D2 | [FE notes] Penalty rules: simple or compounding, grace days, cap (open in proposal 14.2) | Simple or compounding. Grace 0 or more days. Cap or none | **DECIDED by Dunith, 2026-12-04:** grace 5 days (day 5 free, first penalty day 6), 1% per day, simple only (never on penalties, unpaid rent only, no compounding setting), cap 30% of the invoice amount per invoice. Seeded as the `BillingSettings` defaults, still editable in Rates and Rules. Details in 4.3 | Dunith (decided) |
+| D3 | [FE notes] What happens to overpayment credit | A: stays as account credit, staff handle it manually (mock). B: auto apply to the next invoices when they are issued (new allocation rows against the original payment, `unallocatedCents` shrinks). C: refund only | **DECIDED by Dunith, 2026-12-04:** option B, auto apply. Credit is applied to the next invoice when it is generated, oldest payment first, shown as a "Credit applied" line on the invoice and a `CREDIT_APPLIED` ledger row. Details in 4.5 | Dunith (decided) |
 | D4 | First and last month: prorate by days, or bill the full month? And who creates the first invoice for a lease started after the billing day | A: no proration, full month, staff run `POST /invoices/generate` (mock). B: daily proration. C: auto create the first invoice on lease creation | A for v1, as the contract has no proration fields | Client |
 | D5 | 403 or 404 when a tenant requests another tenant's record | 403 (contract and frontend). 404 (hides existence) | 403, ids are unguessable UUIDs | Dunith and Dasun |
 | D6 | Do `RoleRecord.permissions` drive enforcement? | A: static role guards per endpoint from the matrix, permissions are informational. B: guards read the permission strings | A for v1, keep permissions editable and seeded. Move to B only if the client needs custom roles | Dasun and Dunith |
-| D7 | How does a new user get a password? `CreateUserRequest` has no password, and the frontend has no reset page (only `/forgot-password`) | A: email an invite with a single-use set-password link. B: generate a temp password shown once | A, reusing the reset-password token. Dunith adds a `/reset-password` page (the service method already exists) | Dunith and Dasun |
+| D7 | How does a new user get a password? `CreateUserRequest` has no password, and the frontend has no reset page (only `/forgot-password`) | A: email an invite with a single-use set-password link. B: generate a temp password shown once | **DECIDED by Dunith, 2026-12-04:** option A. An admin creating a user triggers an invite email with a single use set password link (`POST /auth/set-password`, 7 days). The frontend has `/reset-password` (forgot password link) and `/set-password` (invite link). New endpoint in 2.4 and 3.1 | Dunith (decided) |
 | D8 | Is a `DEPOSIT_ADJUSTMENT` cash? The mock counts it in the income report but not in dashboard collections | Include in income. Exclude everywhere | Exclude everywhere, income and collections are cash received only | Client (accountant) |
 | D9 | Which events create IN_APP alerts, for tenants and for staff? No in-app templates are seeded and staff alerts are mock data only | Tenant: mirror each tenant event. Staff: new maintenance request, job assigned, payment recorded, lease expiring, job failure | Seed IN_APP templates for every tenant event. Staff alerts: new tenant maintenance request (managers), job assigned (that technician), failed scheduled job (super admins). Nothing else in v1 | Dunith |
-| D10 | Does a manual `POST /notifications/send` bypass the tenant's channel preferences? The mock does | Bypass. Respect the preference | Respect it and return 422 explaining the tenant turned the channel off, unless the event is `OVERDUE_NOTICE` or `SETTLEMENT_STATEMENT` | Dunith |
+| D10 | Does a manual `POST /notifications/send` bypass the tenant's channel preferences? The mock does | Bypass. Respect the preference | **DECIDED by Dunith, 2026-12-04:** manual sends respect the tenant's channel preferences. 422 `errors.channel` when the channel is switched off. In app is always allowed. No exceptions for event type (the earlier suggested exception for `OVERDUE_NOTICE` and `SETTLEMENT_STATEMENT` is dropped) | Dunith (decided) |
 | D11 | Email, SMS and WhatsApp providers (open in proposal 14.2) | SES or Resend. Dialog, Notify.lk or Twilio. Meta WhatsApp Cloud | Build a provider interface plus a log driver first, then add real providers once the client has accounts. Resend for email in development | Client |
 | D12 | Object storage and file URLs | S3, R2, local disk. Signed URLs on the API or provider presigned URLs | R2 or S3 in production, MinIO in Docker Compose for dev. Signed URLs served by the API (6.1) so the URL stays on one origin and can be revoked | Dasun |
 | D13 | Id format | UUID v4, UUID v7, cuid | UUID (`@default(uuid())`), opaque to the frontend | Dasun |
 | D14 | Money column type | `NUMERIC(12,2)` as approved in the proposal. Integer cents | `NUMERIC(12,2)` with `toCents` and `fromCents` in one place. Max Rs. 10 billion, plenty | Dasun |
-| D15 | Payment corrections: the contract has no way to reverse a mistaken payment, yet voiding a paid invoice tells staff to reverse allocations first | A: add `POST /payments/{id}/reverse` (SA, AC): reversing ledger entry, allocations undone, receipt marked void, audit. B: no endpoint in v1, fix with adjustments in the database | A, as a P2 contract change (types, contract doc, backend-notes, frontend button) | Dunith, client |
+| D15 | Payment corrections: the contract has no way to reverse a mistaken payment, yet voiding a paid invoice tells staff to reverse allocations first | A: add `POST /payments/{id}/reverse` (SA, AC): reversing ledger entry, allocations undone, receipt marked void, audit. B: no endpoint in v1, fix with adjustments in the database | **DECIDED by Dunith, 2026-12-04:** option A. `POST /payments/{id}/reverse` (SA, AC, reason required): reversing ledger entry, allocations undone, invoice balances restored, receipt voided and shown as REVERSED, audit action `REVERSE`. Details in 4.4 | Dunith (decided) |
 | D16 | Are on-screen signatures enough legally (open in proposal 14.2) | Drawn signature plus metadata. Add a certified e-signature later | Store PNG, name, time, IP, user agent and an image hash. Client confirms with legal | Client |
 | D17 | Login lockout and 2FA (proposal section 10) | Lockout after N failures, optional TOTP | Rate limit plus lockout after 5 failures for 15 minutes (429 `TOO_MANY_ATTEMPTS`), no 2FA in v1 | Dasun, client |
 | D18 | A voided maintenance invoice: can the job be invoiced again? The mock keeps `invoiceId` set and costs locked forever | Keep locked. Clear `invoiceId` and unlock costs on void | Clear it, so staff can correct and re-invoice | Dunith |
@@ -1464,7 +1487,7 @@ Use these defaults until the named person answers, then record the outcome in `d
 | D21 | Hosting and deployment target (open in proposal 14.2) | AWS, DigitalOcean, Coolify VPS | Whatever the client's account allows, containerised either way | Client |
 | D22 | Missed scheduled runs | No back fill (mock). Back fill missed penalty days from payment history | No back fill of penalties. `generate-invoices` self heals (section 5) | Dasun, client |
 | D23 | [FE notes] Lease creation is two requests (`POST /leases` then `POST /leases/{id}/agreements`). If the upload fails the lease exists with no agreement | Keep two calls. Add a `hasAgreement` flag or "missing agreement" list. Combined multipart endpoint | Keep two calls for v1 and return a `hasAgreement` boolean on `Lease` as a small contract change so the UI can flag it | Sajjad or client, Dunith |
-| D24 | [FE notes] Does terminating a lease update the unit status? The notes say yes, the mock leaves the unit OCCUPIED until the settlement completes (then VACANT) | Unit stays OCCUPIED until settlement completes. Unit shows a move-out state at terminate | Keep OCCUPIED until settlement completion (`UnitStatus` has no move-out value, and occupancy counts depend on it) | Dunith |
+| D24 | [FE notes] Does terminating a lease update the unit status? The notes say yes, the mock leaves the unit OCCUPIED until the settlement completes (then VACANT) | Unit stays OCCUPIED until settlement completes. Unit shows a move-out state at terminate | **DECIDED by Dunith, 2026-12-04:** terminating a lease sets the unit to `MOVING_OUT` (new `UnitStatus` value), settlement completion sets it to VACANT. MOVING_OUT counts as occupied in occupancy figures. Details in 4.6 | Dunith (decided) |
 | D25 | [FE notes] Settlement approve and complete are two calls, the UI retries Complete if it fails. Should there be one transactional call | Keep two idempotent-safe calls. One `approve` that also completes | Keep two calls (current contract, UI already handles failure), make each safe to retry, completing twice is 409 | Sajjad or Dunith |
 | D26 | [FE notes] Tenants pay offline and "see bank details and a payment reference". The contract has bank details but no reference | Reference is the unit number. The invoice number. A per tenant code | Unit number plus tenant name as the reference (no new field). Staff record the payment, matching is manual | Client (accountant) |
 | D27 | [FE notes] Recurring expenses rule proposed by the frontend (1st of month, copy the latest recurring expense per category and vendor, setting the latest copy to non recurring ends the series). Confirm or replace | Confirm as in 4.8. Replace with a separate recurring template table | Confirm as built. It is in the contract and the mock | Sajjad or client |
@@ -1484,7 +1507,8 @@ Update the Status column as you go (`Not started`, `In progress`, `Done`, `Integ
 | POST `/auth/logout` | User menu (all pages) | P1 | Not started |
 | GET `/auth/me` | App load (all pages) | P1 | Not started |
 | POST `/auth/forgot-password` | /forgot-password | P2 | Not started |
-| POST `/auth/reset-password` | No screen yet (reset link page not built) | P2 | Not started |
+| POST `/auth/reset-password` | /reset-password | P2 | Not started |
+| POST `/auth/set-password` | /set-password (invite link) | P2 | Not started |
 | POST `/auth/change-password` | /profile | P2 | Not started |
 | GET `/users` | /settings/users | P2 | Not started |
 | GET `/users/{id}` | /settings/users | P2 | Not started |
@@ -1541,6 +1565,7 @@ Update the Status column as you go (`Not started`, `In progress`, `Done`, `Integ
 | GET `/payments` | /billing/payments | P1 | Not started |
 | GET `/payments/{id}` | /billing/payments | P1 | Not started |
 | POST `/payments` | /billing/payments | P1 | Not started |
+| POST `/payments/{id}/reverse` | /billing/receipts/[id] (Reverse payment) | P2 | Not started |
 | GET `/receipts` | /billing/receipts, /billing/receipts/[id] | P1 | Not started |
 | GET `/receipts/{id}` | /billing/receipts, /billing/receipts/[id] | P1 | Not started |
 | GET `/receipts/{id}/pdf` | /billing/receipts, /billing/receipts/[id] | P1 | Not started |

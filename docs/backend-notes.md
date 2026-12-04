@@ -118,3 +118,52 @@ Running list of API contract changes and backend decisions for Dasun. The contra
 - Where: mocks/seed/build.ts
 - Change: added the demo login `tenant2@rms.lk` (any password of 4 or more characters). Their lease is a DELINQUENT profile with overdue invoices and accrued penalties, and it is moving out, with a move out inspection signed by both sides and a DRAFT deposit settlement signed only by the manager, so it waits on the tenant signature.
 - Backend action: none. Useful as a staging fixture for the due state of the tenant portal.
+
+### 2026-12-04: payment reversal
+
+- Type: new endpoint, new fields
+- Where: `POST /payments/{id}/reverse`, `ReversePaymentRequest`, `Payment.status` and `reversedAt`, `reversedById`, `reversedByName`, `reverseReason`, `Receipt.status`, `PaymentStatus`, `ReceiptStatus`, audit action `REVERSE` (types.ts, services/payments.ts, mocks/domain/engine.ts `reversePayment`, mocks/server/handlers/billing.ts, api-contract.md sections 2.6 and 4.5.2, features/billing receipt detail and reverse dialog)
+- Change: decided by Dunith (D15). SA and AC reverse a payment with a reason of at least 5 characters. Posts a REVERSAL ledger debit for the full amount, undoes every allocation (including credit it applied to later invoices) so invoice and penalty balances come back, sets the payment and its receipt to REVERSED (receipt stamped REVERSED, number kept), writes an audit row. 409 when already reversed or the method is `DEPOSIT_ADJUSTMENT`. Reversed allocations are hidden from `InvoiceDetail.allocations`.
+- Backend action: implement in one transaction with the lease row lock, add the status columns and the `REVERSE` audit value, stamp the receipt PDF, hide reversed allocations on invoice detail. Do not back fill penalties.
+
+### 2026-12-04: overpayment credit is applied automatically
+
+- Type: decision, new fields
+- Where: `PaymentAllocation.creditApplied`, `InvoiceDetail.creditAppliedCents`, ledger type `CREDIT_APPLIED` (types.ts, mocks/domain/engine.ts `applyCredit`, mocks/server/handlers/billing.ts, api-contract.md section 4.5.1, features/billing invoice detail, features/leases ledger filter)
+- Change: decided by Dunith (D3). When an invoice is created, unallocated credit on the lease's POSTED payments is applied to it, oldest payment first. Each use is an allocation row with `creditApplied: true` on the original payment (its `unallocatedCents` shrinks). The ledger gets one informational `CREDIT_APPLIED` row (zero debit and credit). Invoice detail shows a "Credit applied" line.
+- Backend action: apply credit inside the invoice creation transaction, add the allocation flag and ledger type. Credit goes to invoices only, never penalties.
+
+### 2026-12-04: rent revision applies from the first invoice due on or after the anniversary
+
+- Type: decision, mock fix
+- Where: mocks/domain/engine.ts `rentOnDate` and `generateInvoices`, api-contract.md section 4.2, mocks/__tests__/decisions.test.ts
+- Change: decided by Dunith (D1). The rent billed on an invoice is the rent in effect on its due date, so the invoice created on the billing day before the anniversary already carries the new rent. The mock used to bill the old rent for one more cycle. The daily revision job still records the `RentRevision` on the anniversary. No contract shape change.
+- Backend action: compute the invoice amount from the rent in effect on `dueDate` (apply pending revisions on the fly, do not persist them), keep the daily job unchanged. Boundary: anniversary on the due date uses the new rent, the day after uses the old.
+
+### 2026-12-04: penalty defaults and no compounding
+
+- Type: changed field, removed, decision
+- Where: `BillingSettings.penaltyCompounding` removed, defaults changed (types.ts, mocks/domain/db.ts `DEFAULT_SETTINGS`, mocks/domain/rules.ts `penaltyForDay`, mocks/domain/engine.ts `accruePenalties`, mocks/server/handlers/admin.ts, features/settings Rates and Rules, features/penalties preview, api-contract.md section 4.3)
+- Change: decided by Dunith (D2). Defaults are grace 5 days, 1% per day (100 bps), cap 30% of the invoice amount per invoice. Day 5 is free, day 6 is the first penalty. Simple only: the base is the unpaid rent, never penalties, so `penaltyCompounding` is removed from `BillingSettings` and from `PUT /settings/billing`. Waived penalties count toward the cap. The cap is still nullable.
+- Backend action: remove the compounding column, seed the new defaults, use the shared `penaltyForDay` rule (ported with its tests: day 5 free, day 6 first, cap reached, partial payment lowers the base). Existing clients drop the field.
+
+### 2026-12-04: terminate sets the unit to MOVING_OUT
+
+- Type: new enum value, decision
+- Where: `UNIT_STATUSES` gains `MOVING_OUT` (types.ts, mocks/domain/engine.ts `startMoveOut`, mocks/domain/analytics.ts, status badge, units filter, api-contract.md sections 2.4 and 2.10)
+- Change: decided by Dunith (D24). `POST /leases/{id}/terminate` sets the unit to MOVING_OUT, settlement completion sets it VACANT. Occupancy figures and the dashboard count MOVING_OUT as occupied (a tenant is still in and paying). `GET /units?status=MOVING_OUT` is valid.
+- Backend action: add the enum value, set it on terminate, clear it on completion, count it as occupied in occupancy, and treat it like OCCUPIED when rejecting a second live lease.
+
+### 2026-12-04: reset password and set password pages
+
+- Type: new endpoint, new type
+- Where: `POST /auth/set-password`, `SetPasswordRequest`, `POST /auth/reset-password` (410 `TOKEN_INVALID`), pages `/reset-password` and `/set-password` (types.ts, services/auth.ts, mocks/server/handlers/admin.ts, api-contract.md section 2.1, features/auth)
+- Change: decided by Dunith (D7). The reset link from the forgot password email opens `/reset-password?token=...`, the invite email for a new user opens `/set-password?token=...`. Both take a new password (at least 8 characters, confirmed) and return 204, or 410 `TOKEN_INVALID` when the token is expired or already used (the page then offers a new link). Reset tokens last 1 hour, invite tokens 7 days, both single use. The mock accepts the fixed demo tokens `demo-reset` and `demo-invite` and shows them in demo mode.
+- Backend action: issue and email the tokens (hashed in `PasswordResetToken` with a `kind`), consume them once, revoke refresh tokens after a reset, and send the invite when `POST /users` succeeds. A user cannot sign in until a password is set.
+
+### 2026-12-04: mock fixes for settlement, messages and manual sends
+
+- Type: decision, mock fix
+- Where: mocks/domain/engine.ts `calculateSettlement`, mocks/domain/db.ts `renderTemplate` and `channelAllowed`, mocks/server/handlers/comms.ts, api-contract.md sections 2.10 and 2.11
+- Change: (1) `POST /settlements/{leaseId}` now returns 409 until the move-out inspection is COMPLETED or SIGNED (also when there is none). (2) Message previews and sends render any date value as "02 Dec 2026", never ISO. (3) `POST /notifications/send` respects tenant channel preferences (D10): 422 with `errors.channel` when the channel is switched off, in app is always allowed.
+- Backend action: enforce the same three rules.
