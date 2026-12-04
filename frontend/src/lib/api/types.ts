@@ -270,6 +270,24 @@ export interface ChangePasswordRequest {
   newPassword: string;
 }
 
+/** What a tenant sees of the property: contact and where to pay. */
+export interface PaymentInfo {
+  propertyName: string;
+  contactPhone: string;
+  contactEmail: string;
+  bank: BankDetails | null;
+}
+
+/** Contact details a tenant may change themselves. Everything else on the profile is staff only. */
+export type UpdateMyContactRequest = Partial<Pick<Tenant, "phone" | "email" | "whatsapp">>;
+
+/** Channels a tenant has switched on. In app alerts are always on and not listed. */
+export interface NotificationPreferences {
+  email: boolean;
+  sms: boolean;
+  whatsapp: boolean;
+}
+
 export interface CreateUserRequest {
   name: string;
   email: string;
@@ -326,6 +344,14 @@ export interface AuditLogFilters extends ListQuery {
 // Property and units
 // ---------------------------------------------------------------------------
 
+/** Where tenants pay. Shown on the tenant Pay info screen, there is no online payment. */
+export interface BankDetails {
+  bankName: string;
+  accountName: string;
+  accountNumber: string;
+  branch: string;
+}
+
 export interface Property {
   id: Id;
   name: string;
@@ -336,10 +362,14 @@ export interface Property {
   contactEmail: string;
   /** Printed in the header of generated PDFs. Set with POST /properties/{id}/logo. */
   logo: FileRef | null;
+  /** Bank account for rent payments, null until set. */
+  bank: BankDetails | null;
   totalUnits: number;
 }
 
-export type CreatePropertyRequest = Omit<Property, "id" | "totalUnits" | "logo">;
+export type CreatePropertyRequest = Omit<Property, "id" | "totalUnits" | "logo" | "bank"> & {
+  bank?: BankDetails | null;
+};
 export type UpdatePropertyRequest = Partial<CreatePropertyRequest>;
 
 export interface Unit {

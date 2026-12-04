@@ -17,7 +17,7 @@ import { useUploadPropertyLogo } from "../hooks/use-settings";
 type Draft = Pick<
   Property,
   "name" | "address" | "city" | "district" | "contactPhone" | "contactEmail"
->;
+> & { bankName: string; accountName: string; accountNumber: string; branch: string };
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -29,8 +29,14 @@ function toDraft(p: Property): Draft {
     district: p.district,
     contactPhone: p.contactPhone,
     contactEmail: p.contactEmail,
+    bankName: p.bank?.bankName ?? "",
+    accountName: p.bank?.accountName ?? "",
+    accountNumber: p.bank?.accountNumber ?? "",
+    branch: p.bank?.branch ?? "",
   };
 }
+
+const BANK_FIELDS = ["bankName", "accountName", "accountNumber", "branch"] as const;
 
 /** Name, address, contact details and the logo printed on PDFs. */
 export function PropertyView() {
@@ -57,10 +63,28 @@ export function PropertyView() {
     if (draft.name.trim() === "") next.name = "Enter the property name";
     if (draft.address.trim() === "") next.address = "Enter the address";
     if (!EMAIL.test(draft.contactEmail.trim())) next.contactEmail = "Enter a valid email address";
+    const bankFilled = BANK_FIELDS.filter((k) => draft[k].trim() !== "").length;
+    if (bankFilled > 0 && bankFilled < BANK_FIELDS.length)
+      next.bank = "Fill in all four bank fields, or clear them all";
     setErrors(next);
     if (Object.keys(next).length > 0) return;
+    const { bankName, accountName, accountNumber, branch, ...details } = draft;
     try {
-      await update.mutateAsync({ id: property.id, body: draft });
+      await update.mutateAsync({
+        id: property.id,
+        body: {
+          ...details,
+          bank:
+            bankFilled === 0
+              ? null
+              : {
+                  bankName: bankName.trim(),
+                  accountName: accountName.trim(),
+                  accountNumber: accountNumber.trim(),
+                  branch: branch.trim(),
+                },
+        },
+      });
       toast.success("Property saved", "The new details appear on documents.");
     } catch (error) {
       toast.error("Property not saved", errorMessage(error));
@@ -132,6 +156,42 @@ export function PropertyView() {
                 inputMode="email"
                 value={draft.contactEmail}
                 onChange={(e) => set("contactEmail", e.target.value)}
+              />
+            </FormField>
+          </div>
+        </SectionCard>
+        <SectionCard title="Bank account for rent">
+          <p className="mb-4 text-sm text-muted-foreground">
+            Tenants see these details on their Pay info screen.
+          </p>
+          <div className="space-y-4">
+            <FormField label="Bank" htmlFor="bank-name" error={errors.bank}>
+              <Input
+                id="bank-name"
+                value={draft.bankName}
+                onChange={(e) => set("bankName", e.target.value)}
+              />
+            </FormField>
+            <FormField label="Account name" htmlFor="bank-account-name">
+              <Input
+                id="bank-account-name"
+                value={draft.accountName}
+                onChange={(e) => set("accountName", e.target.value)}
+              />
+            </FormField>
+            <FormField label="Account number" htmlFor="bank-account-number">
+              <Input
+                id="bank-account-number"
+                inputMode="numeric"
+                value={draft.accountNumber}
+                onChange={(e) => set("accountNumber", e.target.value)}
+              />
+            </FormField>
+            <FormField label="Branch" htmlFor="bank-branch">
+              <Input
+                id="bank-branch"
+                value={draft.branch}
+                onChange={(e) => set("branch", e.target.value)}
               />
             </FormField>
           </div>

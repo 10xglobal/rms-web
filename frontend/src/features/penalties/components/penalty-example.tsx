@@ -39,7 +39,7 @@ export function PenaltyExample({ rules }: { rules: PenaltyRules }) {
 export function PenaltyRulesCard() {
   const { user } = useAuth();
   const staff = user !== null && user.role !== "TENANT" && user.role !== "MAINTENANCE";
-  const { data } = useBillingSettings();
+  const { data } = useBillingSettings(staff);
   if (!staff || !data) return null;
   return (
     <SectionCard title="Penalty rules" className="mb-4">

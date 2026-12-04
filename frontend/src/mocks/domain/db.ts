@@ -25,6 +25,7 @@ import type {
   Notification,
   NotificationChannel,
   NotificationEvent,
+  NotificationPreferences,
   NotificationTemplate,
   Payment,
   PaymentAllocation,
@@ -48,6 +49,8 @@ export interface Db {
   counters: Record<string, number>;
   settings: BillingSettings;
   reminders: ReminderSchedule;
+  /** Channels each tenant has turned off. A tenant without an entry gets every channel. */
+  notificationPrefs: Record<Id, NotificationPreferences>;
   users: User[];
   roles: RoleRecord[];
   auditLogs: AuditLog[];
@@ -108,6 +111,7 @@ export function createEmptyDb(today: IsoDate): Db {
     counters: {},
     settings: { ...DEFAULT_SETTINGS },
     reminders: { ...DEFAULT_REMINDERS },
+    notificationPrefs: {},
     users: [],
     roles: [],
     auditLogs: [],
@@ -252,6 +256,12 @@ export function notify(
     (t) => t.event === input.event && t.channel === input.channel && t.active,
   );
   if (!template && !input.bodyOverride) return null;
+  const prefs = db.notificationPrefs[input.tenant.id];
+  if (!input.force && prefs) {
+    if (input.channel === "EMAIL" && !prefs.email) return null;
+    if (input.channel === "SMS" && !prefs.sms) return null;
+    if (input.channel === "WHATSAPP" && !prefs.whatsapp) return null;
+  }
   const recipient =
     input.channel === "EMAIL"
       ? input.tenant.email

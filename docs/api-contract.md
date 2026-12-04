@@ -78,6 +78,11 @@ The frontend currently runs against an MSW mock of this exact contract (`NEXT_PU
 | POST | /properties | SA,MG | none | `CreatePropertyRequest` | `Property` (201) |
 | PATCH | /properties/{id} | SA,MG | none | `UpdatePropertyRequest` | `Property` |
 | POST | /properties/{id}/logo | SA,MG | none | multipart `file` (image only, 422 otherwise) | `Property` (logo set) |
+| GET | /property/payment-info | SA,MG,AC,MT,TN | none | none | `PaymentInfo` (name, contact and bank details, the only property data a tenant can read) |
+| GET | /me/tenant | TN | none | none | `Tenant` (the signed in tenant) |
+| PATCH | /me/tenant | TN | none | `UpdateMyContactRequest` (phone, email, whatsapp only) | `Tenant` |
+| GET | /me/notification-preferences | TN | none | none | `NotificationPreferences` (all on by default) |
+| PUT | /me/notification-preferences | TN | none | `NotificationPreferences` | `NotificationPreferences` (a switched off channel is skipped when sending to this tenant, in app alerts always arrive) |
 | GET | /units | SA,MG,AC,MT,TN | list params, propertyId, status, type, floor (search: unitNo, tenant name). TN sees only their own unit | none | `Paginated<Unit>` |
 | GET | /units/{id} | SA,MG,AC,MT,TN | none | none | `Unit` |
 | POST | /units | SA,MG | none | `CreateUnitRequest` (409 on duplicate `unitNo` in the property) | `Unit` (201) |
@@ -149,7 +154,7 @@ Notes: `POST /payments` rejects the method `DEPOSIT_ADJUSTMENT` (created only by
 | PATCH | /maintenance-jobs/{id} | SA,MG,MT | none | `UpdateMaintenanceJobRequest` (status COMPLETED is rejected, use complete. MT cannot change assignee or chargeable) | `MaintenanceJob` |
 | POST | /maintenance-jobs/{id}/cost-lines | SA,MG,MT | none | `CreateCostLineRequest` | `CostLine` (201) |
 | DELETE | /maintenance-jobs/{id}/cost-lines/{lineId} | SA,MG,MT | none | none | 204 |
-| POST | /maintenance-jobs/{id}/photos | SA,MG,MT | none | multipart: `file` (image only, one per call, 409 on a cancelled job) | `FileRef` (201) |
+| POST | /maintenance-jobs/{id}/photos | SA,MG,MT,TN | none | multipart: `file` (image only, one per call, 409 on a cancelled job. TN: only on a request they raised) | `FileRef` (201) |
 | POST | /maintenance-jobs/{id}/complete | SA,MG,MT | none | none | `MaintenanceJob` |
 | POST | /maintenance-jobs/{id}/invoice | SA,AC | none | none | `Invoice` (201, type MAINTENANCE) |
 

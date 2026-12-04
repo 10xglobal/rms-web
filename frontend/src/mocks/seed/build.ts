@@ -261,6 +261,12 @@ export function buildSeed(today: IsoDate = todayColombo()): Db {
     district: "Colombo",
     contactPhone: "+94 11 288 0044",
     contactEmail: "office@lakeview-residencies.lk",
+    bank: {
+      bankName: "Commercial Bank of Ceylon",
+      accountName: "Lakeview Residencies (Pvt) Ltd",
+      accountNumber: "8001234567",
+      branch: "Colombo 07",
+    },
     logo: null,
     totalUnits: 40,
   });
@@ -319,6 +325,21 @@ export function buildSeed(today: IsoDate = todayColombo()): Db {
     tenantId: tenants[0].id,
     lastLoginAt: isoAt(addDays(today, -1), "19:20:00"),
     createdAt: isoAt(addMonths(today, -14), "09:00:00"),
+  });
+
+  /** Tenant and lease index of the second demo tenant, who is overdue (a DELINQUENT profile). */
+  const DUE_DEMO = 8;
+  // A second demo tenant (tenant2@rms.lk) who is behind on rent and has a settlement to sign.
+  db.users.push({
+    id: nextId(db, "usr"),
+    name: tenants[DUE_DEMO].fullName,
+    email: "tenant2@rms.lk",
+    phone: tenants[DUE_DEMO].phone,
+    role: "TENANT",
+    status: "ACTIVE",
+    tenantId: tenants[DUE_DEMO].id,
+    lastLoginAt: isoAt(addDays(today, -3), "08:40:00"),
+    createdAt: isoAt(addMonths(today, -10), "09:00:00"),
   });
 
   const shuffledUnits = rng.shuffle(db.units);
@@ -1013,6 +1034,46 @@ export function buildSeed(today: IsoDate = todayColombo()): Db {
     if (d === `${addPeriods(currentMonth, -8)}-10`) {
       addExpense("Other", d, 480_000, "Annual building insurance premium", false, true);
     }
+  }
+
+  // ---- Due-state demo: tenant2@rms.lk owes overdue rent with penalties and is moving out. -----
+  // The move-out inspection is signed by both. The settlement waits on the tenant signature.
+  {
+    const lease = leaseOf.get(DUE_DEMO) as Lease;
+    startMoveOut(lease, addDays(today, 5));
+    const { inspection } = createInspection(
+      db,
+      {
+        leaseId: lease.id,
+        type: "MOVE_OUT",
+        date: today,
+        inspectorId: manager.id,
+        notes: "Move-out inspection with tenant present.",
+      },
+      today,
+    );
+    completeInspection(db, inspection);
+    const stamp = isoAt(today, "10:30:00");
+    for (const [name, signerType] of [
+      [lease.tenantName, "TENANT"],
+      [manager.name, "MANAGER"],
+    ] as const) {
+      signInspection(db, inspection, {
+        signerType,
+        signerName: name,
+        imageDataUrl: signatureDataUrl(name),
+        at: stamp,
+        ip: "10.0.4.50",
+      });
+    }
+    const settlement = calculateSettlement(db, lease.id, isoAt(today, "11:00:00"));
+    signSettlement(db, settlement, {
+      signerType: "MANAGER",
+      signerName: manager.name,
+      imageDataUrl: signatureDataUrl(manager.name),
+      at: isoAt(today, "11:05:00"),
+      ip: "10.0.4.21",
+    });
   }
 
   // ---- Waivers, in app notifications and audit trail -------------------------------------------

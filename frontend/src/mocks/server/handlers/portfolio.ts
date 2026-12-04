@@ -2,7 +2,9 @@ import { z } from "zod";
 import type {
   AgreementDocument,
   Lease,
+  NotificationPreferences,
   OutstandingCharge,
+  PaymentInfo,
   Property,
   Tenant,
   Unit,
@@ -47,7 +49,24 @@ const propertyBody = z.object({
   district: z.string().min(2),
   contactPhone: z.string().min(5),
   contactEmail: z.string().email("Enter a valid email address"),
+  bank: z
+    .object({
+      bankName: z.string().min(2, "Enter the bank name"),
+      accountName: z.string().min(2, "Enter the account name"),
+      accountNumber: z.string().min(4, "Enter the account number"),
+      branch: z.string().min(2, "Enter the branch"),
+    })
+    .nullable()
+    .optional(),
 });
+
+const myContactBody = z.object({
+  phone: z.string().min(7, "Enter a phone number").optional(),
+  email: z.string().email("Enter a valid email address").optional(),
+  whatsapp: z.string().nullable().optional(),
+});
+
+const preferencesBody = z.object({ email: z.boolean(), sms: z.boolean(), whatsapp: z.boolean() });
 
 const unitBody = z.object({
   propertyId: z.string().min(1),
@@ -95,7 +114,13 @@ export const portfolioHandlers = [
   ),
   route("post", "/properties", SA_MG, async (ctx) => {
     const body = await ctx.json(propertyBody);
-    const property: Property = { id: nextId(ctx.db, "prp"), ...body, logo: null, totalUnits: 0 };
+    const property: Property = {
+      id: nextId(ctx.db, "prp"),
+      ...body,
+      bank: body.bank ?? null,
+      logo: null,
+      totalUnits: 0,
+    };
     ctx.db.properties.push(property);
     ctx.audit("CREATE", "Property", property.id, { ...body });
     return created(property);
@@ -103,7 +128,10 @@ export const portfolioHandlers = [
   route("patch", "/properties/:id", SA_MG, async (ctx) => {
     const property = mustFind(ctx.db.properties, ctx.params.id, "Property");
     const body = await ctx.json(propertyBody.partial());
-    Object.assign(property, body);
+    Object.assign(
+      property,
+      Object.fromEntries(Object.entries(body).filter(([, v]) => v !== undefined)),
+    );
     ctx.audit("UPDATE", "Property", property.id, { ...body });
     return property;
   }),
@@ -183,6 +211,48 @@ export const portfolioHandlers = [
     ctx.audit("UPDATE", "Unit", unit.id, { ...body }, before);
     return unit;
   }),
+
+  route("get", "/property/payment-info", ALL, (ctx): PaymentInfo => {
+    const p = ctx.db.properties[0];
+    return {
+      propertyName: p.name,
+      contactPhone: p.contactPhone,
+      contactEmail: p.contactEmail,
+      bank: p.bank,
+    };
+  }),
+
+  // The signed in tenant's own profile
+  route("get", "/me/tenant", ["TENANT"], (ctx) =>
+    mustFind(ctx.db.tenants, ctx.user?.tenantId ?? "", "Tenant"),
+  ),
+  route("patch", "/me/tenant", ["TENANT"], async (ctx) => {
+    const tenant = mustFind(ctx.db.tenants, ctx.user?.tenantId ?? "", "Tenant");
+    const body = await ctx.json(myContactBody);
+    const before = { phone: tenant.phone, email: tenant.email, whatsapp: tenant.whatsapp };
+    Object.assign(
+      tenant,
+      Object.fromEntries(Object.entries(body).filter(([, v]) => v !== undefined)),
+    );
+    ctx.audit("UPDATE", "Tenant", tenant.id, { ...body }, before);
+    return tenant;
+  }),
+  route("get", "/me/notification-preferences", ["TENANT"], (ctx): NotificationPreferences => {
+    const id = ctx.user?.tenantId ?? "";
+    return ctx.db.notificationPrefs[id] ?? { email: true, sms: true, whatsapp: true };
+  }),
+  route(
+    "put",
+    "/me/notification-preferences",
+    ["TENANT"],
+    async (ctx): Promise<NotificationPreferences> => {
+      const id = ctx.user?.tenantId ?? "";
+      const body = await ctx.json(preferencesBody);
+      ctx.db.notificationPrefs[id] = body;
+      ctx.audit("UPDATE", "Tenant", id, { notificationPreferences: body });
+      return body;
+    },
+  ),
 
   // Tenants
   route("get", "/tenants", SA_MG_AC_TN, (ctx) => {

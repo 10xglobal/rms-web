@@ -30,6 +30,21 @@ describe("seed data", () => {
     expect(signers).toEqual(["MANAGER"]);
   });
 
+  it("gives tenant2 overdue rent, penalties and a settlement waiting on their signature", () => {
+    const user = db.users.find((u) => u.email === "tenant2@rms.lk");
+    expect(user?.role).toBe("TENANT");
+    const lease = db.leases.find((l) => l.tenantId === user?.tenantId);
+    expect(lease?.status).toBe("MOVE_OUT");
+    expect(db.invoices.some((i) => i.leaseId === lease?.id && i.status === "OVERDUE")).toBe(true);
+    expect(db.penalties.some((p) => p.leaseId === lease?.id && p.status === "ACCRUED")).toBe(true);
+    const settlement = db.settlements.find((s) => s.leaseId === lease?.id);
+    expect(settlement?.status).toBe("DRAFT");
+    const signers = db.signatures
+      .filter((x) => x.subjectType === "SETTLEMENT" && x.subjectId === settlement?.id)
+      .map((x) => x.signerType);
+    expect(signers).toEqual(["MANAGER"]);
+  });
+
   it("has one property, 40 units and 32 tenants", () => {
     expect(db.properties).toHaveLength(1);
     expect(db.units).toHaveLength(40);
