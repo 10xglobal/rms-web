@@ -74,32 +74,29 @@ export function ExpiringLeasesCard({ data }: { data: DashboardSummary["expiringL
       emptyTitle={`No leases expiring in ${window} days`}
       emptyDescription="Nothing needs renewal in this window."
     >
-      <ul
-        role="tabpanel"
-        id="expiry-panel"
-        aria-labelledby={`expiry-tab-${window}`}
-        className="divide-y"
-      >
-        {rows.map((l) => (
-          <ListRow
-            key={l.leaseId}
-            tile={
-              <IconTile icon={CalendarClock} tone={expiryTone(l.daysToExpiry)} variant="soft" />
-            }
-            title={`${l.unitNo} · ${l.tenantName}`}
-            subtitle={
-              <>
-                Ends <DateText value={l.endDate} />
-              </>
-            }
-            trailing={
-              <Badge tone={expiryTone(l.daysToExpiry)}>
-                {l.daysToExpiry === 0 ? "Today" : `${l.daysToExpiry} days`}
-              </Badge>
-            }
-          />
-        ))}
-      </ul>
+      <div role="tabpanel" id="expiry-panel" aria-labelledby={`expiry-tab-${window}`}>
+        <ul className="divide-y">
+          {rows.map((l) => (
+            <ListRow
+              key={l.leaseId}
+              tile={
+                <IconTile icon={CalendarClock} tone={expiryTone(l.daysToExpiry)} variant="soft" />
+              }
+              title={`${l.unitNo} · ${l.tenantName}`}
+              subtitle={
+                <>
+                  Ends <DateText value={l.endDate} />
+                </>
+              }
+              trailing={
+                <Badge tone={expiryTone(l.daysToExpiry)}>
+                  {l.daysToExpiry === 0 ? "Today" : `${l.daysToExpiry} days`}
+                </Badge>
+              }
+            />
+          ))}
+        </ul>
+      </div>
     </ListCard>
   );
 }

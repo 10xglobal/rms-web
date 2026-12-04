@@ -59,7 +59,7 @@ export function DialogContent({
           tabIndex={hideClose ? -1 : 0}
           aria-hidden={hideClose || undefined}
           className={cn(
-            "absolute top-2 right-2 flex size-11 items-center justify-center rounded-xl text-muted-foreground hover:bg-muted md:top-4 md:right-4 md:size-9",
+            "absolute top-2 right-2 flex size-11 items-center justify-center rounded-xl text-muted-foreground hover:bg-muted md:top-4 md:right-4 md:size-11 lg:size-9",
             hideClose && "sr-only",
           )}
         >

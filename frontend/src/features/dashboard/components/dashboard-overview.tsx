@@ -159,7 +159,7 @@ function DashboardContent({ data, rangeText }: { data: DashboardSummary; rangeTe
 
   return (
     <>
-      <div className={KPI_ROW}>
+      <div className={KPI_ROW} tabIndex={0} role="region" aria-label="Key figures">
         <KpiCard
           label="Total units"
           value={units.total}
@@ -309,7 +309,7 @@ function DashboardContent({ data, rangeText }: { data: DashboardSummary; rangeTe
 function DashboardSkeleton() {
   return (
     <div className="space-y-4 md:space-y-6" aria-busy="true" aria-label="Loading dashboard">
-      <div className={KPI_ROW}>
+      <div className={KPI_ROW} tabIndex={0} role="region" aria-label="Key figures">
         {Array.from({ length: 7 }, (_, i) => (
           <div key={i} className={KPI_CARD}>
             <KpiCardSkeleton />

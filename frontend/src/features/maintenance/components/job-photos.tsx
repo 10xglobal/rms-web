@@ -80,6 +80,7 @@ export function JobPhotos({ job, canAdd }: { job: MaintenanceJobDetail; canAdd: 
               variant="outline"
               aria-label="Upload from gallery"
               disabled={pending > 0}
+              className="min-w-11"
               onClick={() => galleryRef.current?.click()}
             >
               <ImagePlus /> <span className="hidden sm:inline">Upload</span>

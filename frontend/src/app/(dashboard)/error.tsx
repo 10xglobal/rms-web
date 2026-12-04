@@ -19,6 +19,7 @@ export default function DashboardError({
 
   return (
     <EmptyState
+      as="h1"
       icon={TriangleAlert}
       tone="red"
       title="This page could not be shown"
