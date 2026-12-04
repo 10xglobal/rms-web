@@ -6,8 +6,6 @@ The frontend is complete and runs against an in-browser mock of the API. This do
 
 **Order of authority when sources disagree:** `frontend/src/lib/api/types.ts` first, then `docs/api-contract.md`, then this document, then the mock code (`frontend/src/mocks`). The mock is the reference implementation of every business rule. Where it has a known gap, this document says so and says what to do instead.
 
-> **Heads up on sources.** `docs/handover-input-notes.md` (the frontend lead's notes) was not in the repository when this document was assembled. Section 10 was built from the Technical Proposal open questions (section 14.2), `docs/backend-notes.md`, the mock limitations and the gaps found while reading the mock code. If that notes file exists elsewhere, merge its decisions into the table in section 10 and delete this paragraph.
-
 ## Contents
 
 1. [Start here](#1-start-here)
@@ -324,6 +322,7 @@ Implementation notes:
 - Add a global exception filter that produces this shape for everything, including Nest's own 404 for unknown routes and body parser errors (malformed JSON is 422 "The request body must be valid JSON").
 - Add a validation pipe whose failures become 422 `VALIDATION_FAILED` with dotted field paths (`allocations.0.amountCents`, `emergencyContact.phone`). Unknown body fields are stripped or rejected consistently.
 - Domain violations that are not field errors can also use 422 with an `errors` entry (for example `method: ["Deposit adjustments are created by the system"]` when `POST /payments` receives `DEPOSIT_ADJUSTMENT`). Use 409 for state conflicts.
+- **Phone validation (mirror the frontend):** `0` plus 9 digits, or `+` plus 9 to 15 digits, for tenant phone, WhatsApp, emergency contact phone and user phone. NIC or passport, email and emergency contact are validated on the frontend with Zod, repeat those rules server side.
 - Use Prisma error mapping: unique violation to 409, missing record to 404, never a raw 500.
 
 ### 2.8 Pagination, search, sort and filters
@@ -550,6 +549,8 @@ Taken from the notes under each contract table:
 - **Invoices and payments:** `POST /payments` rejects the method `DEPOSIT_ADJUSTMENT` (created only by settlements). `MANUAL` allocation requires `allocations` totalling no more than `amountCents`. Rent invoices are normally created by the monthly worker, `POST /invoices/generate` runs the same logic on demand. `GET /leases/{id}/outstanding-charges` must use the same eligibility as `POST /payments`, so the preview always matches the result.
 - **Maintenance:** costs are locked once an invoice exists. Completing a chargeable job with costs and a lease creates a MAINTENANCE invoice due 14 days later. Completing a non chargeable job posts the cost as a "Repairs" expense. `POST /maintenance-jobs/{id}/invoice` covers a chargeable, completed job whose invoice was not created on completion. The pipeline shown in the UI is derived: Reported (REQUESTED), Assigned (APPROVED), In Progress, Completed, Invoiced (`invoiceId` set).
 - **Expenses:** `recurring: true` is a monthly commitment, see 4.8.
+- **Inventory:** MT may update only `condition`, `remarks` and photos of an item (not name, quantity, category or cost), cannot create or delete items. Inventory is not readable by TN.
+- **Property:** `bank` is all four fields (`bankName`, `accountName`, `accountNumber`, `branch`) or none, 422 otherwise. `contactEmail` is required on create.
 - **Inspections:** a MOVE_OUT inspection starts from the latest move-in findings, see 4.9. Item photos are reference pictures, line photos are evidence taken during one inspection. A completed inspection is locked for line edits only once SIGNED.
 - **Settlements:** `POST /settlements/{leaseId}` takes a **lease id**, every other `{id}` is a settlement id.
 - **Notifications:** placeholders are `{{snake_case}}`, see section 7.
@@ -659,7 +660,7 @@ for each RENT invoice, status != VOID, lease status in (ACTIVE, MOVE_OUT, EXPIRE
 
 **Worked example.** Invoice Rs. 100,000.00 (`10000000`) due 2026-12-05, grace 0, 1%, no cap. Penalties start 6 Dec at `100000` (Rs. 1,000.00) per day, so after ten days with no payment Rs. 10,000.00 (`1000000`) has accrued. If the tenant pays Rs. 40,000.00 on day 3 (after that day's run), the base drops to `6000000`: days 1 to 3 are `100000` each (Rs. 3,000.00), days 4 to 10 are `60000` each (Rs. 4,200.00), total Rs. 7,200.00 after ten days.
 
-**Waiver:** `POST /penalties/{id}/waive {reason}` (SA only). Reason required. 409 if already WAIVED or already PAID. The waived amount is the **unpaid** part (`amount - paid`), posted as a `WAIVER` ledger credit. Sets `waivedById`, `waiveReason`, `waivedAt`, status `WAIVED`, audit `WAIVE`. Waived penalties disappear from outstanding charges and from the lease balance.
+**Waiver:** `POST /penalties/{id}/waive {reason}` (SA only). Reason required, **minimum 5 characters** (422 otherwise). 409 if already WAIVED or already PAID. The waived amount is the **unpaid** part (`amount - paid`), posted as a `WAIVER` ledger credit. Sets `waivedById`, `waiveReason`, `waivedAt`, status `WAIVED`, audit `WAIVE`. Waived penalties disappear from outstanding charges and from the lease balance.
 
 ### 4.4 Payment allocation
 
@@ -691,7 +692,7 @@ Concurrency: take a row lock on the lease (2.9) so two simultaneous payments can
 
 | Action | Rules |
 | ------ | ----- |
-| `POST /leases` | 422 if `endDate <= startDate`. 409 if the unit already has a live lease or its status is MAINTENANCE. Creates status ACTIVE, sets `initialRentCents = monthlyRentCents`, `nextRevisionDate = startDate + 12 months`, unit to OCCUPIED, tenant to ACTIVE. Audit `CREATE`. `dueDay` 1 to 28 |
+| `POST /leases` | Two request flow on the frontend (lease, then agreement upload), see D23. Terminating does not change the unit status until settlement completes, see D24. 422 if `endDate <= startDate`. 409 if the unit already has a live lease or its status is MAINTENANCE. Creates status ACTIVE, sets `initialRentCents = monthlyRentCents`, `nextRevisionDate = startDate + 12 months`, unit to OCCUPIED, tenant to ACTIVE. Audit `CREATE`. `dueDay` 1 to 28 |
 | `PATCH /leases/{id}` | Only `endDate`, `dueDay`, `depositCents`, `rentIncreaseBps` (nullable). 422 if `endDate <= startDate` |
 | `POST /leases/{id}/renew` | Only ACTIVE or EXPIRED, else 409. `endDate` must be after the current end date (422). Sets status ACTIVE, optional new `monthlyRentCents` |
 | `POST /leases/{id}/terminate` | Only ACTIVE or EXPIRED, else 409. Sets MOVE_OUT and `moveOutDate`. `reason` required (min 2 chars), stored in the audit row |
@@ -706,7 +707,7 @@ Concurrency: take a row lock on the lease (2.9) so two simultaneous payments can
 
 **Job lifecycle:** `REQUESTED` (no assignee) or `APPROVED` (created with an assignee, or assigned later while REQUESTED), then `IN_PROGRESS`, `COMPLETED`, or `CANCELLED`. `number` is `MJ-YYYY-NNNN`. At creation the job links the unit's live lease (`leaseId`, `tenantName`) if any, else `leaseId` is null.
 
-- `PATCH` rules: status `COMPLETED` is rejected (422 "Use the complete action"), a COMPLETED job cannot be edited (409), MT cannot send `assignedToId` or `chargeableToTenant` (403). The mock allows any other status value. Recommended transitions: REQUESTED to APPROVED, CANCELLED. APPROVED to IN_PROGRESS, CANCELLED. IN_PROGRESS to CANCELLED. Reject going back.
+- `PATCH` rules: status `COMPLETED` is rejected (422 "Use the complete action"), a COMPLETED job cannot be edited (409), MT cannot send `assignedToId` or `chargeableToTenant` (403). The mock allows any other status value. **MT can start (IN_PROGRESS), complete, add cost lines and photos, but cannot assign, cancel or change `chargeableToTenant`** (403). Recommended transitions: REQUESTED to APPROVED, CANCELLED. APPROVED to IN_PROGRESS, CANCELLED. IN_PROGRESS to CANCELLED. Reject going back.
 - A tenant created request is never chargeable and cannot assign. It starts REQUESTED.
 - **Cost lines:** `type LABOUR | MATERIAL`, `description`, `quantity > 0`, `unitCostCents >= 0` (422 otherwise), `totalCents = round(quantity x unitCostCents)`. `MaintenanceJob.totalCostCents` is the sum of lines. 409 when the job is CANCELLED ("Cannot add costs to a cancelled job") and 409 once an invoice exists ("costs are locked"). Deleting a line has the same invoice lock, unknown line is 404.
 - **Complete** (`POST /maintenance-jobs/{id}/complete`, SA, MG, MT assigned): 409 if already COMPLETED or CANCELLED. Sets COMPLETED and `completedAt`, then:
@@ -715,6 +716,7 @@ Concurrency: take a row lock on the lease (2.9) so two simultaneous payments can
   - Chargeable with no lease, or no costs: nothing is posted. A chargeable job with no costs at completion can be invoiced later once costs exist, but costs are locked only after an invoice, so add them before calling `POST /maintenance-jobs/{id}/invoice`.
 - `POST /maintenance-jobs/{id}/invoice` (SA, AC): 409 when there is no lease, the job is not chargeable, an invoice exists, or total cost is 0.
 - **Voided maintenance invoice:** the mock leaves `invoiceId` set, so the job stays locked. See D18.
+- **Chargeable locks on close:** once COMPLETED the job cannot be edited (409), so `chargeableToTenant` is fixed from completion on, and costs lock when the invoice exists. The pipeline stage Invoiced is derived from `invoiceId`.
 - **Photos:** images only (422 otherwise), one per call, 409 on a CANCELLED job, allowed after completion. Returned oldest first in `MaintenanceJobDetail.photos`.
 - **Scoping and pipeline:** see 2.5. Open jobs (`openMaintenanceJobs` on the dashboard) are everything not COMPLETED or CANCELLED.
 
@@ -792,7 +794,7 @@ deduction = (missing + damaged) x replacementCostCents
 4. Set the settlement COMPLETED and `completedAt`, the lease CLOSED, the unit VACANT, the tenant FORMER.
 5. After commit enqueue `SETTLEMENT_STATEMENT` EMAIL with the statement PDF (`refund` = absolute amount formatted, `outcome` = `refund` or `balance due`).
 
-The UI calls approve then complete as one action for SA and MG. If complete fails the settlement stays APPROVED and the UI offers Complete on its own (SA, MG, AC). Keep both calls separate and individually safe.
+The UI calls approve then complete as one action for SA and MG (D25 asks whether to merge them). If complete fails the settlement stays APPROVED and the UI offers Complete on its own (SA, MG, AC). Keep both calls separate and individually safe.
 
 **Worked examples.**
 
@@ -1015,6 +1017,7 @@ Lease expiry: ACTIVE leases only. When `endDate - today` equals exactly 90, 60 o
 ### 7.4 Who sees what
 
 - `GET /notifications`: TN sees their own (`tenantId` equals theirs, all channels). Staff see everything, or with `mine=true` only `IN_APP` rows with `userId` equal to the caller (the bell). Filters: `channel`, `status`, `event`, `tenantId`, `unreadOnly`, `search` (subject, body, recipient). Default sort `-createdAt`.
+- The bell's unread count is `GET /notifications?channel=IN_APP&mine=true&unreadOnly=true` and reading `total` with `pageSize=1`. MT and TN only ever see their own alerts.
 - `POST /notifications/read-all?mine=` marks the caller's visible unread `IN_APP` notifications read. `POST /notifications/{id}/read` sets `readAt` and status `READ` (idempotent), a tenant reading someone else's is 403. Recommended: staff may only read their own in-app rows.
 - Which events create **staff** in-app alerts is not defined by the contract, see D9. The mock seeds a few per role.
 
@@ -1439,8 +1442,8 @@ Use these defaults until the named person answers, then record the outcome in `d
 | ID | Question | Options | Recommended | Who decides |
 | -- | -------- | ------- | ----------- | ----------- |
 | D1 | After an anniversary, which invoice is the first at the new rent? The mock applies the new rent to invoices generated after the revision runs, so a Dec 1 anniversary leaves the December invoice (issued 25 Nov) at the old rent | A: invoices generated after the revision (mock). B: any invoice for a period starting on or after `effectiveDate`, looked up from rent history | A for v1 (matches mock and tests), ask the client if December at the old rent is acceptable | Client, via Dunith |
-| D2 | Penalty rules: simple or compounding, grace days, cap (open in proposal 14.2) | Simple or compounding. Grace 0 or more days. Cap or none | Simple, grace 0, no cap, all three already configurable in `BillingSettings` | Client |
-| D3 | What happens to overpayment credit | A: stays as account credit, staff handle it manually (mock). B: auto apply to the next invoices when they are issued (new allocation rows against the original payment, `unallocatedCents` shrinks). C: refund only | B, because an unapplied credit makes a prepaying tenant go overdue and accrue penalties. Needs no new endpoint. Build only after the client confirms | Client (accountant), Dunith |
+| D2 | [FE notes] Penalty rules: simple or compounding, grace days, cap (open in proposal 14.2) | Simple or compounding. Grace 0 or more days. Cap or none | Simple, grace 0, no cap, all three already configurable in `BillingSettings` | Client |
+| D3 | [FE notes] What happens to overpayment credit | A: stays as account credit, staff handle it manually (mock). B: auto apply to the next invoices when they are issued (new allocation rows against the original payment, `unallocatedCents` shrinks). C: refund only | B, because an unapplied credit makes a prepaying tenant go overdue and accrue penalties. Needs no new endpoint. Build only after the client confirms | Client (accountant), Dunith |
 | D4 | First and last month: prorate by days, or bill the full month? And who creates the first invoice for a lease started after the billing day | A: no proration, full month, staff run `POST /invoices/generate` (mock). B: daily proration. C: auto create the first invoice on lease creation | A for v1, as the contract has no proration fields | Client |
 | D5 | 403 or 404 when a tenant requests another tenant's record | 403 (contract and frontend). 404 (hides existence) | 403, ids are unguessable UUIDs | Dunith and Dasun |
 | D6 | Do `RoleRecord.permissions` drive enforcement? | A: static role guards per endpoint from the matrix, permissions are informational. B: guards read the permission strings | A for v1, keep permissions editable and seeded. Move to B only if the client needs custom roles | Dasun and Dunith |
@@ -1460,6 +1463,13 @@ Use these defaults until the named person answers, then record the outcome in `d
 | D20 | Legacy data and volume (open in proposal 14.2: number of units and data to migrate) | Seed only. CSV import scripts with a dry run | Seed only now, import scripts as a P3 before go-live once the client shares data | Client |
 | D21 | Hosting and deployment target (open in proposal 14.2) | AWS, DigitalOcean, Coolify VPS | Whatever the client's account allows, containerised either way | Client |
 | D22 | Missed scheduled runs | No back fill (mock). Back fill missed penalty days from payment history | No back fill of penalties. `generate-invoices` self heals (section 5) | Dasun, client |
+| D23 | [FE notes] Lease creation is two requests (`POST /leases` then `POST /leases/{id}/agreements`). If the upload fails the lease exists with no agreement | Keep two calls. Add a `hasAgreement` flag or "missing agreement" list. Combined multipart endpoint | Keep two calls for v1 and return a `hasAgreement` boolean on `Lease` as a small contract change so the UI can flag it | Sajjad or client, Dunith |
+| D24 | [FE notes] Does terminating a lease update the unit status? The notes say yes, the mock leaves the unit OCCUPIED until the settlement completes (then VACANT) | Unit stays OCCUPIED until settlement completes. Unit shows a move-out state at terminate | Keep OCCUPIED until settlement completion (`UnitStatus` has no move-out value, and occupancy counts depend on it) | Dunith |
+| D25 | [FE notes] Settlement approve and complete are two calls, the UI retries Complete if it fails. Should there be one transactional call | Keep two idempotent-safe calls. One `approve` that also completes | Keep two calls (current contract, UI already handles failure), make each safe to retry, completing twice is 409 | Sajjad or Dunith |
+| D26 | [FE notes] Tenants pay offline and "see bank details and a payment reference". The contract has bank details but no reference | Reference is the unit number. The invoice number. A per tenant code | Unit number plus tenant name as the reference (no new field). Staff record the payment, matching is manual | Client (accountant) |
+| D27 | [FE notes] Recurring expenses rule proposed by the frontend (1st of month, copy the latest recurring expense per category and vendor, setting the latest copy to non recurring ends the series). Confirm or replace | Confirm as in 4.8. Replace with a separate recurring template table | Confirm as built. It is in the contract and the mock | Sajjad or client |
+| D28 | [FE notes] Rent revision timing. A 12 month lease ends the day before its anniversary, so it never gets a revision unless renewed. Anniversary versus fixed date also unconfirmed (proposal 14.2) | Revise on renewal and for leases longer than 12 months only (as built). Also apply the increase on renewal. Fixed calendar date for all leases | As built (anniversary, only while `nextRevisionDate <= endDate`) and have staff set the new rent on renewal (`RenewLeaseRequest.monthlyRentCents`). Ask the client whether renewal should apply the increase automatically | Client |
+| D29 | [FE notes] Are tenant ID document uploads (NIC or passport copy) needed | No. Yes, a new upload endpoint and `TenantDocument` model | No for v1 (no endpoint in the contract). If yes it is a P3 contract change | Client |
 
 ---
 
@@ -1626,7 +1636,7 @@ Do the **seed script early** (end of slice 2, extended each slice): the frontend
 ### 12.3 How to test
 
 1. **Port the mock's unit tests first.** `frontend/src/mocks/__tests__/rules.test.ts` and the others contain the worked examples (penalties, allocation order, rent revision, settlement refund, deduction rule). Make Jest versions against your services. Proposal section 12 targets full coverage on financial calculations.
-2. **Role matrix test.** Generate a table driven Supertest suite from the Roles column of `api-contract.md` section 2: for each endpoint and each role assert 200 or 201 for allowed roles and 403 for the others, 401 with no token. Add scoping tests for TN and MT.
+2. **Role matrix test.** (The frontend already has a Vitest case that a tenant opening another tenant's invoice and invoice PDF gets 403, mirror it for every scoped resource.) Generate a table driven Supertest suite from the Roles column of `api-contract.md` section 2: for each endpoint and each role assert 200 or 201 for allowed roles and 403 for the others, 401 with no token. Add scoping tests for TN and MT.
 3. **Contract conformance.** Validate responses against `types.ts` shapes in integration tests (for example generate JSON Schemas from `types.ts` with `ts-json-schema-generator`, or write zod mirrors) so a field rename never ships silently. Check money fields are integers and timestamps end in `+05:30`.
 4. **Job tests** with the injected clock: month end, billing day 28, leap day, year boundary, rerun the same day twice, simulate a missed day.
 5. **Point the frontend at the backend** (1.5), seed with `pnpm seed:reset`, click through each role.
