@@ -11,7 +11,9 @@ import { AuthProvider } from "@/lib/auth";
 function useMockBackend(): boolean {
   const [ready, setReady] = useState(!USE_MOCKS);
   useEffect(() => {
-    if (!USE_MOCKS) return;
+    // The env check is inlined (not the USE_MOCKS constant) so the bundler drops the whole
+    // branch, and the MSW chunk with it, when NEXT_PUBLIC_USE_MOCKS=false.
+    if (process.env.NEXT_PUBLIC_USE_MOCKS === "false") return;
     let cancelled = false;
     void import("@/mocks/browser")
       .then((mod) => mod.startMockWorker())

@@ -12,7 +12,7 @@ import { errorMessage, type ArrearsRow } from "@/lib/api";
 import { formatDate } from "@/lib/utils";
 import { useArrearsReport } from "../hooks/use-reports";
 import { REPORTS } from "../lib/reports";
-import { MoneyBars } from "./report-charts";
+import { MoneyBars } from "./lazy-report-charts";
 import {
   ReportCard,
   ReportSkeleton,

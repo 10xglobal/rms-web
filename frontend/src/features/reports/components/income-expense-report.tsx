@@ -11,7 +11,7 @@ import { errorMessage } from "@/lib/api";
 import { toIsoDate } from "@/lib/utils";
 import { useIncomeExpenseReport } from "../hooks/use-reports";
 import { REPORTS, monthLabel, share } from "../lib/reports";
-import { ShareBars } from "./report-charts";
+import { ShareBars } from "./lazy-report-charts";
 import { ReportCard, ReportSkeleton, ReportTable, StatGrid } from "./report-parts";
 import { ReportShell } from "./report-shell";
 

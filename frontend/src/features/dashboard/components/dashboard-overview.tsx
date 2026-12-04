@@ -32,7 +32,7 @@ import {
   RecentPaymentsCard,
   TopOverdueCard,
 } from "./alert-lists";
-import { CollectionsChart, IncomeExpenseChart, OccupancyDonut } from "./charts";
+import { CollectionsChart, IncomeExpenseChart, OccupancyDonut } from "./lazy-charts";
 import { DateRangeFilter } from "./date-range-filter";
 import { QuickActions } from "./quick-actions";
 
