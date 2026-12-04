@@ -3,10 +3,8 @@ import {
   ALL_ROWS,
   invoicesApi,
   type CreateInvoiceRequest,
-  type GenerateInvoicesRequest,
   type Id,
   type InvoiceFilters,
-  type VoidInvoiceRequest,
 } from "@/lib/api";
 import { MONEY_ROOTS, useInvalidate } from "@/lib/query/invalidate";
 
@@ -31,30 +29,6 @@ export function useCreateInvoice() {
   const invalidate = useInvalidate();
   return useMutation({
     mutationFn: (body: CreateInvoiceRequest) => invoicesApi.create(body),
-    onSuccess: () => invalidate(...MONEY_ROOTS),
-  });
-}
-
-export function useGenerateInvoices() {
-  const invalidate = useInvalidate();
-  return useMutation({
-    mutationFn: (body: GenerateInvoicesRequest) => invoicesApi.generate(body),
-    onSuccess: () => invalidate(...MONEY_ROOTS),
-  });
-}
-
-export function useSendInvoice() {
-  const invalidate = useInvalidate();
-  return useMutation({
-    mutationFn: (id: Id) => invoicesApi.send(id),
-    onSuccess: () => invalidate("invoices"),
-  });
-}
-
-export function useVoidInvoice() {
-  const invalidate = useInvalidate();
-  return useMutation({
-    mutationFn: ({ id, body }: { id: Id; body: VoidInvoiceRequest }) => invoicesApi.void(id, body),
     onSuccess: () => invalidate(...MONEY_ROOTS),
   });
 }
