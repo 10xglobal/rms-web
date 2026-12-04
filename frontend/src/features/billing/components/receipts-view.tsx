@@ -45,7 +45,7 @@ export function ReceiptsView() {
   const router = useRouter();
   const invalidate = useInvalidate();
   const { user } = useAuth();
-  const { data, isLoading } = useReceipts();
+  const { data, isLoading, isError, refetch } = useReceipts();
   const items = useMemo(() => data?.items ?? [], [data]);
 
   return (
@@ -58,6 +58,8 @@ export function ReceiptsView() {
         columns={columns}
         data={items}
         isLoading={isLoading}
+        isError={isError}
+        onRetry={() => void refetch()}
         searchPlaceholder="Search by receipt, tenant or unit"
         filters={[
           {

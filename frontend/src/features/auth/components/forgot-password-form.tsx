@@ -73,7 +73,7 @@ export function ForgotPasswordForm() {
         </Button>
         <Link
           href="/login"
-          className="flex items-center justify-center gap-1.5 text-sm font-medium text-info hover:underline"
+          className="flex min-h-11 items-center justify-center gap-1.5 text-sm font-medium text-info hover:underline"
         >
           <ArrowLeft className="size-4" /> Back to sign in
         </Link>

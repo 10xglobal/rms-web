@@ -51,7 +51,7 @@ const columns: ColumnDef<Unit, unknown>[] = [
 export function UnitsView() {
   const router = useRouter();
   const { user } = useAuth();
-  const { data, isLoading } = useUnits();
+  const { data, isLoading, isError, refetch } = useUnits();
   const [creating, setCreating] = useState(false);
   const canWrite = user?.role === "SUPER_ADMIN" || user?.role === "MANAGER";
 
@@ -72,6 +72,8 @@ export function UnitsView() {
         columns={columns}
         data={data?.items ?? []}
         isLoading={isLoading}
+        isError={isError}
+        onRetry={() => void refetch()}
         searchPlaceholder="Search by unit or tenant"
         onRowClick={(unit) => router.push(`/units/${unit.id}`)}
         filters={[

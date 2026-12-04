@@ -56,7 +56,17 @@ const columns: ColumnDef<MaintenanceJob, unknown>[] = [
 ];
 
 /** Table view of every job. Below md the DataTable turns each row into a card. */
-export function JobsTable({ jobs, isLoading }: { jobs: MaintenanceJob[]; isLoading: boolean }) {
+export function JobsTable({
+  jobs,
+  isLoading,
+  isError = false,
+  onRetry,
+}: {
+  jobs: MaintenanceJob[];
+  isLoading: boolean;
+  isError?: boolean;
+  onRetry?: () => void;
+}) {
   const router = useRouter();
   const filters = useMemo<DataTableFilter[]>(
     () => [
@@ -81,6 +91,8 @@ export function JobsTable({ jobs, isLoading }: { jobs: MaintenanceJob[]; isLoadi
       columns={columns}
       data={jobs}
       isLoading={isLoading}
+      isError={isError}
+      onRetry={onRetry}
       searchPlaceholder="Search by job, title or unit"
       filters={filters}
       onRowClick={(job) => router.push(`/maintenance/${job.id}`)}

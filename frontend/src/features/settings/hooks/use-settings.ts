@@ -1,18 +1,14 @@
 import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 import {
   ALL_ROWS,
-  auditLogsApi,
   billingSettingsApi,
   propertiesApi,
   reminderScheduleApi,
-  rolesApi,
   usersApi,
-  type AuditLogFilters,
   type BillingSettings,
   type CreateUserRequest,
   type Id,
   type ReminderSchedule,
-  type UpdateRolePermissionsRequest,
   type UpdateUserRequest,
   type UserFilters,
 } from "@/lib/api";
@@ -76,26 +72,5 @@ export function useUpdateUser() {
   return useMutation({
     mutationFn: ({ id, body }: { id: Id; body: UpdateUserRequest }) => usersApi.update(id, body),
     onSuccess: () => invalidate("users"),
-  });
-}
-
-export function useRoles() {
-  return useQuery({ queryKey: ["roles"], queryFn: () => rolesApi.list() });
-}
-
-export function useUpdateRolePermissions() {
-  const invalidate = useInvalidate();
-  return useMutation({
-    mutationFn: ({ id, body }: { id: Id; body: UpdateRolePermissionsRequest }) =>
-      rolesApi.updatePermissions(id, body),
-    onSuccess: () => invalidate("roles", "audit-logs"),
-  });
-}
-
-export function useAuditLogs(filters: AuditLogFilters = { page: 1, pageSize: 50 }) {
-  return useQuery({
-    queryKey: ["audit-logs", "list", filters],
-    queryFn: () => auditLogsApi.list(filters),
-    placeholderData: keepPreviousData,
   });
 }

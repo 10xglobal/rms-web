@@ -5,7 +5,8 @@ import { CheckCircle2, Loader2, PenLine } from "lucide-react";
 import { toast } from "@/lib/toast";
 import { FormField } from "@/components/common/form-field";
 import { SectionCard } from "@/components/common/section-card";
-import { SignaturePad } from "@/components/common/signature-pad";
+import dynamic from "next/dynamic";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -250,3 +251,9 @@ export function SignaturesCard({
 
   return bare ? body : <SectionCard title={title}>{body}</SectionCard>;
 }
+
+/** Loaded on demand: the canvas code is only needed when someone actually signs. */
+const SignaturePad = dynamic(
+  () => import("@/components/common/signature-pad").then((m) => m.SignaturePad),
+  { ssr: false, loading: () => <Skeleton className="h-40 w-full rounded-xl" /> },
+);

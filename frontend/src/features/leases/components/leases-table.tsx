@@ -101,7 +101,7 @@ function LeasesContent() {
   const router = useRouter();
   const params = useSearchParams();
   const { user } = useAuth();
-  const { data, isLoading } = useLeases();
+  const { data, isLoading, isError, refetch } = useLeases();
   const canWrite = user?.role === "SUPER_ADMIN" || user?.role === "MANAGER";
   const wizardOpen = canWrite && params.get("new") === "1";
   const isTenant = user?.role === "TENANT";
@@ -125,6 +125,8 @@ function LeasesContent() {
         columns={COLUMNS}
         data={data?.items ?? []}
         isLoading={isLoading}
+        isError={isError}
+        onRetry={() => void refetch()}
         searchPlaceholder="Search by unit or tenant"
         onRowClick={(lease) => router.push(`/leases/${lease.id}`)}
         filters={FILTERS}

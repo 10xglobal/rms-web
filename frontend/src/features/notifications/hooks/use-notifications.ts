@@ -5,7 +5,6 @@ import {
   notificationTemplatesApi,
   type Id,
   type NotificationFilters,
-  type SendNotificationRequest,
   type UpdateNotificationTemplateRequest,
 } from "@/lib/api";
 import { useInvalidate } from "@/lib/query/invalidate";
@@ -54,14 +53,6 @@ export function useMarkAllNotificationsRead() {
   const invalidate = useInvalidate();
   return useMutation({
     mutationFn: () => notificationsApi.markAllRead(),
-    onSuccess: () => invalidate("notifications"),
-  });
-}
-
-export function useSendNotification() {
-  const invalidate = useInvalidate();
-  return useMutation({
-    mutationFn: (body: SendNotificationRequest) => notificationsApi.send(body),
     onSuccess: () => invalidate("notifications"),
   });
 }

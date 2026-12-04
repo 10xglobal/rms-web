@@ -143,7 +143,7 @@ function penaltyColumns(
 export function PenaltiesView() {
   const { user } = useAuth();
   const invalidate = useInvalidate();
-  const { data, isLoading } = usePenalties();
+  const { data, isLoading, isError, refetch } = usePenalties();
   const penalties = useMemo(() => data?.items ?? [], [data]);
   const byInvoice = useMemo(() => summarizeByInvoice(penalties), [penalties]);
   const [historyInvoice, setHistoryInvoice] = useState<InvoicePenaltySummary | null>(null);
@@ -199,6 +199,8 @@ export function PenaltiesView() {
             columns={invoiceColumns}
             data={byInvoice}
             isLoading={isLoading}
+            isError={isError}
+            onRetry={() => void refetch()}
             searchPlaceholder="Search by invoice, tenant or unit"
             filters={[STATUS_FILTER]}
             onRowClick={setHistoryInvoice}
@@ -211,6 +213,8 @@ export function PenaltiesView() {
             columns={columns}
             data={penalties}
             isLoading={isLoading}
+            isError={isError}
+            onRetry={() => void refetch()}
             searchPlaceholder="Search by invoice, tenant or unit"
             filters={[STATUS_FILTER]}
             onRowClick={(p) =>

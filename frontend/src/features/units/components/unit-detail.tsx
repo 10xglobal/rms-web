@@ -213,12 +213,14 @@ function CurrentLeaseTab({ unit, canWrite }: { unit: Unit; canWrite: boolean }) 
 }
 
 function InventoryTab({ unitId }: { unitId: Id }) {
-  const { data, isLoading } = useInventory({ ...ALL_ROWS, unitId });
+  const { data, isLoading, isError, refetch } = useInventory({ ...ALL_ROWS, unitId });
   return (
     <DataTable
       columns={inventoryColumns}
       data={data?.items ?? []}
       isLoading={isLoading}
+      isError={isError}
+      onRetry={() => void refetch()}
       searchPlaceholder="Search inventory"
       emptyTitle="No inventory recorded"
       emptyDescription="Furniture, appliances and keys for this unit appear here."
@@ -237,12 +239,18 @@ function InventoryTab({ unitId }: { unitId: Id }) {
 }
 
 function MaintenanceTab({ unitId }: { unitId: Id }) {
-  const { data, isLoading } = useMaintenanceJobs({ ...ALL_ROWS, unitId, sort: "-reportedAt" });
+  const { data, isLoading, isError, refetch } = useMaintenanceJobs({
+    ...ALL_ROWS,
+    unitId,
+    sort: "-reportedAt",
+  });
   return (
     <DataTable
       columns={maintenanceColumns}
       data={data?.items ?? []}
       isLoading={isLoading}
+      isError={isError}
+      onRetry={() => void refetch()}
       searchPlaceholder="Search jobs"
       emptyTitle="No maintenance history"
       emptyDescription="Repairs and service jobs for this unit appear here."

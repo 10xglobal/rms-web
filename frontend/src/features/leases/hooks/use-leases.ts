@@ -4,14 +4,12 @@ import {
   leasesApi,
   rentRevisionsApi,
   type CreateLeaseRequest,
-  type CreateRentRevisionRequest,
   type Id,
   type LeaseFilters,
   type LedgerFilters,
   type RenewLeaseRequest,
   type RentRevisionFilters,
   type TerminateLeaseRequest,
-  type UpdateLeaseRequest,
 } from "@/lib/api";
 import { useInvalidate } from "@/lib/query/invalidate";
 
@@ -21,11 +19,6 @@ export function useLeases(filters: LeaseFilters = ALL_ROWS) {
     queryFn: () => leasesApi.list(filters),
     placeholderData: keepPreviousData,
   });
-}
-
-/** Leases ending within 30, 60 or 90 days, for the renewal board. */
-export function useExpiringLeases(days: 30 | 60 | 90) {
-  return useLeases({ ...ALL_ROWS, status: "ACTIVE", expiringWithinDays: days, sort: "endDate" });
 }
 
 export function useLease(id: Id | undefined) {
@@ -86,14 +79,6 @@ export function useCreateLease() {
   });
 }
 
-export function useUpdateLease() {
-  const invalidate = useInvalidate();
-  return useMutation({
-    mutationFn: ({ id, body }: { id: Id; body: UpdateLeaseRequest }) => leasesApi.update(id, body),
-    onSuccess: () => invalidate(...LEASE_AFFECTED),
-  });
-}
-
 export function useRenewLease() {
   const invalidate = useInvalidate();
   return useMutation({
@@ -116,14 +101,5 @@ export function useUploadAgreement() {
   return useMutation({
     mutationFn: ({ id, form }: { id: Id; form: FormData }) => leasesApi.uploadAgreement(id, form),
     onSuccess: () => invalidate("leases"),
-  });
-}
-
-export function useCreateRentRevision() {
-  const invalidate = useInvalidate();
-  return useMutation({
-    mutationFn: ({ id, body }: { id: Id; body: CreateRentRevisionRequest }) =>
-      leasesApi.createRentRevision(id, body),
-    onSuccess: () => invalidate("leases", "rent-revisions"),
   });
 }

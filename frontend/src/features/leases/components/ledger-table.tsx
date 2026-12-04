@@ -52,15 +52,21 @@ const columns: ColumnDef<LedgerEntry, unknown>[] = [
 export function LedgerEntriesTable({
   entries,
   isLoading = false,
+  isError = false,
+  onRetry,
 }: {
   entries: LedgerEntry[];
   isLoading?: boolean;
+  isError?: boolean;
+  onRetry?: () => void;
 }) {
   return (
     <DataTable
       columns={columns}
       data={entries}
       isLoading={isLoading}
+      isError={isError}
+      onRetry={onRetry}
       searchPlaceholder="Search the ledger"
       emptyTitle="No ledger entries yet"
       emptyDescription="Invoices, penalties and payments appear here."
@@ -84,6 +90,13 @@ export function LedgerEntriesTable({
 
 /** Append only ledger of one lease, newest entry first. */
 export function LedgerTable({ leaseId }: { leaseId: Id }) {
-  const { data, isLoading } = useLeaseLedger(leaseId, ALL_ROWS);
-  return <LedgerEntriesTable entries={data?.items ?? []} isLoading={isLoading} />;
+  const { data, isLoading, isError, refetch } = useLeaseLedger(leaseId, ALL_ROWS);
+  return (
+    <LedgerEntriesTable
+      entries={data?.items ?? []}
+      isLoading={isLoading}
+      isError={isError}
+      onRetry={() => void refetch()}
+    />
+  );
 }
