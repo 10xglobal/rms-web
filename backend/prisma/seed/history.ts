@@ -12,6 +12,7 @@ import { DocumentSequenceService } from '../../src/common/sequences/document-seq
 import { Notifier } from '../../src/notifications/notifier';
 import { toCents } from '../../src/common/money/money';
 import { addDays, addPeriods, colomboAt, dayOfMonth, dbDate, monthOf } from '../../src/common/time/dates';
+import { planMaintenance } from './operations';
 import type { SeededLease } from './portfolio';
 import { Rng } from './portfolio';
 
@@ -187,6 +188,9 @@ export async function seedHistory(
     });
     payments++;
   };
+
+  // Maintenance jobs happen inside the replay, so their invoices and payments hit the ledger on the day.
+  await planMaintenance(prisma, { today, notifyFrom, leases, engine, notifier, hooks: { on, plan, sendAt } });
 
   // Revisions for anniversaries before the window (the mock does the same).
   await engine.applyRentRevisions(prisma, addDays(simStart, -1));

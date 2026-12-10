@@ -12,6 +12,7 @@ import * as argon2 from 'argon2';
 import { resolve } from 'node:path';
 import { DEMO_PASSWORD, DEMO_TENANTS, EXPENSE_CATEGORIES, PROPERTY, ROLE_DEFS, STAFF, TEMPLATES } from './seed/catalog';
 import { seedHistory } from './seed/history';
+import { seedExpenses } from './seed/operations';
 import { seedPortfolio } from './seed/portfolio';
 
 const prisma = new PrismaClient();
@@ -99,6 +100,13 @@ async function seedUsers(): Promise<void> {
     `History: ${history.invoices} invoices, ${history.payments} payments, ${history.penalties} penalties, ` +
       `${history.revisions} revisions, ${history.ledgerRows} ledger rows, ${history.notifications} notifications (${Math.round((Date.now() - started) / 1000)}s).`,
   );
+  const expenses = await seedExpenses(prisma, {
+    today: seedToday(),
+    accountantId: accountant.id,
+    storageDir: resolve(process.env.LOCAL_STORAGE_DIR ?? './storage'),
+  });
+  const [jobs, allExpenses] = await Promise.all([prisma.maintenanceJob.count(), prisma.expense.count()]);
+  console.log(`Operations: ${jobs} maintenance jobs, ${allExpenses} expenses (${expenses} operating, the rest from repairs).`);
   console.log(
     `Portfolio: ${portfolio.units} units, ${portfolio.tenants} tenants, ${portfolio.leases} leases, ${portfolio.agreements} agreement files.`,
   );

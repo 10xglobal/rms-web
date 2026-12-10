@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { BillingEngine } from '../billing/billing-engine';
 import { ClockService } from '../common/time/clock.service';
 import { addDays, addPeriods, colomboAt, dayOfMonth, dbDate, type IsoDate, monthOf, startOfColomboDay } from '../common/time/dates';
+import { postRecurringExpenses } from '../expenses/recurring-expenses';
 import { NotificationDispatcher } from '../notifications/dispatcher.service';
 import { Notifier } from '../notifications/notifier';
 import { PrismaService } from '../prisma/prisma.service';
@@ -15,6 +16,7 @@ export const JOBS = {
   'generate-invoices': { cron: '30 0 * * *', time: '00:30:00' },
   'accrue-penalties': { cron: '0 1 * * *', time: '01:00:00' },
   'rent-revision': { cron: '30 1 * * *', time: '01:30:00' },
+  'recurring-expenses': { cron: '0 2 1 * *', time: '02:00:00' },
   'lease-expiry-alerts': { cron: '0 8 * * *', time: '08:00:00' },
   'payment-reminders': { cron: '0 9 * * *', time: '09:00:00' },
 } as const;
@@ -127,6 +129,9 @@ export class JobRunner {
         this.dispatcher.kick();
         return { revisions: revisions.length, notifications: notices };
       }
+      case 'recurring-expenses':
+        // Posts the month's copies; safe on any day, a missed 1st heals on the next run.
+        return { month: monthOf(date), posted: await postRecurringExpenses(this.prisma, date, at) };
       case 'lease-expiry-alerts': {
         const notifications = await this.notifier.leaseExpiryAlerts(this.prisma, date, { at });
         this.dispatcher.kick();

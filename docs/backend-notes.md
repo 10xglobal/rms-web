@@ -233,3 +233,19 @@ Running list of API contract changes and backend decisions for Dasun. The contra
   6. Failed job alert (D9): the contract has no notification event for it, so a job that exhausts its retries emails the super admins directly and does not create an in app row. An in app alert needs a new `NotificationEvent` value (for example `JOB_FAILED`) in `types.ts`, please add it if you want one.
   7. Not built yet: `recurring-expenses` (slice 6), `monthly-statements` (with the statement report, slice 7) and `backup` (deployment, outside the API).
 - Backend action: none. No contract change.
+
+### 2026-12-10: backend slice 6 (maintenance and expenses) live
+
+- Type: decision
+- Where: `backend/src/maintenance`, `backend/src/expenses`, `backend/src/jobs`, `backend/prisma/seed/operations.ts`, branch `feature/be-foundation`
+- Change: every `/maintenance-jobs`, `/maintenance-staff`, `/expense-categories` and `/expenses` endpoint of contract sections 2.7 and 2.8 now runs against Postgres and was checked in the browser (manager creates a chargeable job, adds labour and material, starts and completes it, the tenant invoice shows both lines; the technician opens the job on a phone; the tenant sends a request; the accountant adds an expense and a category, a duplicate name shows "This category already exists"). The `recurring-expenses` job runs at 02:00 on the 1st of each month. Behaviour worth knowing:
+  1. Status changes through `PATCH` follow handover 4.7: REQUESTED to APPROVED or CANCELLED, APPROVED to IN_PROGRESS or CANCELLED, IN_PROGRESS to CANCELLED. Anything else is 409 with a readable message. `status: COMPLETED` in a PATCH is 422 (use `POST /complete`). Assigning a technician to a REQUESTED job moves it to APPROVED. Moving to APPROVED without a technician is 422 `errors.assignedToId`. COMPLETED and CANCELLED jobs cannot be edited (409).
+  2. Maintenance staff may change the status of their own jobs, add and remove costs, upload photos and complete. Changing the assignee or the chargeable flag, or cancelling, is 403 for them.
+  3. Tenants may report only on the unit of their own live lease (403 otherwise). Their requests are always REQUESTED, never chargeable and never assigned, whatever the body says. A tenant may add photos only to their own requests.
+  4. Completing a chargeable job with a lease and costs issues the MAINTENANCE invoice (due 14 days later, one `lineItems` row per cost line, in entry order). A non chargeable job with costs posts one "Repairs" expense: vendor is the technician's name (or "Contractor"), description `MJ-2026-0001 Leaking tap (unit A-101)`. Costs may still be added after completing until an invoice exists, then `POST /invoice` bills them.
+  5. D18: voiding a maintenance invoice clears the job's `invoiceId`, so costs unlock and the job can be billed again.
+  6. Messages: a tenant request alerts every manager in app ("New maintenance request"), an assignment alerts the technician ("New job assigned"), and the tenant of the job's lease gets `MAINTENANCE_UPDATE` when the job is assigned, started, completed or cancelled.
+  7. Recurring expenses follow handover 4.8 exactly. A run on any day posts the copy dated the 1st of that month, so a missed 1st heals on the next run (`pnpm job:run recurring-expenses --date=...`).
+  8. Expense category not found on create or update is 404 "Category not found", like the mock.
+  9. Seed (handover 9.5): 29 jobs (21 completed, 3 in progress, 1 approved, 3 requested, 1 cancelled) replayed inside the billing history, including 4 tenant damage jobs whose invoices are paid, and 81 expenses (12 months of the five recurring series, 3 quarterly rates, the insurance premium, 17 Repairs from completed jobs).
+- Backend action: none. No contract change.

@@ -457,6 +457,8 @@ export class BillingEngine {
     if (toCents(invoice.paid) > 0) throw Errors.conflict('Reverse the payment allocations before voiding a paid invoice');
     const outstanding = toCents(invoice.amount) - toCents(invoice.paid);
     await tx.invoice.update({ where: { id: invoiceId }, data: { status: 'VOID', voidReason: reason, voidedAt: opts.at } });
+    // D18: a voided maintenance invoice unlocks the job's costs so staff can correct and re-invoice.
+    await tx.maintenanceJob.updateMany({ where: { invoiceId }, data: { invoiceId: null } });
     await this.postLedger(tx, {
       leaseId: invoice.leaseId,
       type: 'REVERSAL',

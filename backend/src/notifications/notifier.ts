@@ -31,6 +31,8 @@ export interface TenantMessage {
    * the dispatcher moves them on.
    */
   delivered?: boolean;
+  /** Extra part of the dedupe key, when one entity can trigger the event more than once a day. */
+  dedupeTag?: string;
 }
 
 export interface StaffAlert {
@@ -107,7 +109,7 @@ export class Notifier {
         ...this.initialState(template.channel, message.at, message.delivered),
         relatedType: message.related?.type ?? null,
         relatedId: message.related?.id ?? null,
-        dedupeKey: [message.event, message.related?.type ?? 'TENANT', message.related?.id ?? tenant.id, template.channel, message.date].join(':'),
+        dedupeKey: [message.event, message.related?.type ?? 'TENANT', message.related?.id ?? tenant.id, template.channel, message.date, ...(message.dedupeTag ? [message.dedupeTag] : [])].join(':'),
         createdAt: message.at,
       });
     }
