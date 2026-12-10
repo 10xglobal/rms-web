@@ -9,6 +9,8 @@ import { orderByFor, pageWindow, toPaginated } from '../common/pagination/pagina
 import { ClockService } from '../common/time/clock.service';
 import { colomboDateOf, formatDisplayDate, parseIsoDateTime } from '../common/time/dates';
 import { simplePdf } from '../documents/simple-pdf';
+import { NotificationDispatcher } from '../notifications/dispatcher.service';
+import { Notifier } from '../notifications/notifier';
 import type { Db } from '../prisma/prisma.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { momentRange, ownLeases } from './access';
@@ -50,6 +52,8 @@ export class PaymentsService {
     private readonly engine: BillingEngine,
     private readonly audit: AuditService,
     private readonly clock: ClockService,
+    private readonly notifier: Notifier,
+    private readonly dispatcher: NotificationDispatcher,
   ) {}
 
   // Payments ---------------------------------------------------------------
@@ -137,8 +141,10 @@ export class PaymentsService {
         entityId: result.paymentId,
         after: { amountCents: body.amountCents, method: body.method, leaseId: body.leaseId },
       });
+      await this.notifier.receiptIssued(tx, result.paymentId, { date: today, at: now });
       return result;
     });
+    this.dispatcher.kick();
     const payment = await this.detail(this.prisma, paymentId);
     const receipt = await this.prisma.receipt.findUniqueOrThrow({ where: { id: receiptId ?? '' }, include: RECEIPT_INCLUDE });
     return { payment, receipt: toReceipt(receipt) };

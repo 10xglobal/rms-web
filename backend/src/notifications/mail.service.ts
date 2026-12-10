@@ -10,9 +10,10 @@ export interface MailMessage {
 }
 
 /**
- * Outbound email. Slice 1 only has the "log" driver: messages are written to the server log and
- * kept in a small in memory outbox (development and tests read links from it). Real providers and
- * the full notification service (templates, retries, delivery log) arrive in slice 5.
+ * Outbound email. Only the "log" driver exists so far: messages are written to the server log and
+ * kept in a small in memory outbox (development and tests read links from it). A real provider
+ * (Resend or SES, D11) plugs in here once the client has an account. Templates, retries and the
+ * delivery log live in the notification dispatcher.
  */
 @Injectable()
 export class MailService {

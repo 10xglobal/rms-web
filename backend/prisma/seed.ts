@@ -97,7 +97,7 @@ async function seedUsers(): Promise<void> {
   });
   console.log(
     `History: ${history.invoices} invoices, ${history.payments} payments, ${history.penalties} penalties, ` +
-      `${history.revisions} revisions, ${history.ledgerRows} ledger rows (${Math.round((Date.now() - started) / 1000)}s).`,
+      `${history.revisions} revisions, ${history.ledgerRows} ledger rows, ${history.notifications} notifications (${Math.round((Date.now() - started) / 1000)}s).`,
   );
   console.log(
     `Portfolio: ${portfolio.units} units, ${portfolio.tenants} tenants, ${portfolio.leases} leases, ${portfolio.agreements} agreement files.`,

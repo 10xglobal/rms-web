@@ -6,9 +6,10 @@
  * payment from the tenant's profile, apply rent revisions, apply move-outs, accrue penalties, then
  * record the payments planned for the day.
  */
-import type { PaymentMethod, PrismaClient } from '@prisma/client';
+import type { NotificationEvent, PaymentMethod, PrismaClient } from '@prisma/client';
 import { BillingEngine } from '../../src/billing/billing-engine';
 import { DocumentSequenceService } from '../../src/common/sequences/document-sequence.service';
+import { Notifier } from '../../src/notifications/notifier';
 import { toCents } from '../../src/common/money/money';
 import { addDays, addPeriods, colomboAt, dayOfMonth, dbDate, monthOf } from '../../src/common/time/dates';
 import type { SeededLease } from './portfolio';
@@ -39,7 +40,11 @@ export interface HistoryResult {
   penalties: number;
   revisions: number;
   ledgerRows: number;
+  notifications: number;
 }
+
+/** Messages are replayed for the last 75 days only (handover 9.5). */
+const NOTIFY_DAYS = 75;
 
 export async function seedHistory(
   prisma: PrismaClient,
@@ -47,6 +52,13 @@ export async function seedHistory(
 ): Promise<HistoryResult> {
   const { today, leases, accountantId } = opts;
   const engine = new BillingEngine(new DocumentSequenceService());
+  const notifier = new Notifier();
+  const notifyFrom = addDays(today, -NOTIFY_DAYS);
+  /** A message moment on a replayed day, never later than now. */
+  const sendAt = (date: string, time: string) => {
+    const at = colomboAt(date, time);
+    return at > opts.now ? new Date(opts.now.getTime() - 60_000) : at;
+  };
   const rng = new Rng(20261203);
   const rules = await engine.rules(prisma);
   const currentMonth = monthOf(today);
@@ -149,10 +161,11 @@ export async function seedHistory(
     const paidAt = planned > opts.now ? new Date(opts.now.getTime() - 60_000) : planned;
     const base = { leaseId: item.leaseId, method, reference: reference(method), paidAt, recordedById: accountantId };
     await prisma.$transaction(async (tx) => {
+      let result: { paymentId: string };
       if (item.amountCents !== null) {
-        await engine.recordPayment(tx, { ...base, amountCents: Math.min(item.amountCents, outstanding), mode: 'AUTO' }, date);
+        result = await engine.recordPayment(tx, { ...base, amountCents: Math.min(item.amountCents, outstanding), mode: 'AUTO' }, date);
       } else if (profile.kind === 'DELINQUENT') {
-        await engine.recordPayment(
+        result = await engine.recordPayment(
           tx,
           {
             ...base,
@@ -168,8 +181,9 @@ export async function seedHistory(
           date,
         );
       } else {
-        await engine.recordPayment(tx, { ...base, amountCents: outstanding, mode: 'AUTO' }, date);
+        result = await engine.recordPayment(tx, { ...base, amountCents: outstanding, mode: 'AUTO' }, date);
       }
+      if (date >= notifyFrom) await notifier.receiptIssued(tx, result.paymentId, { date, at: paidAt, delivered: true });
     });
     payments++;
   };
@@ -182,7 +196,11 @@ export async function seedHistory(
     if (dayOfMonth(d) === rules.billingDay) {
       const period = addPeriods(monthOf(d), 1);
       const { created } = await engine.generateInvoices(prisma, period, { issueDate: d, today: d, at: colomboAt(d, '00:30:00') });
-      const invoices = await prisma.invoice.findMany({ where: { id: { in: created } }, select: { leaseId: true, amount: true, dueDate: true, period: true } });
+      const invoices = await prisma.invoice.findMany({
+        where: { id: { in: created } },
+        orderBy: { number: 'asc' },
+        select: { leaseId: true, amount: true, dueDate: true, period: true },
+      });
       for (const inv of invoices) {
         const profile = profiles.get(inv.leaseId)!;
         if (profile.kind === 'DELINQUENT' && profile.unpaidFromPeriod && inv.period && inv.period >= profile.unpaidFromPeriod) continue;
@@ -200,9 +218,14 @@ export async function seedHistory(
         }
       }
     }
-    await engine.applyRentRevisions(prisma, d);
+    const revised = await engine.applyRentRevisions(prisma, d);
     for (const fn of events.get(d) ?? []) await fn();
     await engine.accruePenalties(prisma, d);
+    if (d >= notifyFrom) {
+      for (const id of revised) await notifier.rentRevisionNotice(prisma, id, { date: d, at: sendAt(d, '09:00:00'), delivered: true });
+      await notifier.paymentReminders(prisma, d, { at: sendAt(d, '09:05:00'), delivered: true });
+      await notifier.leaseExpiryAlerts(prisma, d, { at: sendAt(d, '09:10:00'), delivered: true });
+    }
     for (const item of plans.get(d) ?? []) await execute(d, item);
   }
 
@@ -238,11 +261,37 @@ export async function seedHistory(
   }
   await engine.syncInvoiceStatuses(prisma, today);
 
-  const [invoices, penalties, revisions, ledgerRows] = await Promise.all([
+  // Staff bells (D9 alerts arrive with maintenance and the jobs): a few per demo login, newest unread.
+  const staff = await prisma.user.findMany({ where: { role: { not: 'TENANT' } }, select: { id: true, role: true } });
+  for (const user of staff) {
+    const alerts: [NotificationEvent, string, string][] =
+      user.role === 'MAINTENANCE'
+        ? [
+            ['MAINTENANCE_UPDATE', 'New job assigned', 'A maintenance job was assigned to you.'],
+            ['MAINTENANCE_UPDATE', 'Job scheduled', 'A visit is scheduled for tomorrow.'],
+          ]
+        : [
+            ['OVERDUE_NOTICE', 'Overdue invoices need follow up', 'Several rent invoices are overdue and accruing penalties.'],
+            ['LEASE_EXPIRY_30', 'Leases expiring within 30 days', 'Review renewals for leases ending this month.'],
+            ['MAINTENANCE_UPDATE', 'Maintenance request awaiting approval', 'A tenant raised a new request.'],
+            ['RECEIPT_ISSUED', 'Payment recorded', 'A payment was recorded and a receipt issued.'],
+          ];
+    for (const [i, [event, subject, body]] of alerts.entries()) {
+      const at = sendAt(addDays(today, -i), `${String(8 + i).padStart(2, '0')}:30:00`);
+      await notifier.notifyUsers(prisma, { event, userIds: [user.id], subject, body, at, dedupe: `seed:${i}` });
+      if (i >= 2) await prisma.notification.updateMany({ where: { dedupeKey: `seed:${i}:${user.id}` }, data: { status: 'READ', readAt: at } });
+    }
+  }
+  // Tenants have read their older in app messages.
+  await prisma.$executeRaw`UPDATE "Notification" SET status = 'READ', "readAt" = "createdAt" + interval '2 hours'
+    WHERE channel = 'IN_APP' AND "tenantId" IS NOT NULL AND "createdAt" < ${colomboAt(addDays(today, -3), '00:00:00')}`;
+
+  const [invoices, penalties, revisions, ledgerRows, notifications] = await Promise.all([
     prisma.invoice.count(),
     prisma.penalty.count(),
     prisma.rentRevision.count(),
     prisma.ledgerEntry.count(),
+    prisma.notification.count(),
   ]);
-  return { invoices, payments, penalties, revisions, ledgerRows };
+  return { invoices, payments, penalties, revisions, ledgerRows, notifications };
 }
