@@ -12,6 +12,7 @@ import { DocumentSequenceService } from '../../src/common/sequences/document-seq
 import { Notifier } from '../../src/notifications/notifier';
 import { toCents } from '../../src/common/money/money';
 import { addDays, addPeriods, colomboAt, dayOfMonth, dbDate, monthOf } from '../../src/common/time/dates';
+import { planInspections } from './inspections';
 import { planMaintenance } from './operations';
 import type { SeededLease } from './portfolio';
 import { Rng } from './portfolio';
@@ -42,6 +43,7 @@ export interface HistoryResult {
   revisions: number;
   ledgerRows: number;
   notifications: number;
+  inventoryItems: number;
 }
 
 /** Messages are replayed for the last 75 days only (handover 9.5). */
@@ -49,7 +51,7 @@ const NOTIFY_DAYS = 75;
 
 export async function seedHistory(
   prisma: PrismaClient,
-  opts: { today: string; now: Date; leases: SeededLease[]; accountantId: string; adminId: string; adminName: string },
+  opts: { today: string; now: Date; leases: SeededLease[]; accountantId: string; adminId: string; adminName: string; storageDir: string },
 ): Promise<HistoryResult> {
   const { today, leases, accountantId } = opts;
   const engine = new BillingEngine(new DocumentSequenceService());
@@ -92,7 +94,7 @@ export async function seedHistory(
     profiles.set(lease.id, { kind, unpaidFromPeriod, method });
   }
 
-  // Move-outs: notice 30 days before the move-out date, closed (settled) a week after it.
+  // Move-outs: notice 30 days before the move-out date. Settlements close the lease later.
   const events = new Map<string, (() => Promise<void>)[]>();
   const on = (date: string, fn: () => Promise<void>) => {
     const day = date < simStart ? simStart : date;
@@ -105,11 +107,7 @@ export async function seedHistory(
     on(addDays(moveOutDate, -30), async () => {
       await prisma.lease.update({ where: { id: lease.id }, data: { status: 'MOVE_OUT', moveOutDate: dbDate(moveOutDate) } });
     });
-    if (lease.finalStatus === 'CLOSED') {
-      on(addDays(moveOutDate, 7), async () => {
-        await prisma.lease.update({ where: { id: lease.id }, data: { status: 'CLOSED' } });
-      });
-    }
+    // CLOSED leases are closed by their deposit settlement (seed/inspections.ts).
   }
 
   // Payment plans -----------------------------------------------------------------
@@ -191,6 +189,8 @@ export async function seedHistory(
 
   // Maintenance jobs happen inside the replay, so their invoices and payments hit the ledger on the day.
   await planMaintenance(prisma, { today, notifyFrom, leases, engine, notifier, hooks: { on, plan, sendAt } });
+  // Inventory, inspections and settlements: move-outs and settlements run on their replay day.
+  const inspections = await planInspections(prisma, { today, notifyFrom, leases, storageDir: opts.storageDir, engine, notifier, hooks: { on, plan, sendAt } });
 
   // Revisions for anniversaries before the window (the mock does the same).
   await engine.applyRentRevisions(prisma, addDays(simStart, -1));
@@ -297,5 +297,5 @@ export async function seedHistory(
     prisma.ledgerEntry.count(),
     prisma.notification.count(),
   ]);
-  return { invoices, payments, penalties, revisions, ledgerRows, notifications };
+  return { invoices, payments, penalties, revisions, ledgerRows, notifications, inventoryItems: inspections.items };
 }

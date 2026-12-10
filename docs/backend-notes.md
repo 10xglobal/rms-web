@@ -262,3 +262,18 @@ Running list of API contract changes and backend decisions for Dasun. The contra
   5. Arrears puts PENALTY type invoices with the penalties column (they are penalties), and buckets rent and maintenance invoices by days past their due date.
   6. Monthly statements: for every live lease, last month's statement PDF is stored as a file and `MONTHLY_STATEMENT` is sent. The email body gets a download link line under the template text ("Statement for Nov 2026: <link>") because the log mail driver has no attachments yet. A lease already sent for the period is skipped, so a rerun stores and sends nothing new.
 - Backend action: none. No contract change.
+
+### 2026-12-10: backend slice 8 (inventory, inspections and deposit settlements) live
+
+- Type: decision
+- Where: `backend/src/inventory`, `backend/src/settlements`, `backend/prisma/seed/inspections.ts`, branch `feature/be-foundation`
+- Change: every `/inventory-items`, `/inspections` and `/settlements` endpoint of contract 2.9 and 2.10 now runs against Postgres and was checked in the browser (tenant2 signs the A-304 settlement on a phone, the manager approves and closes it, A-103 is completed with the separate Complete action, the demo tenant signs their move-in inspection, the technician opens the B-303 move-out on a phone). Behaviour worth knowing:
+  1. Worked examples 4.10 A (refund `12300000`) and B (balance due `-4000000`) pass as e2e tests. Two complete calls at the same moment give one 200 and one 409, and the deposit is posted once.
+  2. **Deviation from 4.10 step 3, please confirm (Dunith):** when there is a refund, completion posts a credit "Security deposit balance returned" just before the debit "Deposit refund paid to tenant", both of `refundCents`. The deposit is held outside the ledger, so without the credit a refunded lease closed showing the refund as owed (A-501 ended at +Rs. 125,000.00). With it, a fully settled lease ends at Rs. 0.00. A balance due lease is unchanged (no refund rows). It adds one ledger row compared with the mock.
+  3. Completion sets the unit VACANT only when no other live lease holds it, and the tenant FORMER only when they have no other live lease (the edge case in 4.10).
+  4. Inspection lines are ordered by category (furniture, appliance, fixture, fitting, key, as the enum), then name. A move-out starts from what the latest move-in found. On a move-out the deduction is recalculated from the snapshot replacement cost when the quantity or condition changes, unless `deductionCents` is sent. On a move-in deductions stay 0.
+  5. Signatures must be a PNG or JPEG data URL (422 `errors.imageDataUrl` "Draw a signature first" otherwise). The image, its SHA-256, the IP and the user agent are stored.
+  6. The settlement email (`SETTLEMENT_STATEMENT`) carries a link line to the stored statement PDF under the template text, like the monthly statements.
+  7. **Frontend nit (Dunith):** the inspection screen calls `GET /inspections/{id}/compare` for MAINTENANCE users, which the contract (and the mock) answers with 403. The screen copes, but it could skip the call for that role.
+  8. Seed (handover 9.3 and 9.5): 590 inventory items, 17 inspections (12 move-ins, tenant 0's waiting on their signature; 5 move-outs, B-303 still IN_PROGRESS), 4 settlements: A-501 and B-102 COMPLETED through the real engine during the history replay, A-103 APPROVED, A-304 DRAFT signed by the manager only. Inspection photos and signatures are real small PNG files.
+- Backend action: none. No contract change.

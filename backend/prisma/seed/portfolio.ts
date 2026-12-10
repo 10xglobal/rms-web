@@ -137,7 +137,7 @@ function nic(rng: Rng, female: boolean): string {
 const FIXED_UNITS: Record<number, string> = { 0: 'B-404', 8: 'A-304', 22: 'A-103', 25: 'B-303', 29: 'A-501', 30: 'B-102' };
 
 /** Writes bytes the same way FilesService does (local driver) and returns the File row data. */
-export function storeFile(storageDir: string, name: string, bytes: Buffer, uploadedById: string, createdAt: Date) {
+export function storeFile(storageDir: string, name: string, bytes: Buffer, uploadedById: string, createdAt: Date, contentType = 'application/pdf') {
   const id = randomUUID();
   const storageKey = `seed/${id}`;
   const path = resolve(storageDir, storageKey);
@@ -146,7 +146,7 @@ export function storeFile(storageDir: string, name: string, bytes: Buffer, uploa
   return {
     id,
     name,
-    contentType: 'application/pdf',
+    contentType,
     sizeBytes: bytes.length,
     storageKey,
     sha256: createHash('sha256').update(bytes).digest('hex'),

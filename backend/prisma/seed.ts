@@ -95,6 +95,7 @@ async function seedUsers(): Promise<void> {
     accountantId: accountant.id,
     adminId: admin.id,
     adminName: admin.name,
+    storageDir: resolve(process.env.LOCAL_STORAGE_DIR ?? './storage'),
   });
   console.log(
     `History: ${history.invoices} invoices, ${history.payments} payments, ${history.penalties} penalties, ` +
@@ -107,6 +108,10 @@ async function seedUsers(): Promise<void> {
   });
   const [jobs, allExpenses] = await Promise.all([prisma.maintenanceJob.count(), prisma.expense.count()]);
   console.log(`Operations: ${jobs} maintenance jobs, ${allExpenses} expenses (${expenses} operating, the rest from repairs).`);
+  const [inspections, settlements] = await Promise.all([prisma.inspection.count(), prisma.depositSettlement.groupBy({ by: ['status'], _count: true })]);
+  console.log(
+    `Inventory: ${history.inventoryItems} items, ${inspections} inspections, settlements ${settlements.map((s) => `${s.status} ${s._count}`).join(', ')}.`,
+  );
   console.log(
     `Portfolio: ${portfolio.units} units, ${portfolio.tenants} tenants, ${portfolio.leases} leases, ${portfolio.agreements} agreement files.`,
   );

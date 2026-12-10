@@ -1,5 +1,13 @@
 import { Module } from '@nestjs/common';
+import { InspectionsService } from './inspections.service';
+import { InspectionsController, InventoryController } from './inventory.controller';
+import { InventoryService } from './inventory.service';
+import { SignaturesService } from './signatures.service';
 
-/** Placeholder, filled in by its slice (handover section 12.2). */
-@Module({})
+/** Unit inventory, move-in and move-out inspections and drawn signatures (handover 4.9). */
+@Module({
+  controllers: [InventoryController, InspectionsController],
+  providers: [InventoryService, InspectionsService, SignaturesService],
+  exports: [SignaturesService],
+})
 export class InventoryModule {}
