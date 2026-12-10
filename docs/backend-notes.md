@@ -249,3 +249,16 @@ Running list of API contract changes and backend decisions for Dasun. The contra
   8. Expense category not found on create or update is 404 "Category not found", like the mock.
   9. Seed (handover 9.5): 29 jobs (21 completed, 3 in progress, 1 approved, 3 requested, 1 cancelled) replayed inside the billing history, including 4 tenant damage jobs whose invoices are paid, and 81 expenses (12 months of the five recurring series, 3 quarterly rates, the insurance premium, 17 Repairs from completed jobs).
 - Backend action: none. No contract change.
+
+### 2026-12-10: backend slice 7 (reports and monthly statements) live
+
+- Type: decision
+- Where: `backend/src/reports`, `backend/src/jobs`, `backend/src/documents/simple-pdf.ts`, branch `feature/be-foundation`
+- Change: the five `/reports/*` endpoints of contract 2.12 now run against Postgres, in JSON, PDF and a real Excel file, and were checked in the browser (every report screen renders and both export buttons download; the tenant downloads a monthly statement PDF on a phone). The `monthly-statements` job runs at 06:00 on the 1st of each month. Behaviour worth knowing:
+  1. Definitions follow handover 4.11 and share the dashboard's queries, so the income report, the P&L and the dashboard charts always agree. Income is cash received in the month split by what the allocations paid, deposit adjustments excluded (D8).
+  2. `format=xlsx` is a real .xlsx (not CSV like the mock): a bold, frozen header row and money as numbers in rupees with a `#,##0.00` format, so totals work in Excel. Profit and loss has a second sheet with expenses by category, occupancy has three sheets (by block, units not let, trend).
+  3. PDFs are the simple built in layout (paged, with "Page 1 of 3") until the Puppeteer templates replace them. Filenames: `statement-<unit>`, `income-expense-<month>`, `profit-loss-<year>`, `arrears-<date>`, `occupancy-<date>`.
+  4. Tenant statement: a `from` after `to` is 422 `errors.from`. A tenant asking for someone else's lease is 403, an unknown lease 404.
+  5. Arrears puts PENALTY type invoices with the penalties column (they are penalties), and buckets rent and maintenance invoices by days past their due date.
+  6. Monthly statements: for every live lease, last month's statement PDF is stored as a file and `MONTHLY_STATEMENT` is sent. The email body gets a download link line under the template text ("Statement for Nov 2026: <link>") because the log mail driver has no attachments yet. A lease already sent for the period is skipped, so a rerun stores and sends nothing new.
+- Backend action: none. No contract change.

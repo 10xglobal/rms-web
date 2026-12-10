@@ -6,6 +6,7 @@ import { postRecurringExpenses } from '../expenses/recurring-expenses';
 import { NotificationDispatcher } from '../notifications/dispatcher.service';
 import { Notifier } from '../notifications/notifier';
 import { PrismaService } from '../prisma/prisma.service';
+import { ReportsService } from '../reports/reports.service';
 
 /**
  * The nightly jobs (handover 5), in their run order. Each takes the business date as a parameter,
@@ -17,6 +18,7 @@ export const JOBS = {
   'accrue-penalties': { cron: '0 1 * * *', time: '01:00:00' },
   'rent-revision': { cron: '30 1 * * *', time: '01:30:00' },
   'recurring-expenses': { cron: '0 2 1 * *', time: '02:00:00' },
+  'monthly-statements': { cron: '0 6 1 * *', time: '06:00:00' },
   'lease-expiry-alerts': { cron: '0 8 * * *', time: '08:00:00' },
   'payment-reminders': { cron: '0 9 * * *', time: '09:00:00' },
 } as const;
@@ -50,6 +52,7 @@ export class JobRunner {
     private readonly notifier: Notifier,
     private readonly dispatcher: NotificationDispatcher,
     private readonly clock: ClockService,
+    private readonly reports: ReportsService,
   ) {}
 
   /**
@@ -132,6 +135,12 @@ export class JobRunner {
       case 'recurring-expenses':
         // Posts the month's copies; safe on any day, a missed 1st heals on the next run.
         return { month: monthOf(date), posted: await postRecurringExpenses(this.prisma, date, at) };
+      case 'monthly-statements': {
+        // Last month's statement for every live lease; a lease already sent for the period is skipped.
+        const result = await this.reports.sendMonthlyStatements(date, at);
+        this.dispatcher.kick();
+        return result;
+      }
       case 'lease-expiry-alerts': {
         const notifications = await this.notifier.leaseExpiryAlerts(this.prisma, date, { at });
         this.dispatcher.kick();

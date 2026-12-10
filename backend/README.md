@@ -54,7 +54,7 @@ All passwords are `demo1234`: `admin@rms.lk`, `manager@rms.lk`, `accountant@rms.
 
 ## Scheduled jobs
 
-With `JOBS_ENABLED=true` (the default outside tests) the API registers BullMQ job schedulers on Redis, cron in Asia/Colombo: `sync-statuses` 00:05, `generate-invoices` 00:30 (acts from the billing day to month end, so a missed night heals), `accrue-penalties` 01:00, `rent-revision` 01:30, `recurring-expenses` 02:00 on the 1st of the month, `lease-expiry-alerts` 08:00, `payment-reminders` 09:00, plus message delivery every minute. Every run is logged in `JobRun`. A job that fails 5 times emails the super admins. Several API instances share one schedule, each run happens once.
+With `JOBS_ENABLED=true` (the default outside tests) the API registers BullMQ job schedulers on Redis, cron in Asia/Colombo: `sync-statuses` 00:05, `generate-invoices` 00:30 (acts from the billing day to month end, so a missed night heals), `accrue-penalties` 01:00, `rent-revision` 01:30, `recurring-expenses` 02:00 and `monthly-statements` 06:00 on the 1st of the month, `lease-expiry-alerts` 08:00, `payment-reminders` 09:00, plus message delivery every minute. Every run is logged in `JobRun`. A job that fails 5 times emails the super admins. Several API instances share one schedule, each run happens once.
 
 ## Run the frontend against this API
 
