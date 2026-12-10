@@ -1,0 +1,35 @@
+# Local development services. Postgres is published on 5433 so it never clashes with a
+# PostgreSQL already installed on the developer machine (which usually owns 5432).
+# Files use the local disk driver in development (STORAGE_DRIVER=local). Production uses S3 or R2.
+name: rms
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: rms
+      POSTGRES_PASSWORD: rms
+      POSTGRES_DB: rms
+      TZ: Asia/Colombo
+    ports:
+      - '5433:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U rms -d rms']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - '6379:6379'
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pgdata:

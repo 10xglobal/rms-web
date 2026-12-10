@@ -1,0 +1,248 @@
+/**
+ * Billing history (handover 9.4): 13 months replayed day by day through the real BillingEngine, so
+ * invoices, payments, penalties, revisions and the ledger obey the same rules as the API.
+ *
+ * Per day, in job order: on the billing day generate next month's invoices and plan each one's
+ * payment from the tenant's profile, apply rent revisions, apply move-outs, accrue penalties, then
+ * record the payments planned for the day.
+ */
+import type { PaymentMethod, PrismaClient } from '@prisma/client';
+import { BillingEngine } from '../../src/billing/billing-engine';
+import { DocumentSequenceService } from '../../src/common/sequences/document-sequence.service';
+import { toCents } from '../../src/common/money/money';
+import { addDays, addPeriods, colomboAt, dayOfMonth, dbDate, monthOf } from '../../src/common/time/dates';
+import type { SeededLease } from './portfolio';
+import { Rng } from './portfolio';
+
+type ProfileKind = 'PUNCTUAL' | 'LATE' | 'PARTIAL' | 'DELINQUENT';
+
+interface Profile {
+  kind: ProfileKind;
+  /** DELINQUENT only: rent periods from this one on are never paid. */
+  unpaidFromPeriod: string | null;
+  method: PaymentMethod;
+}
+
+interface PayPlan {
+  leaseId: string;
+  /** null pays everything payable. */
+  amountCents: number | null;
+}
+
+const DELINQUENT = [8, 13, 19, 22, 30];
+const PARTIAL = [4, 11, 17];
+const LATE = [2, 6, 9, 14, 20, 24, 26];
+
+export interface HistoryResult {
+  invoices: number;
+  payments: number;
+  penalties: number;
+  revisions: number;
+  ledgerRows: number;
+}
+
+export async function seedHistory(
+  prisma: PrismaClient,
+  opts: { today: string; now: Date; leases: SeededLease[]; accountantId: string; adminId: string; adminName: string },
+): Promise<HistoryResult> {
+  const { today, leases, accountantId } = opts;
+  const engine = new BillingEngine(new DocumentSequenceService());
+  const rng = new Rng(20261203);
+  const rules = await engine.rules(prisma);
+  const currentMonth = monthOf(today);
+  const simStart = `${addPeriods(currentMonth, -13)}-${String(rules.billingDay).padStart(2, '0')}`;
+
+  // Profiles --------------------------------------------------------------------
+  const profiles = new Map<string, Profile>();
+  const byIndex = new Map<number, SeededLease>(leases.map((l) => [l.index, l]));
+  for (const lease of leases) {
+    const kind: ProfileKind = DELINQUENT.includes(lease.index)
+      ? 'DELINQUENT'
+      : PARTIAL.includes(lease.index)
+        ? 'PARTIAL'
+        : LATE.includes(lease.index)
+          ? 'LATE'
+          : 'PUNCTUAL';
+    let unpaidFromPeriod: string | null = null;
+    if (kind === 'DELINQUENT') {
+      const moveOutMonth = lease.moveOutDate ? monthOf(lease.moveOutDate) : currentMonth;
+      unpaidFromPeriod =
+        lease.index === 30
+          ? addPeriods(moveOutMonth, -2)
+          : lease.index === 22
+            ? moveOutMonth
+            : lease.index === 8
+              ? addPeriods(currentMonth, -2)
+              : addPeriods(currentMonth, -1);
+    }
+    const method = rng.pick<PaymentMethod>(['BANK_TRANSFER', 'BANK_TRANSFER', 'BANK_TRANSFER', 'CASH', 'CHEQUE', 'CARD']);
+    profiles.set(lease.id, { kind, unpaidFromPeriod, method });
+  }
+
+  // Move-outs: notice 30 days before the move-out date, closed (settled) a week after it.
+  const events = new Map<string, (() => Promise<void>)[]>();
+  const on = (date: string, fn: () => Promise<void>) => {
+    const day = date < simStart ? simStart : date;
+    if (day > today) return;
+    events.set(day, [...(events.get(day) ?? []), fn]);
+  };
+  for (const lease of leases) {
+    if (lease.finalStatus === 'ACTIVE' || !lease.moveOutDate) continue;
+    const moveOutDate = lease.moveOutDate;
+    on(addDays(moveOutDate, -30), async () => {
+      await prisma.lease.update({ where: { id: lease.id }, data: { status: 'MOVE_OUT', moveOutDate: dbDate(moveOutDate) } });
+    });
+    if (lease.finalStatus === 'CLOSED') {
+      on(addDays(moveOutDate, 7), async () => {
+        await prisma.lease.update({ where: { id: lease.id }, data: { status: 'CLOSED' } });
+      });
+    }
+  }
+
+  // Payment plans -----------------------------------------------------------------
+  const plans = new Map<string, PayPlan[]>();
+  const plan = (date: string, item: PayPlan) => {
+    if (date > today) return;
+    plans.set(date, [...(plans.get(date) ?? []), item]);
+  };
+
+  const reference = (method: PaymentMethod): string | null =>
+    method === 'CASH'
+      ? null
+      : method === 'CHEQUE'
+        ? `CHQ ${rng.int(100_000, 999_999)}`
+        : method === 'CARD'
+          ? `POS${rng.int(100_000, 999_999)}`
+          : `TRF${rng.int(1_000_000, 9_999_999)}`;
+
+  let payments = 0;
+  const execute = async (date: string, item: PayPlan) => {
+    const lease = await prisma.lease.findUniqueOrThrow({ where: { id: item.leaseId }, select: { status: true } });
+    if (lease.status === 'CLOSED' || lease.status === 'DRAFT') return;
+    const profile = profiles.get(item.leaseId)!;
+    let charges = await engine.outstandingCharges(prisma, item.leaseId);
+    if (profile.kind === 'DELINQUENT' && profile.unpaidFromPeriod) {
+      const from = profile.unpaidFromPeriod;
+      const penaltyPeriods = new Map(
+        (
+          await prisma.penalty.findMany({
+            where: { leaseId: item.leaseId, status: { in: ['ACCRUED', 'PARTLY_PAID'] } },
+            select: { id: true, invoice: { select: { period: true } } },
+          })
+        ).map((p) => [p.id, p.invoice.period]),
+      );
+      const invoicePeriods = new Map(
+        (
+          await prisma.invoice.findMany({ where: { leaseId: item.leaseId, status: { notIn: ['VOID', 'PAID'] } }, select: { id: true, period: true } })
+        ).map((i) => [i.id, i.period]),
+      );
+      charges = charges.filter((c) => {
+        const period = c.targetType === 'PENALTY' ? penaltyPeriods.get(c.id) : invoicePeriods.get(c.id);
+        return !(period && period >= from);
+      });
+    }
+    const outstanding = charges.reduce((sum, c) => sum + c.outstandingCents, 0);
+    if (outstanding <= 0) return;
+    const method = rng.chance(0.75) ? profile.method : 'BANK_TRANSFER';
+    const planned = colomboAt(date, `${String(rng.int(9, 16)).padStart(2, '0')}:${String(rng.int(0, 59)).padStart(2, '0')}:00`);
+    // A payment planned for later today is recorded just before now, never in the future.
+    const paidAt = planned > opts.now ? new Date(opts.now.getTime() - 60_000) : planned;
+    const base = { leaseId: item.leaseId, method, reference: reference(method), paidAt, recordedById: accountantId };
+    await prisma.$transaction(async (tx) => {
+      if (item.amountCents !== null) {
+        await engine.recordPayment(tx, { ...base, amountCents: Math.min(item.amountCents, outstanding), mode: 'AUTO' }, date);
+      } else if (profile.kind === 'DELINQUENT') {
+        await engine.recordPayment(
+          tx,
+          {
+            ...base,
+            amountCents: outstanding,
+            mode: 'MANUAL',
+            allocations: charges.map((c) => ({
+              targetType: c.targetType,
+              invoiceId: c.targetType === 'INVOICE' ? c.id : undefined,
+              penaltyId: c.targetType === 'PENALTY' ? c.id : undefined,
+              amountCents: c.outstandingCents,
+            })),
+          },
+          date,
+        );
+      } else {
+        await engine.recordPayment(tx, { ...base, amountCents: outstanding, mode: 'AUTO' }, date);
+      }
+    });
+    payments++;
+  };
+
+  // Revisions for anniversaries before the window (the mock does the same).
+  await engine.applyRentRevisions(prisma, addDays(simStart, -1));
+
+  // Day by day ------------------------------------------------------------------------
+  for (let d = simStart; d <= today; d = addDays(d, 1)) {
+    if (dayOfMonth(d) === rules.billingDay) {
+      const period = addPeriods(monthOf(d), 1);
+      const { created } = await engine.generateInvoices(prisma, period, { issueDate: d, today: d, at: colomboAt(d, '00:30:00') });
+      const invoices = await prisma.invoice.findMany({ where: { id: { in: created } }, select: { leaseId: true, amount: true, dueDate: true, period: true } });
+      for (const inv of invoices) {
+        const profile = profiles.get(inv.leaseId)!;
+        if (profile.kind === 'DELINQUENT' && profile.unpaidFromPeriod && inv.period && inv.period >= profile.unpaidFromPeriod) continue;
+        const dueDate = inv.dueDate.toISOString().slice(0, 10);
+        const kind: ProfileKind = profile.kind === 'DELINQUENT' ? 'LATE' : profile.kind;
+        const effective: ProfileKind = kind === 'PUNCTUAL' && rng.chance(0.08) ? 'LATE' : kind;
+        if (effective === 'PUNCTUAL') {
+          plan(addDays(dueDate, -rng.int(0, 3)), { leaseId: inv.leaseId, amountCents: null });
+        } else if (effective === 'LATE') {
+          plan(addDays(dueDate, rng.int(2, 18)), { leaseId: inv.leaseId, amountCents: null });
+        } else {
+          const part = Math.floor((toCents(inv.amount) * rng.int(55, 70)) / 100 / 100_000) * 100_000;
+          plan(addDays(dueDate, rng.int(0, 4)), { leaseId: inv.leaseId, amountCents: part });
+          plan(addDays(dueDate, rng.int(12, 24)), { leaseId: inv.leaseId, amountCents: null });
+        }
+      }
+    }
+    await engine.applyRentRevisions(prisma, d);
+    for (const fn of events.get(d) ?? []) await fn();
+    await engine.accruePenalties(prisma, d);
+    for (const item of plans.get(d) ?? []) await execute(d, item);
+  }
+
+  // Two recent penalties waived by the admin, with a reason (handover 9.5).
+  const waivable = await prisma.penalty.findMany({
+    where: { status: 'ACCRUED', date: { gte: dbDate(addDays(today, -40)) }, lease: { status: 'ACTIVE' } },
+    orderBy: [{ date: 'asc' }, { id: 'asc' }],
+    select: { id: true, leaseId: true },
+  });
+  const reasons = ['Bank transfer delayed by a public holiday', 'Goodwill, first late payment in two years'];
+  const seen = new Set<string>();
+  for (const penalty of waivable) {
+    if (seen.has(penalty.leaseId) || seen.size >= reasons.length) continue;
+    const reason = reasons[seen.size];
+    seen.add(penalty.leaseId);
+    await prisma.$transaction(async (tx) => {
+      await engine.waivePenalty(tx, penalty.id, reason, { id: opts.adminId, name: opts.adminName }, colomboAt(today, '10:15:00'));
+      await tx.auditLog.create({
+        data: { userId: opts.adminId, userName: opts.adminName, action: 'WAIVE', entity: 'Penalty', entityId: penalty.id, after: { reason }, ip: '10.0.4.21', createdAt: colomboAt(today, '10:15:00') },
+      });
+    });
+  }
+
+  // Leases and their final state must agree with the portfolio plan.
+  for (const lease of byIndex.values()) {
+    const row = await prisma.lease.findUniqueOrThrow({ where: { id: lease.id }, select: { status: true } });
+    if (row.status !== lease.finalStatus) {
+      await prisma.lease.update({
+        where: { id: lease.id },
+        data: { status: lease.finalStatus, moveOutDate: lease.moveOutDate ? dbDate(lease.moveOutDate) : null },
+      });
+    }
+  }
+  await engine.syncInvoiceStatuses(prisma, today);
+
+  const [invoices, penalties, revisions, ledgerRows] = await Promise.all([
+    prisma.invoice.count(),
+    prisma.penalty.count(),
+    prisma.rentRevision.count(),
+    prisma.ledgerEntry.count(),
+  ]);
+  return { invoices, payments, penalties, revisions, ledgerRows };
+}

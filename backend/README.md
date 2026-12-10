@@ -1,3 +1,104 @@
-# Backend
+# RMS backend
 
-Backend (NestJS) owned by Dasun. See docs/BACKEND_HANDOVER.md once available.
+NestJS REST API for the Rental Management System. Owner: Dasun.
+
+The full specification is [docs/BACKEND_HANDOVER.md](../docs/BACKEND_HANDOVER.md). The API contract is
+`frontend/src/lib/api/types.ts`, copied byte for byte into `src/contract/types.ts` (see "Contract" below).
+
+## Stack
+
+NestJS 11, TypeScript 5.9 (strict), PostgreSQL 16 with Prisma 6, Redis and BullMQ, Jest and Supertest.
+
+## Setup
+
+Requirements: Node 20 or later, pnpm 10, Docker.
+
+```bash
+cd backend
+pnpm install
+cp .env.example .env              # defaults work for local development
+docker compose up -d              # Postgres on port 5433, Redis on 6379
+pnpm db:deploy                    # apply the migrations
+pnpm seed:reset                   # wipe and seed demo data
+pnpm start:dev                    # http://localhost:4000/api/v1
+```
+
+- API base: `http://localhost:4000/api/v1`
+- Health: `GET /api/v1/health`
+- OpenAPI docs: `http://localhost:4000/api/docs` (JSON at `/api/docs-json`)
+
+Postgres is published on **5433**, not 5432, so it never clashes with a PostgreSQL installed on the machine.
+Files use the local disk driver in development (`STORAGE_DRIVER=local`, stored under `./storage`).
+
+### Demo logins
+
+All passwords are `demo1234`: `admin@rms.lk`, `manager@rms.lk`, `accountant@rms.lk`, `maintenance@rms.lk`,
+`chaminda@rms.lk`, `harini@rms.lk`, `tenant@rms.lk`, `tenant2@rms.lk`. The seed refuses to run when
+`NODE_ENV=production`.
+
+## Scripts
+
+| Script | What it does |
+| ------ | ------------ |
+| `pnpm start:dev` | Run with watch mode |
+| `pnpm build` and `pnpm start:prod` | Compile to `dist` and run it |
+| `pnpm lint` | ESLint plus the em dash check (`scripts/check-no-em-dash.mjs`) |
+| `pnpm typecheck` | `tsc --noEmit` over src, test and prisma |
+| `pnpm test` | Unit tests (`src/**/*.spec.ts`) |
+| `pnpm test:e2e` | HTTP tests against the real app and the `rms_test` database (`DATABASE_URL_TEST`) |
+| `pnpm db:migrate` | Create and apply a migration in development |
+| `pnpm db:deploy` | Apply pending migrations (CI, staging, production) |
+| `pnpm seed` / `pnpm seed:reset` | Seed an empty database / wipe every table and reseed |
+| `pnpm contract:sync` / `pnpm contract:check` | Copy the frontend contract / fail if the copy drifted |
+
+## Run the frontend against this API
+
+In `frontend/.env.local`:
+
+```
+NEXT_PUBLIC_USE_MOCKS=false
+NEXT_PUBLIC_API_URL=http://localhost:4000
+```
+
+Restart `pnpm dev` after changing these, and unregister the mock service worker in the browser
+(DevTools, Application, Service Workers) if the app ever ran in mock mode. See handover section 1.5.
+
+## Layout
+
+```
+src/
+  main.ts, app.setup.ts     bootstrap: prefix, CORS, helmet, pipes, filter, Swagger
+  config/env.ts             environment validation
+  contract/types.ts         copy of the frontend contract (do not edit)
+  common/                   money, dates and clock, domain rules, errors, validation,
+                            pagination, auth guard and decorators, audit, document numbers
+  prisma/, redis/           database and Redis clients
+  health/                   GET /health
+  auth, users, properties, tenants, leases, billing, rent-revision, penalties,
+  notifications, maintenance, expenses, inventory, settlements, reports,
+  dashboard, jobs, files    one module per area (handover 1.2)
+prisma/
+  schema.prisma             data model (handover 8)
+  migrations/               the first one also holds partial indexes and append only triggers
+  seed.ts, seed/            seed script and reference data (handover 9)
+test/                       e2e tests (Supertest)
+```
+
+## Conventions
+
+- Money is integer cents in the API (`...Cents`) and `NUMERIC(12,2)` in the database. Convert only with
+  `toCents` and `fromCents` in `src/common/money/money.ts`. Rates are integer basis points. Round half up.
+- "Today" is the Colombo calendar date from `ClockService`, never `new Date()` in business code.
+  Timestamps are serialised with the `+05:30` offset, calendar dates as `YYYY-MM-DD`.
+- Errors are always `{ statusCode, code, message, errors? }`. Throw `Errors.*` from
+  `src/common/errors/api-error.ts`. Validation failures are 422 with dotted field paths.
+- Every endpoint needs a user unless marked `@Public()`. Restrict roles with `@Roles(...)`.
+- Write an audit row with `AuditService.record(tx, ...)` in the same transaction as the change.
+- No em dash characters and no AI attribution anywhere (see the root `CLAUDE.md`).
+- Branches `feature/be-<module>`, Conventional Commits such as `feat(backend): add invoice generation job`.
+
+## Contract
+
+`src/contract/types.ts` is a copy of `frontend/src/lib/api/types.ts`. Never edit the copy. When the contract
+changes, run `pnpm contract:sync`. CI runs `pnpm contract:check` and fails on drift, and a unit test checks
+that every Prisma enum lists exactly the contract values. Contract changes follow handover section 1.4.

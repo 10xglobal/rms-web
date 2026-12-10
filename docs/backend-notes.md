@@ -182,3 +182,24 @@ Running list of API contract changes and backend decisions for Dasun. The contra
 - Change: decided by Dunith (D15, refined). The reverse request now carries `reasonType` MISTAKE, CHEQUE_BOUNCED or OTHER next to the free text `reason`. CHEQUE_BOUNCED backfills late penalties for each RENT invoice the payment had cleared, one per day from the day it looked paid up to the day before the reversal, respecting grace days, the unpaid rent base, the per invoice cap and existing penalty days. The other types never backfill. Breaking change for callers of the earlier endpoint: `reasonType` is now required (422 without it).
 - Backend action: add the column and enum, require `reasonType`, run the backfill in the reversal transaction (idempotent on `(invoiceId, date)`), audit the type with the reason.
 
+
+### 2026-12-09: backend foundation decisions
+
+- Type: decision
+- Where: `backend/` (slice 0, branch `feature/be-foundation`), handover section 10
+- Change: Dasun settled the backend-owned decisions with the handover defaults. D13: UUID ids. D14: money stays `NUMERIC(12,2)`, converted to integer cents only in `backend/src/common/money/money.ts`. D6: fixed role checks per endpoint from the role matrix, `RoleRecord.permissions` stays editable but informational. D12: signed file URLs served by the API, local disk in development, S3 or R2 in production (MinIO dropped because its images are no longer published). D17: rate limiting plus lockout after 5 failed logins for 15 minutes (429 `TOO_MANY_ATTEMPTS`), no 2FA in v1. D22: no penalty back fill for missed job days, `generate-invoices` self heals. Refresh token in an HTTP-only cookie as in handover 2.4. Until the owners answer, the backend also follows the recommended defaults for D4, D5, D8, D9, D16, D18, D19, D20, D25 to D29. D23 (`hasAgreement`) waits for Dunith because it changes `types.ts`.
+- Backend action: none for the frontend. Contract unchanged. The backend keeps a copy of `types.ts` in `backend/src/contract/types.ts`, checked in CI with `pnpm contract:check`, so any contract change must run `pnpm contract:sync` in `backend/`.
+
+### 2026-12-09: backend slices 1 and 2 live, small behaviour notes
+
+- Type: decision
+- Where: `backend/` (auth, users, settings, properties, units, tenants, leases, files), branch `feature/be-foundation`
+- Change: auth, users, roles, audit logs, settings, property, units, tenants, leases, agreements and `/files/{id}` now run against Postgres and were checked in the browser with `NEXT_PUBLIC_USE_MOCKS=false`. Behaviour worth knowing on the frontend: (1) `POST /leases/{id}/renew`, `POST /leases/{id}/terminate` and `POST /properties/{id}/logo` answer 200 like the mock, uploads that create a record answer 201. (2) `Unit.sizeSqft` is stored as a whole number, a decimal size is rounded. (3) Uploads are checked by content: a file named `.pdf` that is not a PDF gets 422 with `errors.file`. (4) Download responses carry `filename="..."` (ASCII) plus `filename*` (UTF-8), so `saveFile` keeps working. (5) The login endpoints are limited to 20 requests a minute per IP (`AUTH_RATE_LIMIT_PER_MINUTE`).
+- Backend action: none. No contract change.
+
+### 2026-12-09: backend slice 3 (billing and dashboard) live
+
+- Type: decision
+- Where: `backend/src/billing`, `backend/src/dashboard`, `backend/prisma/seed/history.ts`, branch `feature/be-foundation`
+- Change: invoices, payments, receipts, penalties, `leases/{id}/balance`, `leases/{id}/outstanding-charges`, `leases/{id}/ledger` and `dashboard/summary` now run against Postgres and were checked in the browser (record payment, receipt, reverse, manual invoice, PDFs, waiver, tenant invoices). The seed replays 13 months through the same billing engine the API uses, so ledgers always equal the open charges minus credit. Behaviour worth knowing: (1) `POST /invoices/generate` answers 200 with `{period, created, skipped}`. (2) Collected, income and recent activity leave out reversed payments as well as `DEPOSIT_ADJUSTMENT` (the money never arrived), the mock counted reversed ones. (3) A manual RENT invoice for a period that already has a live rent invoice is 409. (4) `POST /payments` rejects a `paidAt` in the future (422 `errors.paidAt`) and duplicate MANUAL targets (422 `errors.allocations`). (5) Penalty waive reasons need at least 5 characters, as the handover says (the mock accepted 2). (6) PDFs are simple one page documents for now, named `invoice-<number>.pdf` and `receipt-<number>.pdf`. (7) Invoice status filters follow the derived status for today, so an invoice turns OVERDUE in lists the day after its due date even before the nightly job runs.
+- Backend action: none. No contract change.
