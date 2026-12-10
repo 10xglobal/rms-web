@@ -13,7 +13,7 @@ import { formatLkr, toCents } from '../common/money/money';
 import { orderByFor, pageWindow, toPaginated } from '../common/pagination/pagination';
 import { ClockService } from '../common/time/clock.service';
 import { dbDate, formatDisplayDate } from '../common/time/dates';
-import { simplePdf } from '../documents/simple-pdf';
+import { DocumentsService } from '../documents/documents.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { ownLeases } from './access';
 import { BillingEngine } from './billing-engine';
@@ -43,6 +43,7 @@ const INVOICE_SORT = {
 @Injectable()
 export class InvoicesService {
   constructor(
+    private readonly documents: DocumentsService,
     private readonly prisma: PrismaService,
     private readonly engine: BillingEngine,
     private readonly audit: AuditService,
@@ -229,6 +230,6 @@ export class InvoicesService {
           ]
         : []),
     ].filter((line, index, all) => line !== '' || (index > 0 && all[index - 1] !== ''));
-    return { bytes: simplePdf(`Invoice ${invoice.number}`, lines), filename: `invoice-${invoice.number}.pdf` };
+    return { bytes: await this.documents.pdf(`Invoice ${invoice.number}`, lines), filename: `invoice-${invoice.number}.pdf` };
   }
 }

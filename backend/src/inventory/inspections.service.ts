@@ -16,7 +16,7 @@ import { formatLkr, fromCents, toCents } from '../common/money/money';
 import { orderByFor, pageWindow, toPaginated } from '../common/pagination/pagination';
 import { ClockService } from '../common/time/clock.service';
 import { dbDate, formatDisplayDate, isoDate } from '../common/time/dates';
-import { simplePdf } from '../documents/simple-pdf';
+import { DocumentsService } from '../documents/documents.service';
 import { FilesService, type UploadedFileLike } from '../files/files.service';
 import type { Db } from '../prisma/prisma.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -54,6 +54,7 @@ const kind = (type: string) => (type === 'MOVE_IN' ? 'move-in' : 'move-out');
 @Injectable()
 export class InspectionsService {
   constructor(
+    private readonly documents: DocumentsService,
     private readonly prisma: PrismaService,
     private readonly clock: ClockService,
     private readonly audit: AuditService,
@@ -242,7 +243,7 @@ export class InspectionsService {
       ...(d.type === 'MOVE_OUT' ? [`Total deductions ${formatLkr(d.totalDeductionCents)}`] : []),
       ...d.signatures.map((s) => `Signed by ${s.signerName} (${s.signerType.toLowerCase()}) on ${formatDisplayDate(s.signedAt.slice(0, 10))}`),
     ];
-    return { bytes: simplePdf(title, lines), filename: `inspection-${d.unitNo}-${d.type === 'MOVE_IN' ? 'move-in' : 'move-out'}.pdf` };
+    return { bytes: await this.documents.pdf(title, lines), filename: `inspection-${d.unitNo}-${d.type === 'MOVE_IN' ? 'move-in' : 'move-out'}.pdf` };
   }
 
   // ---------------------------------------------------------------------------------------

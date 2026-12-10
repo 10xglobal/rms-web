@@ -12,7 +12,7 @@ import { formatLkr, toCents } from '../common/money/money';
 import { orderByFor, pageWindow, toPaginated } from '../common/pagination/pagination';
 import { ClockService } from '../common/time/clock.service';
 import { colomboDateOf, dbDate, formatDisplayDate, isoDate, isoDateTime, isoDateTimeOrNull } from '../common/time/dates';
-import { simplePdf } from '../documents/simple-pdf';
+import { DocumentsService } from '../documents/documents.service';
 import { NotificationDispatcher } from '../notifications/dispatcher.service';
 import { Notifier } from '../notifications/notifier';
 import { PrismaService } from '../prisma/prisma.service';
@@ -43,6 +43,7 @@ export class RentRevisionsService {
   private readonly apiUrl: string;
 
   constructor(
+    private readonly documents: DocumentsService,
     private readonly prisma: PrismaService,
     private readonly engine: BillingEngine,
     private readonly notifier: Notifier,
@@ -195,6 +196,6 @@ export class RentRevisionsService {
       'The new rent applies from the first invoice due on or after the effective date.',
       'Please contact the office if you have any questions.',
     ];
-    return { bytes: simplePdf('Rent revision notice', lines), filename: `rent-revision-${unitNo}.pdf` };
+    return { bytes: await this.documents.pdf('Rent revision notice', lines), filename: `rent-revision-${unitNo}.pdf` };
   }
 }

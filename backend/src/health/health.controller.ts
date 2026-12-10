@@ -1,5 +1,6 @@
 import { Controller, Get, Inject, Res } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
+import { SkipThrottle } from '@nestjs/throttler';
 import type { Response } from 'express';
 import type Redis from 'ioredis';
 import { Public } from '../common/auth/decorators';
@@ -10,6 +11,7 @@ import { REDIS } from '../redis/redis.module';
 type Status = 'up' | 'down';
 
 @ApiTags('health')
+@SkipThrottle({ api: true })
 @Controller('health')
 export class HealthController {
   constructor(

@@ -29,7 +29,7 @@ import {
   monthOf,
   startOfColomboDay,
 } from '../common/time/dates';
-import { simplePdf } from '../documents/simple-pdf';
+import { DocumentsService } from '../documents/documents.service';
 import { FilesService } from '../files/files.service';
 import { LIVE_LEASE_STATUSES } from '../leases/lease-status';
 import { LEASE_INCLUDE, LeasesService } from '../leases/leases.service';
@@ -49,6 +49,7 @@ const monthLabel = (month: Month) => formatDisplayDate(firstOfMonth(month)).slic
 @Injectable()
 export class ReportsService {
   constructor(
+    private readonly documents: DocumentsService,
     private readonly prisma: PrismaService,
     private readonly clock: ClockService,
     private readonly leases: LeasesService,
@@ -439,7 +440,7 @@ export class ReportsService {
       const lease = this.leases.toLease(row);
       const report = await this.statementFor(lease, lease.startDate > from ? lease.startDate : from, to);
       const doc = this.statementDocument(report);
-      const file = await this.files.storeBytes(this.prisma, simplePdf(doc.title, doc.lines), `${doc.filename}-${period}.pdf`, 'application/pdf', null);
+      const file = await this.files.storeBytes(this.prisma, await this.documents.pdf(doc.title, doc.lines), `${doc.filename}-${period}.pdf`, 'application/pdf', null);
       const created = await this.notifier.notifyTenant(this.prisma, {
         event: 'MONTHLY_STATEMENT',
         tenantId: lease.tenantId,

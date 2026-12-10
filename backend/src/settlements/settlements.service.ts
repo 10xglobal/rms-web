@@ -8,7 +8,7 @@ import { formatLkr, toCents } from '../common/money/money';
 import { orderByFor, pageWindow, toPaginated } from '../common/pagination/pagination';
 import { ClockService } from '../common/time/clock.service';
 import { formatDisplayDate, isoDateTime } from '../common/time/dates';
-import { simplePdf } from '../documents/simple-pdf';
+import { DocumentsService } from '../documents/documents.service';
 import { FilesService } from '../files/files.service';
 import { SignaturesService, type SignInput } from '../inventory/signatures.service';
 import { NotificationDispatcher } from '../notifications/dispatcher.service';
@@ -37,6 +37,7 @@ const SORT = {
 @Injectable()
 export class SettlementsService {
   constructor(
+    private readonly documents: DocumentsService,
     private readonly prisma: PrismaService,
     private readonly clock: ClockService,
     private readonly audit: AuditService,
@@ -183,7 +184,7 @@ export class SettlementsService {
       ...(d.approvedByName && d.approvedAt ? [`Approved by ${d.approvedByName} on ${formatDisplayDate(d.approvedAt.slice(0, 10))}`] : []),
       ...d.signatures.map((s) => `Signed by ${s.signerName} (${s.signerType.toLowerCase()}) on ${formatDisplayDate(s.signedAt.slice(0, 10))}`),
     ];
-    return { bytes: simplePdf(`Deposit settlement: unit ${d.unitNo}`, body), filename: `settlement-${d.unitNo}.pdf` };
+    return { bytes: await this.documents.pdf(`Deposit settlement: unit ${d.unitNo}`, body), filename: `settlement-${d.unitNo}.pdf` };
   }
 }
 

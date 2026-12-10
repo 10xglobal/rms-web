@@ -13,10 +13,12 @@ async function bootstrap(): Promise<void> {
   process.env.TZ = APP_TIMEZONE;
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { bufferLogs: false });
   configureApp(app);
-  setupSwagger(app);
-  const port = app.get(ConfigService<Env, true>).get('PORT', { infer: true });
+  const config = app.get(ConfigService<Env, true>);
+  const docs = config.get('API_DOCS_ENABLED', { infer: true });
+  if (docs) setupSwagger(app);
+  const port = config.get('PORT', { infer: true });
   await app.listen(port);
-  Logger.log(`RMS API listening on http://localhost:${port}/api/v1 (docs at /api/docs)`, 'Bootstrap');
+  Logger.log(`RMS API listening on http://localhost:${port}/api/v1${docs ? ' (docs at /api/docs)' : ''}`, 'Bootstrap');
 }
 
 void bootstrap();

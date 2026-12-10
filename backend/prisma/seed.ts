@@ -9,6 +9,7 @@
 import 'dotenv/config';
 import { PrismaClient } from '@prisma/client';
 import * as argon2 from 'argon2';
+import { rm } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { DEMO_PASSWORD, DEMO_TENANTS, EXPENSE_CATEGORIES, PROPERTY, ROLE_DEFS, STAFF, TEMPLATES } from './seed/catalog';
 import { seedHistory } from './seed/history';
@@ -24,6 +25,10 @@ async function wipe(): Promise<void> {
   const list = tables.map((t) => `"public"."${t.tablename}"`).join(', ');
   // TRUNCATE does not fire the append only row triggers on LedgerEntry and AuditLog.
   await prisma.$executeRawUnsafe(`TRUNCATE TABLE ${list} RESTART IDENTITY CASCADE`);
+  // The File rows are gone, so their bytes are orphans: clear the local store too (S3 is left alone).
+  if ((process.env.STORAGE_DRIVER ?? 'local') === 'local') {
+    await rm(resolve(process.env.LOCAL_STORAGE_DIR ?? './storage'), { recursive: true, force: true });
+  }
 }
 
 async function seedReference(): Promise<void> {

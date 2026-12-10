@@ -28,7 +28,8 @@
     "db:deploy": "prisma migrate deploy",
     "seed": "tsx prisma/seed.ts",
     "seed:reset": "tsx prisma/seed.ts --reset",
-    "job:run": "ts-node --transpile-only src/jobs/cli.ts"
+    "job:run": "ts-node --transpile-only src/jobs/cli.ts",
+    "backup:restore": "ts-node --transpile-only src/backup/restore-cli.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
@@ -42,7 +43,11 @@
       "esbuild",
       "msgpackr-extract",
       "prisma"
-    ]
+    ],
+    "overrides": {
+      "unzipper": "^0.12.5",
+      "uuid": "^11.1.1"
+    }
   },
   "jest": {
     "moduleFileExtensions": [

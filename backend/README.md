@@ -51,10 +51,18 @@ All passwords are `demo1234`: `admin@rms.lk`, `manager@rms.lk`, `accountant@rms.
 | `pnpm seed` / `pnpm seed:reset` | Seed an empty database / wipe every table and reseed |
 | `pnpm contract:sync` / `pnpm contract:check` | Copy the frontend contract / fail if the copy drifted |
 | `pnpm job:run <name\|all> [--date=YYYY-MM-DD] [--force]` | Run a scheduled job for one business date (replay a missed night). A date that already succeeded is skipped unless `--force` |
+| `pnpm backup:restore <file> [--verify] [--out=dir]` | Decrypt and check a backup archive, or unpack it (database dump plus stored files) for a restore |
 
 ## Scheduled jobs
 
-With `JOBS_ENABLED=true` (the default outside tests) the API registers BullMQ job schedulers on Redis, cron in Asia/Colombo: `sync-statuses` 00:05, `generate-invoices` 00:30 (acts from the billing day to month end, so a missed night heals), `accrue-penalties` 01:00, `rent-revision` 01:30, `recurring-expenses` 02:00 and `monthly-statements` 06:00 on the 1st of the month, `lease-expiry-alerts` 08:00, `payment-reminders` 09:00, plus message delivery every minute. Every run is logged in `JobRun`. A job that fails 5 times emails the super admins. Several API instances share one schedule, each run happens once.
+With `JOBS_ENABLED=true` (the default outside tests) the API registers BullMQ job schedulers on Redis, cron in Asia/Colombo: `sync-statuses` 00:05, `generate-invoices` 00:30 (acts from the billing day to month end, so a missed night heals), `accrue-penalties` 01:00, `rent-revision` 01:30, `recurring-expenses` 02:00 and `monthly-statements` 06:00 on the 1st of the month, `lease-expiry-alerts` 08:00, `payment-reminders` 09:00, `backup` 03:00, plus message delivery every minute. Every run is logged in `JobRun`. A job that fails 5 times emails the super admins. Several API instances share one schedule, each run happens once.
+
+## Backups, limits and API docs
+
+- **Backups.** The `backup` job writes `BACKUP_DIR/rms-backup-YYYY-MM-DD.tar.gz.enc` every night: a `pg_dump` custom format dump, every stored file and a `manifest.json` with checksums, gzipped and encrypted with AES-256-GCM (key from `BACKUP_ENCRYPTION_KEY`, required in production, 32 characters or more). Archives older than `BACKUP_RETENTION_DAYS` (30) are removed. Without a key the job is skipped. `pg_dump` must be on the path of the API image (or set `BACKUP_PG_DUMP`, for example `docker exec rms-postgres-1 pg_dump` locally). Copy `BACKUP_DIR` off the server.
+- **Restore.** `pnpm backup:restore <file> --verify` checks an archive. `pnpm backup:restore <file> --out=./restore` unpacks it and prints the `pg_restore` command. Copy `storage/` back into `LOCAL_STORAGE_DIR` (or the bucket). Keep the key somewhere other than the server, without it an archive cannot be read.
+- **Rate limits.** Login, forgot, reset and set password allow `AUTH_RATE_LIMIT_PER_MINUTE` attempts per route and IP. Every other route allows `API_RATE_LIMIT_PER_MINUTE` (600) requests per IP per minute. Both answer 429 `TOO_MANY_ATTEMPTS`. `/health` is not limited.
+- **API docs.** Swagger at `/api/docs` is on by default outside production. Set `API_DOCS_ENABLED=true` to expose it in production.
 
 ## Run the frontend against this API
 

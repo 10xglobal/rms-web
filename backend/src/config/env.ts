@@ -16,6 +16,17 @@ export interface Env {
   REFRESH_TTL_REMEMBER_DAYS: number;
   /** Requests per minute per IP on the public auth endpoints (login, forgot, reset, set password). */
   AUTH_RATE_LIMIT_PER_MINUTE: number;
+  /** Requests per minute per IP on every other endpoint (health is exempt). */
+  API_RATE_LIMIT_PER_MINUTE: number;
+  /** Folder for the nightly encrypted backups. */
+  BACKUP_DIR: string;
+  BACKUP_RETENTION_DAYS: number;
+  /** Passphrase for the backup encryption. Required in production. */
+  BACKUP_ENCRYPTION_KEY: string | null;
+  /** pg_dump command, with any prefix (for example `docker exec rms-postgres-1 pg_dump`). */
+  BACKUP_PG_DUMP: string;
+  /** Database URL as pg_dump sees it, when that differs from DATABASE_URL. */
+  BACKUP_DATABASE_URL: string | null;
   FILE_URL_SECRET: string;
   FILE_URL_TTL_SECONDS: number;
   STORAGE_DRIVER: 'local' | 's3';
@@ -34,6 +45,8 @@ export interface Env {
   CLOCK_NOW: string | null;
   /** Runs the scheduled jobs (BullMQ on Redis). Off in tests and one off CLI runs. */
   JOBS_ENABLED: boolean;
+  /** Serves the OpenAPI docs at /api/docs. Off in production unless asked for. */
+  API_DOCS_ENABLED: boolean;
 }
 
 type Raw = Record<string, unknown>;
@@ -76,6 +89,14 @@ function secret(raw: Raw, key: string, nodeEnv: Env['NODE_ENV']): string {
   return value;
 }
 
+function backupKey(raw: Raw, nodeEnv: Env['NODE_ENV']): string | null {
+  const value = optional(raw, 'BACKUP_ENCRYPTION_KEY');
+  if (nodeEnv === 'production' && (!value || value.length < 32 || value.startsWith('change-me'))) {
+    throw new Error('Environment variable BACKUP_ENCRYPTION_KEY must be a random string of 32 or more characters');
+  }
+  return value;
+}
+
 export function validateEnv(raw: Raw): Env {
   const NODE_ENV = oneOf(raw, 'NODE_ENV', ['development', 'test', 'production'], 'development');
   const clockNow = optional(raw, 'CLOCK_NOW');
@@ -98,6 +119,13 @@ export function validateEnv(raw: Raw): Env {
     REFRESH_TTL_DAYS: int(raw, 'REFRESH_TTL_DAYS', 1, 1),
     REFRESH_TTL_REMEMBER_DAYS: int(raw, 'REFRESH_TTL_REMEMBER_DAYS', 30, 1),
     AUTH_RATE_LIMIT_PER_MINUTE: int(raw, 'AUTH_RATE_LIMIT_PER_MINUTE', 20, 1),
+    API_RATE_LIMIT_PER_MINUTE: int(raw, 'API_RATE_LIMIT_PER_MINUTE', 600, 1),
+    API_DOCS_ENABLED: (optional(raw, 'API_DOCS_ENABLED') ?? (NODE_ENV === 'production' ? 'false' : 'true')) === 'true',
+    BACKUP_DIR: str(raw, 'BACKUP_DIR', './backups'),
+    BACKUP_RETENTION_DAYS: int(raw, 'BACKUP_RETENTION_DAYS', 30, 1),
+    BACKUP_ENCRYPTION_KEY: backupKey(raw, NODE_ENV),
+    BACKUP_PG_DUMP: str(raw, 'BACKUP_PG_DUMP', 'pg_dump'),
+    BACKUP_DATABASE_URL: optional(raw, 'BACKUP_DATABASE_URL'),
     FILE_URL_SECRET: secret(raw, 'FILE_URL_SECRET', NODE_ENV),
     FILE_URL_TTL_SECONDS: int(raw, 'FILE_URL_TTL_SECONDS', 900, 60),
     STORAGE_DRIVER: oneOf(raw, 'STORAGE_DRIVER', ['local', 's3'], 'local'),

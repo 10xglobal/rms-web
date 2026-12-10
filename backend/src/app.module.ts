@@ -1,6 +1,7 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
+import { ThrottlerGuard } from '@nestjs/throttler';
 import { AuthModule } from './auth/auth.module';
 import { BillingModule } from './billing/billing.module';
 import { JwtAuthGuard } from './auth/jwt-auth.guard';
@@ -10,6 +11,7 @@ import { RequestContextMiddleware } from './common/context/request-context';
 import { validateEnv } from './config/env';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { ExpensesModule } from './expenses/expenses.module';
+import { DocumentsModule } from './documents/documents.module';
 import { FilesModule } from './files/files.module';
 import { HealthModule } from './health/health.module';
 import { InventoryModule } from './inventory/inventory.module';
@@ -39,6 +41,7 @@ import { UsersModule } from './users/users.module';
     UsersModule,
     SettingsModule,
     FilesModule,
+    DocumentsModule,
     PropertiesModule,
     TenantsModule,
     LeasesModule,
@@ -55,7 +58,8 @@ import { UsersModule } from './users/users.module';
     JobsModule,
   ],
   providers: [
-    // Order matters: authenticate first, then check the role.
+    // Order matters: rate limit first (floods never reach token work), authenticate, then check the role.
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useExisting: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
   ],

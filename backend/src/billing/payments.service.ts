@@ -8,7 +8,7 @@ import { formatLkr } from '../common/money/money';
 import { orderByFor, pageWindow, toPaginated } from '../common/pagination/pagination';
 import { ClockService } from '../common/time/clock.service';
 import { colomboDateOf, formatDisplayDate, parseIsoDateTime } from '../common/time/dates';
-import { simplePdf } from '../documents/simple-pdf';
+import { DocumentsService } from '../documents/documents.service';
 import { NotificationDispatcher } from '../notifications/dispatcher.service';
 import { Notifier } from '../notifications/notifier';
 import type { Db } from '../prisma/prisma.service';
@@ -48,6 +48,7 @@ const METHOD_LABEL: Record<string, string> = {
 @Injectable()
 export class PaymentsService {
   constructor(
+    private readonly documents: DocumentsService,
     private readonly prisma: PrismaService,
     private readonly engine: BillingEngine,
     private readonly audit: AuditService,
@@ -234,6 +235,6 @@ export class PaymentsService {
       ...payment.allocations.map((a) => `  ${a.targetLabel}: ${formatLkr(a.amountCents)}${a.creditApplied ? ' (account credit)' : ''}`),
       ...(payment.unallocatedCents > 0 ? [`  Account credit: ${formatLkr(payment.unallocatedCents)}`] : []),
     ];
-    return { bytes: simplePdf(`Receipt ${receipt.number}`, lines), filename: `receipt-${receipt.number}.pdf` };
+    return { bytes: await this.documents.pdf(`Receipt ${receipt.number}`, lines), filename: `receipt-${receipt.number}.pdf` };
   }
 }

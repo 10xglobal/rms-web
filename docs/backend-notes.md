@@ -277,3 +277,18 @@ Running list of API contract changes and backend decisions for Dasun. The contra
   7. **Frontend nit (Dunith):** the inspection screen calls `GET /inspections/{id}/compare` for MAINTENANCE users, which the contract (and the mock) answers with 403. The screen copes, but it could skip the call for that role.
   8. Seed (handover 9.3 and 9.5): 590 inventory items, 17 inspections (12 move-ins, tenant 0's waiting on their signature; 5 move-outs, B-303 still IN_PROGRESS), 4 settlements: A-501 and B-102 COMPLETED through the real engine during the history replay, A-103 APPROVED, A-304 DRAFT signed by the manager only. Inspection photos and signatures are real small PNG files.
 - Backend action: none. No contract change.
+
+### 2026-12-10: backend slice 9 (hardening) live
+
+- Type: decision
+- Where: `backend/src/backup`, `backend/src/documents`, `backend/src/auth`, `backend/src/config/env.ts`, `backend/test/endpoints.e2e-spec.ts`, branch `feature/be-foundation`
+- Change: handover 12.2 slice 9. Behaviour worth knowing:
+  1. Rate limits: the auth routes keep `AUTH_RATE_LIMIT_PER_MINUTE` per route and IP. Every other route now has `API_RATE_LIMIT_PER_MINUTE` (default 600) per IP across all routes. Both answer 429 `TOO_MANY_ATTEMPTS` before authentication runs. `/health` is exempt.
+  2. Every PDF (invoices, receipts, notices, inspections, settlements, statements, reports) now has a letterhead: the property logo (PNG or JPEG, transparency kept), the property name in bold, address and contact lines, an amber rule, and the property name in the footer. An SVG logo cannot be embedded in a PDF, so it prints the name only. **Frontend note (Dunith):** the settings logo upload could suggest PNG for this reason.
+  3. Backups: the `backup` job runs at 03:00 and writes an encrypted archive (database dump plus every stored file plus a checksum manifest), kept 30 days. `pnpm backup:restore` verifies or unpacks one. Tested end to end: a restore into a scratch database matched the live counts. The production image needs `pg_dump` and a `BACKUP_ENCRYPTION_KEY` of 32 characters or more (the API refuses to start in production without it).
+  4. Swagger is off in production unless `API_DOCS_ENABLED=true`.
+  5. `pnpm seed:reset` now also clears the local storage folder, so files no longer pile up across reseeds.
+  6. Performance: every list endpoint answers a 500 row page in under 0.11 s on the seeded data.
+  7. Security review: helmet, strict validation, signed file URLs, the SVG sandbox, the httpOnly refresh cookie and pinned JWT algorithm were confirmed. `pnpm audit` overrides for `unzipper` and `uuid` (used by exceljs). Three build time advisories remain inside prisma and exceljs tooling, none reachable at runtime.
+  8. Tests: `test/endpoints.e2e-spec.ts` reads every row of `docs/api-contract.md` (125 endpoints), checks the app serves exactly that set, and checks the role column for each: no token is 401 (except public routes), a role not listed is 403, a listed role is never 401, 403 or 500. A second part checks scoping: a tenant gets 403 on 26 routes holding another tenant's records and never sees them in 12 lists, while the owner reaches them; a technician sees only their own jobs.
+- Backend action: none. No contract change.

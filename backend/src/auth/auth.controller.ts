@@ -1,12 +1,11 @@
-import { Body, Controller, Get, HttpCode, Post, Req, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post, Req, Res } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { ThrottlerGuard } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 import type { LoginResponse, RefreshResponse, User } from '../contract/types';
 import type { Env } from '../config/env';
 import type { AuthUser } from '../common/auth/auth-user';
-import { CurrentUser, Public } from '../common/auth/decorators';
+import { AuthRateLimit, CurrentUser, Public } from '../common/auth/decorators';
 import { ChangePasswordDto, ForgotPasswordDto, LoginDto, TokenPasswordDto } from './auth.dto';
 import { AuthService } from './auth.service';
 import { clearRefreshCookie, readRefreshCookie, setRefreshCookie } from './refresh-cookie';
@@ -25,7 +24,7 @@ export class AuthController {
   }
 
   @Public()
-  @UseGuards(ThrottlerGuard)
+  @AuthRateLimit()
   @Post('login')
   @HttpCode(200)
   async login(@Body() body: LoginDto, @Res({ passthrough: true }) res: Response): Promise<LoginResponse> {
@@ -67,7 +66,7 @@ export class AuthController {
   }
 
   @Public()
-  @UseGuards(ThrottlerGuard)
+  @AuthRateLimit()
   @Post('forgot-password')
   @HttpCode(204)
   async forgotPassword(@Body() body: ForgotPasswordDto): Promise<void> {
@@ -75,7 +74,7 @@ export class AuthController {
   }
 
   @Public()
-  @UseGuards(ThrottlerGuard)
+  @AuthRateLimit()
   @Post('reset-password')
   @HttpCode(204)
   async resetPassword(@Body() body: TokenPasswordDto): Promise<void> {
@@ -83,7 +82,7 @@ export class AuthController {
   }
 
   @Public()
-  @UseGuards(ThrottlerGuard)
+  @AuthRateLimit()
   @Post('set-password')
   @HttpCode(204)
   async setPassword(@Body() body: TokenPasswordDto): Promise<void> {

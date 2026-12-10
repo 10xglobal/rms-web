@@ -1,6 +1,5 @@
 import { StreamableFile } from '@nestjs/common';
 import { Workbook } from 'exceljs';
-import { simplePdf } from '../documents/simple-pdf';
 import { contentDisposition } from '../files/content-disposition';
 
 export type Cell = string | number | null;
@@ -50,8 +49,12 @@ export async function toXlsx(doc: ReportDocument): Promise<Buffer> {
 }
 
 /** The report as a download (attachment with a filename, never cached). */
-export async function reportFile(format: 'pdf' | 'xlsx', doc: ReportDocument): Promise<StreamableFile> {
-  const bytes = format === 'pdf' ? simplePdf(doc.title, doc.lines) : await toXlsx(doc);
+export async function reportFile(
+  format: 'pdf' | 'xlsx',
+  doc: ReportDocument,
+  pdf: (title: string, lines: readonly string[]) => Promise<Buffer>,
+): Promise<StreamableFile> {
+  const bytes = format === 'pdf' ? await pdf(doc.title, doc.lines) : await toXlsx(doc);
   return new StreamableFile(bytes, {
     type: format === 'pdf' ? 'application/pdf' : XLSX_TYPE,
     disposition: contentDisposition('attachment', `${doc.filename}.${format}`),

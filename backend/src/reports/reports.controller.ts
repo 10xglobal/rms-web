@@ -5,6 +5,7 @@ import { CurrentUser, Roles } from '../common/auth/decorators';
 import type { ReportDocument } from './report-file';
 import { reportFile } from './report-file';
 import { IncomeExpenseQueryDto, ProfitLossQueryDto, ReportQueryDto, TenantStatementQueryDto } from './reports.dto';
+import { DocumentsService } from '../documents/documents.service';
 import { ReportsService } from './reports.service';
 
 const FINANCE = ['SUPER_ADMIN', 'MANAGER', 'ACCOUNTANT'] as const;
@@ -17,7 +18,10 @@ const FINANCE = ['SUPER_ADMIN', 'MANAGER', 'ACCOUNTANT'] as const;
 @ApiBearerAuth()
 @Controller('reports')
 export class ReportsController {
-  constructor(private readonly reports: ReportsService) {}
+  constructor(
+    private readonly reports: ReportsService,
+    private readonly documents: DocumentsService,
+  ) {}
 
   @Roles(...FINANCE, 'TENANT')
   @Get('tenant-statement')
@@ -62,6 +66,6 @@ export class ReportsController {
   /** The JSON report, or the same figures as a PDF or Excel download. */
   private async respond<T>(query: ReportQueryDto, report: T, toDocument: (report: T) => ReportDocument): Promise<T | StreamableFile> {
     if (!query.format || query.format === 'json') return report;
-    return reportFile(query.format, toDocument(report));
+    return reportFile(query.format, toDocument(report), (title, lines) => this.documents.pdf(title, lines));
   }
 }
