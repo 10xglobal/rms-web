@@ -1,0 +1,58 @@
+name: Backend CI
+
+on:
+  push:
+    branches: [main, develop]
+    paths: ['backend/**', 'frontend/src/lib/api/types.ts', '.github/workflows/backend.yml']
+  pull_request:
+    paths: ['backend/**', 'frontend/src/lib/api/types.ts', '.github/workflows/backend.yml']
+
+defaults:
+  run:
+    working-directory: backend
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: rms
+          POSTGRES_PASSWORD: rms
+          POSTGRES_DB: rms
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U rms -d rms" --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+    env:
+      NODE_ENV: test
+      TZ: Asia/Colombo
+      DATABASE_URL: postgresql://rms:rms@localhost:5432/rms?schema=public
+      DATABASE_URL_TEST: postgresql://rms:rms@localhost:5432/rms_test?schema=public
+      REDIS_URL: redis://localhost:6379
+      JWT_ACCESS_SECRET: ci-only-access-secret-not-used-anywhere-else
+      FILE_URL_SECRET: ci-only-file-secret-not-used-anywhere-else
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+          cache-dependency-path: backend/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm prisma:generate
+      - name: Contract copy matches frontend/src/lib/api/types.ts
+        run: pnpm contract:check
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - name: Migrations apply cleanly
+        run: pnpm db:deploy
+      - run: pnpm test:e2e
+      - run: pnpm build
