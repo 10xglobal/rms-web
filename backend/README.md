@@ -50,6 +50,11 @@ All passwords are `demo1234`: `admin@rms.lk`, `manager@rms.lk`, `accountant@rms.
 | `pnpm db:deploy` | Apply pending migrations (CI, staging, production) |
 | `pnpm seed` / `pnpm seed:reset` | Seed an empty database / wipe every table and reseed |
 | `pnpm contract:sync` / `pnpm contract:check` | Copy the frontend contract / fail if the copy drifted |
+| `pnpm job:run <name\|all> [--date=YYYY-MM-DD] [--force]` | Run a scheduled job for one business date (replay a missed night). A date that already succeeded is skipped unless `--force` |
+
+## Scheduled jobs
+
+With `JOBS_ENABLED=true` (the default outside tests) the API registers BullMQ job schedulers on Redis, cron in Asia/Colombo: `sync-statuses` 00:05, `generate-invoices` 00:30 (acts from the billing day to month end, so a missed night heals), `accrue-penalties` 01:00, `rent-revision` 01:30, `lease-expiry-alerts` 08:00, `payment-reminders` 09:00, plus message delivery every minute. Every run is logged in `JobRun`. A job that fails 5 times emails the super admins. Several API instances share one schedule, each run happens once.
 
 ## Run the frontend against this API
 

@@ -32,6 +32,8 @@ export interface Env {
   WHATSAPP_DRIVER: string;
   /** Development only: freezes the business clock. */
   CLOCK_NOW: string | null;
+  /** Runs the scheduled jobs (BullMQ on Redis). Off in tests and one off CLI runs. */
+  JOBS_ENABLED: boolean;
 }
 
 type Raw = Record<string, unknown>;
@@ -111,5 +113,6 @@ export function validateEnv(raw: Raw): Env {
     SMS_DRIVER: str(raw, 'SMS_DRIVER', 'log'),
     WHATSAPP_DRIVER: str(raw, 'WHATSAPP_DRIVER', 'log'),
     CLOCK_NOW: clockNow,
+    JOBS_ENABLED: (optional(raw, 'JOBS_ENABLED') ?? (NODE_ENV === 'test' ? 'false' : 'true')) === 'true',
   };
 }

@@ -219,3 +219,17 @@ Running list of API contract changes and backend decisions for Dasun. The contra
   8. The template preview uses the tenant with the oldest open invoice, so invoice placeholders show real values. It falls back to any active tenant.
 - Frontend note: the delivery log loads one page of `MAX_PAGE_SIZE` rows and searches in the browser. With about 10 messages a day it will only show the latest 500 after a couple of months. Worth moving search, filters and paging to the API (`search`, `channel`, `status` and `page` are already supported) before go live.
 - Backend action: none. No contract change.
+
+### 2026-12-10: backend slice 4 (scheduled jobs and rent revisions) live
+
+- Type: decision
+- Where: `backend/src/jobs`, `backend/src/rent-revision`, branch `feature/be-foundation`
+- Change: `GET /rent-revisions`, `GET /leases/{id}/rent-revisions`, `POST /leases/{id}/rent-revisions` and `GET /rent-revisions/{id}/notice/pdf` now run against Postgres and were checked in the browser (applied revisions, notice download for staff and the tenant, lease detail history). The nightly jobs of handover 5 run on BullMQ with cron in Asia/Colombo: `sync-statuses`, `generate-invoices`, `accrue-penalties`, `rent-revision`, `lease-expiry-alerts` and `payment-reminders`, plus message delivery every minute. `pnpm job:run <name> --date=YYYY-MM-DD` replays any day. Behaviour worth knowing:
+  1. Every run is logged in `JobRun` per (job, date). A date that already succeeded is skipped, a failed one is retried by the queue (5 attempts, exponential backoff), and every job is idempotent, so a rerun never duplicates money records or messages.
+  2. `generate-invoices` acts on any day from the billing day to the end of the month, so a missed night heals itself. It also bills a lease created after the billing day on the next run.
+  3. `sync-statuses` persists OVERDUE invoices and EXPIRED leases (ACTIVE with `endDate` before today). Lists already reported both as derived values.
+  4. Admin override (`POST /leases/{id}/rent-revisions`): the effective date must be today or earlier (422 `errors.effectiveDate` "Choose today or an earlier date"), after the lease start and up to its end. Reason: the override changes `monthlyRentCents` straight away, as in the mock, so a future date would bill the new rent before it applies and break D1. If the client needs scheduled overrides, that needs a small schema change, please raise it. The rate must be 1 to 10,000 bps (the mock allowed 0). A second revision on the same date is 409, a lease that is not ACTIVE is 409. The yearly anniversary is not moved.
+  5. `RentRevision.noticeDocument` is always set: its `url` is the absolute notice PDF endpoint and `sizeBytes` is 0 because the PDF is rendered on request from the stored revision.
+  6. Failed job alert (D9): the contract has no notification event for it, so a job that exhausts its retries emails the super admins directly and does not create an in app row. An in app alert needs a new `NotificationEvent` value (for example `JOB_FAILED`) in `types.ts`, please add it if you want one.
+  7. Not built yet: `recurring-expenses` (slice 6), `monthly-statements` (with the statement report, slice 7) and `backup` (deployment, outside the API).
+- Backend action: none. No contract change.

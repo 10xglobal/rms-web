@@ -27,7 +27,8 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "seed": "tsx prisma/seed.ts",
-    "seed:reset": "tsx prisma/seed.ts --reset"
+    "seed:reset": "tsx prisma/seed.ts --reset",
+    "job:run": "ts-node --transpile-only src/jobs/cli.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
