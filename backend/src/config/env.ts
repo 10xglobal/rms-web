@@ -1,0 +1,146 @@
+/**
+ * Environment variables, validated once at boot. Anything missing or malformed stops the app
+ * with a clear message instead of failing later at first use.
+ */
+export interface Env {
+  NODE_ENV: 'development' | 'test' | 'production';
+  PORT: number;
+  DATABASE_URL: string;
+  REDIS_URL: string;
+  FRONTEND_ORIGIN: string[];
+  PUBLIC_API_URL: string;
+  TRUST_PROXY_HOPS: number;
+  JWT_ACCESS_SECRET: string;
+  JWT_ACCESS_TTL_SECONDS: number;
+  REFRESH_TTL_DAYS: number;
+  REFRESH_TTL_REMEMBER_DAYS: number;
+  /** Requests per minute per IP on the public auth endpoints (login, forgot, reset, set password). */
+  AUTH_RATE_LIMIT_PER_MINUTE: number;
+  /** Requests per minute per IP on every other endpoint (health is exempt). */
+  API_RATE_LIMIT_PER_MINUTE: number;
+  /** Folder for the nightly encrypted backups. */
+  BACKUP_DIR: string;
+  BACKUP_RETENTION_DAYS: number;
+  /** Passphrase for the backup encryption. Required in production. */
+  BACKUP_ENCRYPTION_KEY: string | null;
+  /** pg_dump command, with any prefix (for example `docker exec rms-postgres-1 pg_dump`). */
+  BACKUP_PG_DUMP: string;
+  /** Database URL as pg_dump sees it, when that differs from DATABASE_URL. */
+  BACKUP_DATABASE_URL: string | null;
+  FILE_URL_SECRET: string;
+  FILE_URL_TTL_SECONDS: number;
+  STORAGE_DRIVER: 'local' | 's3';
+  LOCAL_STORAGE_DIR: string;
+  S3_ENDPOINT: string | null;
+  S3_REGION: string;
+  S3_BUCKET: string;
+  S3_ACCESS_KEY_ID: string | null;
+  S3_SECRET_ACCESS_KEY: string | null;
+  S3_FORCE_PATH_STYLE: boolean;
+  EMAIL_DRIVER: string;
+  EMAIL_FROM: string;
+  SMS_DRIVER: string;
+  WHATSAPP_DRIVER: string;
+  /** Development only: freezes the business clock. */
+  CLOCK_NOW: string | null;
+  /** Runs the scheduled jobs (BullMQ on Redis). Off in tests and one off CLI runs. */
+  JOBS_ENABLED: boolean;
+  /** Serves the OpenAPI docs at /api/docs. Off in production unless asked for. */
+  API_DOCS_ENABLED: boolean;
+}
+
+type Raw = Record<string, unknown>;
+
+function str(raw: Raw, key: string, fallback?: string): string {
+  const value = raw[key];
+  if (typeof value === 'string' && value.trim() !== '') return value.trim();
+  if (fallback !== undefined) return fallback;
+  throw new Error(`Missing environment variable ${key}`);
+}
+
+function optional(raw: Raw, key: string): string | null {
+  const value = raw[key];
+  return typeof value === 'string' && value.trim() !== '' ? value.trim() : null;
+}
+
+function int(raw: Raw, key: string, fallback: number, min = 0): number {
+  const text = optional(raw, key);
+  if (text === null) return fallback;
+  const value = Number(text);
+  if (!Number.isInteger(value) || value < min) {
+    throw new Error(`Environment variable ${key} must be an integer of at least ${min}`);
+  }
+  return value;
+}
+
+function oneOf<T extends string>(raw: Raw, key: string, allowed: readonly T[], fallback: T): T {
+  const value = optional(raw, key) ?? fallback;
+  if (!(allowed as readonly string[]).includes(value)) {
+    throw new Error(`Environment variable ${key} must be one of ${allowed.join(', ')}`);
+  }
+  return value as T;
+}
+
+function secret(raw: Raw, key: string, nodeEnv: Env['NODE_ENV']): string {
+  const value = str(raw, key);
+  if (nodeEnv === 'production' && (value.length < 32 || value.startsWith('change-me'))) {
+    throw new Error(`Environment variable ${key} must be a random string of 32 or more characters`);
+  }
+  return value;
+}
+
+function backupKey(raw: Raw, nodeEnv: Env['NODE_ENV']): string | null {
+  const value = optional(raw, 'BACKUP_ENCRYPTION_KEY');
+  if (nodeEnv === 'production' && (!value || value.length < 32 || value.startsWith('change-me'))) {
+    throw new Error('Environment variable BACKUP_ENCRYPTION_KEY must be a random string of 32 or more characters');
+  }
+  return value;
+}
+
+export function validateEnv(raw: Raw): Env {
+  const NODE_ENV = oneOf(raw, 'NODE_ENV', ['development', 'test', 'production'], 'development');
+  const clockNow = optional(raw, 'CLOCK_NOW');
+  if (clockNow !== null && NODE_ENV === 'production') {
+    throw new Error('CLOCK_NOW must not be set in production');
+  }
+  return {
+    NODE_ENV,
+    PORT: int(raw, 'PORT', 4000, 1),
+    DATABASE_URL: str(raw, 'DATABASE_URL'),
+    REDIS_URL: str(raw, 'REDIS_URL', 'redis://localhost:6379'),
+    FRONTEND_ORIGIN: str(raw, 'FRONTEND_ORIGIN', 'http://localhost:3000')
+      .split(',')
+      .map((origin) => origin.trim().replace(/\/$/, ''))
+      .filter(Boolean),
+    PUBLIC_API_URL: str(raw, 'PUBLIC_API_URL', 'http://localhost:4000').replace(/\/$/, ''),
+    TRUST_PROXY_HOPS: int(raw, 'TRUST_PROXY_HOPS', 0),
+    JWT_ACCESS_SECRET: secret(raw, 'JWT_ACCESS_SECRET', NODE_ENV),
+    JWT_ACCESS_TTL_SECONDS: int(raw, 'JWT_ACCESS_TTL_SECONDS', 900, 60),
+    REFRESH_TTL_DAYS: int(raw, 'REFRESH_TTL_DAYS', 1, 1),
+    REFRESH_TTL_REMEMBER_DAYS: int(raw, 'REFRESH_TTL_REMEMBER_DAYS', 30, 1),
+    AUTH_RATE_LIMIT_PER_MINUTE: int(raw, 'AUTH_RATE_LIMIT_PER_MINUTE', 20, 1),
+    API_RATE_LIMIT_PER_MINUTE: int(raw, 'API_RATE_LIMIT_PER_MINUTE', 600, 1),
+    API_DOCS_ENABLED: (optional(raw, 'API_DOCS_ENABLED') ?? (NODE_ENV === 'production' ? 'false' : 'true')) === 'true',
+    BACKUP_DIR: str(raw, 'BACKUP_DIR', './backups'),
+    BACKUP_RETENTION_DAYS: int(raw, 'BACKUP_RETENTION_DAYS', 30, 1),
+    BACKUP_ENCRYPTION_KEY: backupKey(raw, NODE_ENV),
+    BACKUP_PG_DUMP: str(raw, 'BACKUP_PG_DUMP', 'pg_dump'),
+    BACKUP_DATABASE_URL: optional(raw, 'BACKUP_DATABASE_URL'),
+    FILE_URL_SECRET: secret(raw, 'FILE_URL_SECRET', NODE_ENV),
+    FILE_URL_TTL_SECONDS: int(raw, 'FILE_URL_TTL_SECONDS', 900, 60),
+    STORAGE_DRIVER: oneOf(raw, 'STORAGE_DRIVER', ['local', 's3'], 'local'),
+    LOCAL_STORAGE_DIR: str(raw, 'LOCAL_STORAGE_DIR', './storage'),
+    S3_ENDPOINT: optional(raw, 'S3_ENDPOINT'),
+    S3_REGION: str(raw, 'S3_REGION', 'us-east-1'),
+    S3_BUCKET: str(raw, 'S3_BUCKET', 'rms'),
+    S3_ACCESS_KEY_ID: optional(raw, 'S3_ACCESS_KEY_ID'),
+    S3_SECRET_ACCESS_KEY: optional(raw, 'S3_SECRET_ACCESS_KEY'),
+    S3_FORCE_PATH_STYLE: optional(raw, 'S3_FORCE_PATH_STYLE') === 'true',
+    EMAIL_DRIVER: str(raw, 'EMAIL_DRIVER', 'log'),
+    EMAIL_FROM: str(raw, 'EMAIL_FROM', 'RMS <no-reply@example.com>'),
+    SMS_DRIVER: str(raw, 'SMS_DRIVER', 'log'),
+    WHATSAPP_DRIVER: str(raw, 'WHATSAPP_DRIVER', 'log'),
+    CLOCK_NOW: clockNow,
+    JOBS_ENABLED: (optional(raw, 'JOBS_ENABLED') ?? (NODE_ENV === 'test' ? 'false' : 'true')) === 'true',
+  };
+}

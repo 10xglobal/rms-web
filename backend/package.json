@@ -1,0 +1,121 @@
+{
+  "name": "rms-backend",
+  "version": "0.1.0",
+  "private": true,
+  "description": "RMS REST API (NestJS, PostgreSQL, Prisma, BullMQ)",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "nest build",
+    "start": "nest start",
+    "start:dev": "nest start --watch",
+    "start:prod": "node dist/main",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "eslint \"{src,test,prisma}/**/*.ts\" && node scripts/check-no-em-dash.mjs",
+    "lint:fix": "eslint \"{src,test,prisma}/**/*.ts\" --fix",
+    "format": "prettier --write \"{src,test,prisma}/**/*.ts\"",
+    "check:em-dash": "node scripts/check-no-em-dash.mjs",
+    "contract:sync": "node scripts/sync-contract.mjs",
+    "contract:check": "node scripts/sync-contract.mjs --check",
+    "test": "jest",
+    "test:watch": "jest --watch",
+    "test:cov": "jest --coverage",
+    "test:e2e": "jest --config test/jest-e2e.json --runInBand",
+    "prisma:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy",
+    "seed": "tsx prisma/seed.ts",
+    "seed:reset": "tsx prisma/seed.ts --reset",
+    "job:run": "ts-node --transpile-only src/jobs/cli.ts",
+    "backup:restore": "ts-node --transpile-only src/backup/restore-cli.ts"
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "@nestjs/core",
+      "@prisma/client",
+      "@prisma/engines",
+      "argon2",
+      "esbuild",
+      "msgpackr-extract",
+      "prisma"
+    ],
+    "overrides": {
+      "unzipper": "^0.12.5",
+      "uuid": "^11.1.1"
+    }
+  },
+  "jest": {
+    "moduleFileExtensions": [
+      "js",
+      "json",
+      "ts"
+    ],
+    "rootDir": "src",
+    "testRegex": ".*\\.spec\\.ts$",
+    "transform": {
+      "^.+\\.ts$": "ts-jest"
+    },
+    "collectCoverageFrom": [
+      "**/*.ts",
+      "!**/*.module.ts",
+      "!main.ts"
+    ],
+    "coverageDirectory": "../coverage",
+    "testEnvironment": "node"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.1187.0",
+    "@nestjs/bullmq": "^11.0.5",
+    "@nestjs/common": "^11.2.12",
+    "@nestjs/config": "^4.0.4",
+    "@nestjs/core": "^11.2.12",
+    "@nestjs/jwt": "^11.0.2",
+    "@nestjs/platform-express": "^11.2.12",
+    "@nestjs/swagger": "^11.4.8",
+    "@nestjs/throttler": "^6.8.0",
+    "@prisma/client": "^6.19.3",
+    "argon2": "^0.45.2",
+    "bullmq": "^5.81.6",
+    "class-transformer": "^0.5.1",
+    "class-validator": "~0.14.4",
+    "cookie-parser": "^1.4.7",
+    "exceljs": "^4.4.0",
+    "helmet": "^8.3.1",
+    "ioredis": "^5.11.1",
+    "luxon": "^3.7.2",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@nestjs/cli": "^11.0.24",
+    "@nestjs/schematics": "^11.1.0",
+    "@nestjs/testing": "^11.2.12",
+    "@types/cookie-parser": "^1.4.10",
+    "@types/express": "^5.0.6",
+    "@types/jest": "^29.5.14",
+    "@types/luxon": "^3.7.6",
+    "@types/multer": "^2",
+    "@types/node": "^22.20.7",
+    "@types/supertest": "^6.0.3",
+    "dotenv": "^18.0.10",
+    "eslint": "^9.39.5",
+    "eslint-config-prettier": "^10.2.0",
+    "globals": "^16.5.0",
+    "jest": "^29.7.0",
+    "prettier": "^3.10.2",
+    "prisma": "^6.19.3",
+    "source-map-support": "^0.5.21",
+    "supertest": "^7.3.2",
+    "ts-jest": "^29.4.15",
+    "ts-node": "^10.9.2",
+    "tsx": "^4.23.15",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.75.0"
+  }
+}

@@ -182,3 +182,113 @@ Running list of API contract changes and backend decisions for Dasun. The contra
 - Change: decided by Dunith (D15, refined). The reverse request now carries `reasonType` MISTAKE, CHEQUE_BOUNCED or OTHER next to the free text `reason`. CHEQUE_BOUNCED backfills late penalties for each RENT invoice the payment had cleared, one per day from the day it looked paid up to the day before the reversal, respecting grace days, the unpaid rent base, the per invoice cap and existing penalty days. The other types never backfill. Breaking change for callers of the earlier endpoint: `reasonType` is now required (422 without it).
 - Backend action: add the column and enum, require `reasonType`, run the backfill in the reversal transaction (idempotent on `(invoiceId, date)`), audit the type with the reason.
 
+
+### 2026-12-09: backend foundation decisions
+
+- Type: decision
+- Where: `backend/` (slice 0, branch `feature/be-foundation`), handover section 10
+- Change: Dasun settled the backend-owned decisions with the handover defaults. D13: UUID ids. D14: money stays `NUMERIC(12,2)`, converted to integer cents only in `backend/src/common/money/money.ts`. D6: fixed role checks per endpoint from the role matrix, `RoleRecord.permissions` stays editable but informational. D12: signed file URLs served by the API, local disk in development, S3 or R2 in production (MinIO dropped because its images are no longer published). D17: rate limiting plus lockout after 5 failed logins for 15 minutes (429 `TOO_MANY_ATTEMPTS`), no 2FA in v1. D22: no penalty back fill for missed job days, `generate-invoices` self heals. Refresh token in an HTTP-only cookie as in handover 2.4. Until the owners answer, the backend also follows the recommended defaults for D4, D5, D8, D9, D16, D18, D19, D20, D25 to D29. D23 (`hasAgreement`) waits for Dunith because it changes `types.ts`.
+- Backend action: none for the frontend. Contract unchanged. The backend keeps a copy of `types.ts` in `backend/src/contract/types.ts`, checked in CI with `pnpm contract:check`, so any contract change must run `pnpm contract:sync` in `backend/`.
+
+### 2026-12-09: backend slices 1 and 2 live, small behaviour notes
+
+- Type: decision
+- Where: `backend/` (auth, users, settings, properties, units, tenants, leases, files), branch `feature/be-foundation`
+- Change: auth, users, roles, audit logs, settings, property, units, tenants, leases, agreements and `/files/{id}` now run against Postgres and were checked in the browser with `NEXT_PUBLIC_USE_MOCKS=false`. Behaviour worth knowing on the frontend: (1) `POST /leases/{id}/renew`, `POST /leases/{id}/terminate` and `POST /properties/{id}/logo` answer 200 like the mock, uploads that create a record answer 201. (2) `Unit.sizeSqft` is stored as a whole number, a decimal size is rounded. (3) Uploads are checked by content: a file named `.pdf` that is not a PDF gets 422 with `errors.file`. (4) Download responses carry `filename="..."` (ASCII) plus `filename*` (UTF-8), so `saveFile` keeps working. (5) The login endpoints are limited to 20 requests a minute per IP (`AUTH_RATE_LIMIT_PER_MINUTE`).
+- Backend action: none. No contract change.
+
+### 2026-12-09: backend slice 3 (billing and dashboard) live
+
+- Type: decision
+- Where: `backend/src/billing`, `backend/src/dashboard`, `backend/prisma/seed/history.ts`, branch `feature/be-foundation`
+- Change: invoices, payments, receipts, penalties, `leases/{id}/balance`, `leases/{id}/outstanding-charges`, `leases/{id}/ledger` and `dashboard/summary` now run against Postgres and were checked in the browser (record payment, receipt, reverse, manual invoice, PDFs, waiver, tenant invoices). The seed replays 13 months through the same billing engine the API uses, so ledgers always equal the open charges minus credit. Behaviour worth knowing: (1) `POST /invoices/generate` answers 200 with `{period, created, skipped}`. (2) Collected, income and recent activity leave out reversed payments as well as `DEPOSIT_ADJUSTMENT` (the money never arrived), the mock counted reversed ones. (3) A manual RENT invoice for a period that already has a live rent invoice is 409. (4) `POST /payments` rejects a `paidAt` in the future (422 `errors.paidAt`) and duplicate MANUAL targets (422 `errors.allocations`). (5) Penalty waive reasons need at least 5 characters, as the handover says (the mock accepted 2). (6) PDFs are simple one page documents for now, named `invoice-<number>.pdf` and `receipt-<number>.pdf`. (7) Invoice status filters follow the derived status for today, so an invoice turns OVERDUE in lists the day after its due date even before the nightly job runs.
+- Backend action: none. No contract change.
+
+### 2026-12-10: backend slice 5 (notifications) live
+
+- Type: decision
+- Where: `backend/src/notifications`, `backend/prisma/seed/catalog.ts`, `backend/prisma/seed/history.ts`, branch `feature/be-foundation`
+- Change: `GET /notifications`, `POST /notifications/read-all`, `POST /notifications/{id}/read`, `POST /notifications/send` and the three `/notification-templates` endpoints now run against Postgres and were checked in the browser (template editor with live preview and save, staff and tenant bells, mark one and mark all read, delivery log, receipt alert linking to the receipt). Decisions and behaviour worth knowing:
+  1. D9, recommended default taken: an IN_APP template is seeded for every tenant event, 24 templates in total, so tenants with a login get an in app copy of each of their messages. Staff alerts will come from maintenance (new request for managers, job assigned for the technician) in slice 6. The seed also adds a few demo staff alerts, like the mock.
+  2. Rows start QUEUED and a dispatcher delivers them after the commit. Email goes through the mail log driver, SMS and WhatsApp are written to the server log until the client has provider accounts (D11). A failing provider is retried, the third failure marks the row FAILED with `failureReason`. In app rows are SENT the moment they exist.
+  3. `RECEIPT_ISSUED` is sent when a payment is recorded (not for deposit adjustments). The reminder, due today, overdue and lease expiry logic follows handover 7.3 and is shared with the daily jobs (slice 4). The seed replays it for the last 75 days, about 390 rows.
+  4. A dedupe key per (event, related entity, channel, date) means a retried job never sends twice. Manual sends have no dedupe key.
+  5. `POST /notifications/read-all` always works on the caller's own in app inbox, whatever `mine` says. `POST /notifications/{id}/read` is allowed for the recipient only: a tenant on their own rows, staff on rows addressed to them (403 otherwise). Reading an email or SMS row sets `readAt` but keeps its delivery status. Only in app rows become READ.
+  6. Maintenance staff always get only their own in app alerts, with or without `mine`.
+  7. A manual send for a tenant without a login on IN_APP is 422 `errors.channel`.
+  8. The template preview uses the tenant with the oldest open invoice, so invoice placeholders show real values. It falls back to any active tenant.
+- Frontend note: the delivery log loads one page of `MAX_PAGE_SIZE` rows and searches in the browser. With about 10 messages a day it will only show the latest 500 after a couple of months. Worth moving search, filters and paging to the API (`search`, `channel`, `status` and `page` are already supported) before go live.
+- Backend action: none. No contract change.
+
+### 2026-12-10: backend slice 4 (scheduled jobs and rent revisions) live
+
+- Type: decision
+- Where: `backend/src/jobs`, `backend/src/rent-revision`, branch `feature/be-foundation`
+- Change: `GET /rent-revisions`, `GET /leases/{id}/rent-revisions`, `POST /leases/{id}/rent-revisions` and `GET /rent-revisions/{id}/notice/pdf` now run against Postgres and were checked in the browser (applied revisions, notice download for staff and the tenant, lease detail history). The nightly jobs of handover 5 run on BullMQ with cron in Asia/Colombo: `sync-statuses`, `generate-invoices`, `accrue-penalties`, `rent-revision`, `lease-expiry-alerts` and `payment-reminders`, plus message delivery every minute. `pnpm job:run <name> --date=YYYY-MM-DD` replays any day. Behaviour worth knowing:
+  1. Every run is logged in `JobRun` per (job, date). A date that already succeeded is skipped, a failed one is retried by the queue (5 attempts, exponential backoff), and every job is idempotent, so a rerun never duplicates money records or messages.
+  2. `generate-invoices` acts on any day from the billing day to the end of the month, so a missed night heals itself. It also bills a lease created after the billing day on the next run.
+  3. `sync-statuses` persists OVERDUE invoices and EXPIRED leases (ACTIVE with `endDate` before today). Lists already reported both as derived values.
+  4. Admin override (`POST /leases/{id}/rent-revisions`): the effective date must be today or earlier (422 `errors.effectiveDate` "Choose today or an earlier date"), after the lease start and up to its end. Reason: the override changes `monthlyRentCents` straight away, as in the mock, so a future date would bill the new rent before it applies and break D1. If the client needs scheduled overrides, that needs a small schema change, please raise it. The rate must be 1 to 10,000 bps (the mock allowed 0). A second revision on the same date is 409, a lease that is not ACTIVE is 409. The yearly anniversary is not moved.
+  5. `RentRevision.noticeDocument` is always set: its `url` is the absolute notice PDF endpoint and `sizeBytes` is 0 because the PDF is rendered on request from the stored revision.
+  6. Failed job alert (D9): the contract has no notification event for it, so a job that exhausts its retries emails the super admins directly and does not create an in app row. An in app alert needs a new `NotificationEvent` value (for example `JOB_FAILED`) in `types.ts`, please add it if you want one.
+  7. Not built yet: `recurring-expenses` (slice 6), `monthly-statements` (with the statement report, slice 7) and `backup` (deployment, outside the API).
+- Backend action: none. No contract change.
+
+### 2026-12-10: backend slice 6 (maintenance and expenses) live
+
+- Type: decision
+- Where: `backend/src/maintenance`, `backend/src/expenses`, `backend/src/jobs`, `backend/prisma/seed/operations.ts`, branch `feature/be-foundation`
+- Change: every `/maintenance-jobs`, `/maintenance-staff`, `/expense-categories` and `/expenses` endpoint of contract sections 2.7 and 2.8 now runs against Postgres and was checked in the browser (manager creates a chargeable job, adds labour and material, starts and completes it, the tenant invoice shows both lines; the technician opens the job on a phone; the tenant sends a request; the accountant adds an expense and a category, a duplicate name shows "This category already exists"). The `recurring-expenses` job runs at 02:00 on the 1st of each month. Behaviour worth knowing:
+  1. Status changes through `PATCH` follow handover 4.7: REQUESTED to APPROVED or CANCELLED, APPROVED to IN_PROGRESS or CANCELLED, IN_PROGRESS to CANCELLED. Anything else is 409 with a readable message. `status: COMPLETED` in a PATCH is 422 (use `POST /complete`). Assigning a technician to a REQUESTED job moves it to APPROVED. Moving to APPROVED without a technician is 422 `errors.assignedToId`. COMPLETED and CANCELLED jobs cannot be edited (409).
+  2. Maintenance staff may change the status of their own jobs, add and remove costs, upload photos and complete. Changing the assignee or the chargeable flag, or cancelling, is 403 for them.
+  3. Tenants may report only on the unit of their own live lease (403 otherwise). Their requests are always REQUESTED, never chargeable and never assigned, whatever the body says. A tenant may add photos only to their own requests.
+  4. Completing a chargeable job with a lease and costs issues the MAINTENANCE invoice (due 14 days later, one `lineItems` row per cost line, in entry order). A non chargeable job with costs posts one "Repairs" expense: vendor is the technician's name (or "Contractor"), description `MJ-2026-0001 Leaking tap (unit A-101)`. Costs may still be added after completing until an invoice exists, then `POST /invoice` bills them.
+  5. D18: voiding a maintenance invoice clears the job's `invoiceId`, so costs unlock and the job can be billed again.
+  6. Messages: a tenant request alerts every manager in app ("New maintenance request"), an assignment alerts the technician ("New job assigned"), and the tenant of the job's lease gets `MAINTENANCE_UPDATE` when the job is assigned, started, completed or cancelled.
+  7. Recurring expenses follow handover 4.8 exactly. A run on any day posts the copy dated the 1st of that month, so a missed 1st heals on the next run (`pnpm job:run recurring-expenses --date=...`).
+  8. Expense category not found on create or update is 404 "Category not found", like the mock.
+  9. Seed (handover 9.5): 29 jobs (21 completed, 3 in progress, 1 approved, 3 requested, 1 cancelled) replayed inside the billing history, including 4 tenant damage jobs whose invoices are paid, and 81 expenses (12 months of the five recurring series, 3 quarterly rates, the insurance premium, 17 Repairs from completed jobs).
+- Backend action: none. No contract change.
+
+### 2026-12-10: backend slice 7 (reports and monthly statements) live
+
+- Type: decision
+- Where: `backend/src/reports`, `backend/src/jobs`, `backend/src/documents/simple-pdf.ts`, branch `feature/be-foundation`
+- Change: the five `/reports/*` endpoints of contract 2.12 now run against Postgres, in JSON, PDF and a real Excel file, and were checked in the browser (every report screen renders and both export buttons download; the tenant downloads a monthly statement PDF on a phone). The `monthly-statements` job runs at 06:00 on the 1st of each month. Behaviour worth knowing:
+  1. Definitions follow handover 4.11 and share the dashboard's queries, so the income report, the P&L and the dashboard charts always agree. Income is cash received in the month split by what the allocations paid, deposit adjustments excluded (D8).
+  2. `format=xlsx` is a real .xlsx (not CSV like the mock): a bold, frozen header row and money as numbers in rupees with a `#,##0.00` format, so totals work in Excel. Profit and loss has a second sheet with expenses by category, occupancy has three sheets (by block, units not let, trend).
+  3. PDFs are the simple built in layout (paged, with "Page 1 of 3") until the Puppeteer templates replace them. Filenames: `statement-<unit>`, `income-expense-<month>`, `profit-loss-<year>`, `arrears-<date>`, `occupancy-<date>`.
+  4. Tenant statement: a `from` after `to` is 422 `errors.from`. A tenant asking for someone else's lease is 403, an unknown lease 404.
+  5. Arrears puts PENALTY type invoices with the penalties column (they are penalties), and buckets rent and maintenance invoices by days past their due date.
+  6. Monthly statements: for every live lease, last month's statement PDF is stored as a file and `MONTHLY_STATEMENT` is sent. The email body gets a download link line under the template text ("Statement for Nov 2026: <link>") because the log mail driver has no attachments yet. A lease already sent for the period is skipped, so a rerun stores and sends nothing new.
+- Backend action: none. No contract change.
+
+### 2026-12-10: backend slice 8 (inventory, inspections and deposit settlements) live
+
+- Type: decision
+- Where: `backend/src/inventory`, `backend/src/settlements`, `backend/prisma/seed/inspections.ts`, branch `feature/be-foundation`
+- Change: every `/inventory-items`, `/inspections` and `/settlements` endpoint of contract 2.9 and 2.10 now runs against Postgres and was checked in the browser (tenant2 signs the A-304 settlement on a phone, the manager approves and closes it, A-103 is completed with the separate Complete action, the demo tenant signs their move-in inspection, the technician opens the B-303 move-out on a phone). Behaviour worth knowing:
+  1. Worked examples 4.10 A (refund `12300000`) and B (balance due `-4000000`) pass as e2e tests. Two complete calls at the same moment give one 200 and one 409, and the deposit is posted once.
+  2. **Deviation from 4.10 step 3, please confirm (Dunith):** when there is a refund, completion posts a credit "Security deposit balance returned" just before the debit "Deposit refund paid to tenant", both of `refundCents`. The deposit is held outside the ledger, so without the credit a refunded lease closed showing the refund as owed (A-501 ended at +Rs. 125,000.00). With it, a fully settled lease ends at Rs. 0.00. A balance due lease is unchanged (no refund rows). It adds one ledger row compared with the mock.
+  3. Completion sets the unit VACANT only when no other live lease holds it, and the tenant FORMER only when they have no other live lease (the edge case in 4.10).
+  4. Inspection lines are ordered by category (furniture, appliance, fixture, fitting, key, as the enum), then name. A move-out starts from what the latest move-in found. On a move-out the deduction is recalculated from the snapshot replacement cost when the quantity or condition changes, unless `deductionCents` is sent. On a move-in deductions stay 0.
+  5. Signatures must be a PNG or JPEG data URL (422 `errors.imageDataUrl` "Draw a signature first" otherwise). The image, its SHA-256, the IP and the user agent are stored.
+  6. The settlement email (`SETTLEMENT_STATEMENT`) carries a link line to the stored statement PDF under the template text, like the monthly statements.
+  7. **Frontend nit (Dunith):** the inspection screen calls `GET /inspections/{id}/compare` for MAINTENANCE users, which the contract (and the mock) answers with 403. The screen copes, but it could skip the call for that role.
+  8. Seed (handover 9.3 and 9.5): 590 inventory items, 17 inspections (12 move-ins, tenant 0's waiting on their signature; 5 move-outs, B-303 still IN_PROGRESS), 4 settlements: A-501 and B-102 COMPLETED through the real engine during the history replay, A-103 APPROVED, A-304 DRAFT signed by the manager only. Inspection photos and signatures are real small PNG files.
+- Backend action: none. No contract change.
+
+### 2026-12-10: backend slice 9 (hardening) live
+
+- Type: decision
+- Where: `backend/src/backup`, `backend/src/documents`, `backend/src/auth`, `backend/src/config/env.ts`, `backend/test/endpoints.e2e-spec.ts`, branch `feature/be-foundation`
+- Change: handover 12.2 slice 9. Behaviour worth knowing:
+  1. Rate limits: the auth routes keep `AUTH_RATE_LIMIT_PER_MINUTE` per route and IP. Every other route now has `API_RATE_LIMIT_PER_MINUTE` (default 600) per IP across all routes. Both answer 429 `TOO_MANY_ATTEMPTS` before authentication runs. `/health` is exempt.
+  2. Every PDF (invoices, receipts, notices, inspections, settlements, statements, reports) now has a letterhead: the property logo (PNG or JPEG, transparency kept), the property name in bold, address and contact lines, an amber rule, and the property name in the footer. An SVG logo cannot be embedded in a PDF, so it prints the name only. **Frontend note (Dunith):** the settings logo upload could suggest PNG for this reason.
+  3. Backups: the `backup` job runs at 03:00 and writes an encrypted archive (database dump plus every stored file plus a checksum manifest), kept 30 days. `pnpm backup:restore` verifies or unpacks one. Tested end to end: a restore into a scratch database matched the live counts. The production image needs `pg_dump` and a `BACKUP_ENCRYPTION_KEY` of 32 characters or more (the API refuses to start in production without it).
+  4. Swagger is off in production unless `API_DOCS_ENABLED=true`.
+  5. `pnpm seed:reset` now also clears the local storage folder, so files no longer pile up across reseeds.
+  6. Performance: every list endpoint answers a 500 row page in under 0.11 s on the seeded data.
+  7. Security review: helmet, strict validation, signed file URLs, the SVG sandbox, the httpOnly refresh cookie and pinned JWT algorithm were confirmed. `pnpm audit` overrides for `unzipper` and `uuid` (used by exceljs). Three build time advisories remain inside prisma and exceljs tooling, none reachable at runtime.
+  8. Tests: `test/endpoints.e2e-spec.ts` reads every row of `docs/api-contract.md` (125 endpoints), checks the app serves exactly that set, and checks the role column for each: no token is 401 (except public routes), a role not listed is 403, a listed role is never 401, 403 or 500. A second part checks scoping: a tenant gets 403 on 26 routes holding another tenant's records and never sees them in 12 lists, while the owner reaches them; a technician sees only their own jobs.
+- Backend action: none. No contract change.
