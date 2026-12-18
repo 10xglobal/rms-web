@@ -48,4 +48,12 @@ describe('validateEnv', () => {
     expect(() => validateEnv({ ...s3, S3_ACCESS_KEY_ID: 'id', S3_SECRET_ACCESS_KEY: '' })).toThrow('S3_SECRET_ACCESS_KEY');
     expect(() => validateEnv({ ...example, STORAGE_DRIVER: 'ftp' })).toThrow('STORAGE_DRIVER');
   });
+
+  it('reads the SMTP settings for real email', () => {
+    const resend = { ...example, EMAIL_DRIVER: 'smtp', SMTP_HOST: 'smtp.resend.com', SMTP_PORT: '465', SMTP_SECURE: 'true', SMTP_USER: 'resend', SMTP_PASSWORD: 're_key' };
+    expect(validateEnv(resend)).toMatchObject({ EMAIL_DRIVER: 'smtp', SMTP_HOST: 'smtp.resend.com', SMTP_PORT: 465, SMTP_SECURE: true });
+    expect(() => validateEnv({ ...resend, SMTP_HOST: '' })).toThrow('SMTP_HOST');
+    expect(() => validateEnv({ ...resend, SMTP_PASSWORD: '' })).toThrow('SMTP_PASSWORD');
+    expect(() => validateEnv({ ...example, EMAIL_DRIVER: 'carrier-pigeon' })).toThrow('EMAIL_DRIVER');
+  });
 });

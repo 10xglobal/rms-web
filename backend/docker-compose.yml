@@ -43,6 +43,14 @@ services:
     volumes:
       - s3data:/data
 
+  # Catches every email the app sends (EMAIL_DRIVER=smtp, SMTP_HOST=localhost, SMTP_PORT=1025).
+  # Read them at http://localhost:8025.
+  mailpit:
+    image: axllent/mailpit:v1.27
+    ports:
+      - '1025:1025'
+      - '8025:8025'
+
 volumes:
   pgdata:
   s3data:

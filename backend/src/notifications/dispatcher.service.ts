@@ -1,8 +1,9 @@
 import { Injectable, Logger, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
 import type { Notification } from '@prisma/client';
 import { ClockService } from '../common/time/clock.service';
+import { FilesService } from '../files/files.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { MailService } from './mail.service';
+import { type MailAttachment, MailService } from './mail.service';
 
 /** Tries per message before it is marked FAILED (handover 7.1). */
 export const MAX_ATTEMPTS = 3;
@@ -14,8 +15,9 @@ export interface SendResult {
 }
 
 /**
- * Delivers QUEUED notifications. Email goes through MailService, SMS and WhatsApp are written to the
- * log until the client has provider accounts (D11). A failure is retried on the next run, up to
+ * Delivers QUEUED notifications. Email goes through MailService (with the stored document attached
+ * when the row has one), SMS and WhatsApp are written to the log until the client has provider
+ * accounts (D11). A failure is retried on the next run, up to
  * MAX_ATTEMPTS, then the row is FAILED with the reason. The scheduled jobs call `flush` every
  * minute, and services call `kick` right after a commit so receipts go out at once.
  */
@@ -30,6 +32,7 @@ export class NotificationDispatcher implements OnApplicationBootstrap, OnApplica
     private readonly prisma: PrismaService,
     private readonly mail: MailService,
     private readonly clock: ClockService,
+    private readonly files: FilesService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -109,7 +112,7 @@ export class NotificationDispatcher implements OnApplicationBootstrap, OnApplica
   async send(row: Notification): Promise<SendResult> {
     switch (row.channel) {
       case 'EMAIL':
-        await this.mail.send(row.recipient, row.subject, row.body);
+        await this.mail.send(row.recipient, row.subject, row.body, await this.attachments(row));
         return { delivered: true };
       case 'SMS':
       case 'WHATSAPP':
@@ -118,5 +121,11 @@ export class NotificationDispatcher implements OnApplicationBootstrap, OnApplica
       case 'IN_APP':
         return { delivered: true };
     }
+  }
+
+  private async attachments(row: Notification): Promise<MailAttachment[]> {
+    if (!row.attachmentFileId) return [];
+    const { file, bytes } = await this.files.read(row.attachmentFileId);
+    return [{ filename: file.name, contentType: file.contentType, content: bytes }];
   }
 }

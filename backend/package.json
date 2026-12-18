@@ -46,7 +46,9 @@
     ],
     "overrides": {
       "unzipper": "^0.12.5",
-      "uuid": "^11.1.1"
+      "uuid": "^11.1.1",
+      "semver": "^7.8.6",
+      "effect": "^3.22.1"
     }
   },
   "jest": {
@@ -88,6 +90,7 @@
     "helmet": "^8.3.1",
     "ioredis": "^5.11.1",
     "luxon": "^3.7.2",
+    "nodemailer": "^10.6.7",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2"
   },
@@ -102,6 +105,7 @@
     "@types/luxon": "^3.7.6",
     "@types/multer": "^2",
     "@types/node": "^22.20.7",
+    "@types/nodemailer": "^8.0.2",
     "@types/supertest": "^6.0.3",
     "dotenv": "^18.0.10",
     "eslint": "^9.39.5",

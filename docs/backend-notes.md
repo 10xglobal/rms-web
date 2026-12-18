@@ -306,3 +306,15 @@ Running list of API contract changes and backend decisions for Dasun. The contra
   6. `docker compose up -d` also starts an S3 test server (adobe/s3mock) on port 9090 with buckets `rms` and `rms-test`. CI runs the new S3 e2e test against the same image.
   7. Checked by hand: seeding into the bucket (156 objects for 156 File rows), a backup from the bucket, and a restore of all 156 files into a fresh store.
 - Backend action: none. No contract change.
+
+### 2026-12-18: email over SMTP, statements attached
+
+- Type: decision, fix
+- Where: `backend/src/notifications/mail.service.ts`, `backend/src/notifications/dispatcher.service.ts`, `backend/prisma/migrations/20261218100000_notification_attachment`, branch `feature/be-go-live`
+- Change: real email delivery (D11, email part). Behaviour worth knowing:
+  1. `EMAIL_DRIVER=smtp` sends through any SMTP server, so Resend, Amazon SES or any other provider is a settings change (examples in `.env.example`). `log` stays the default.
+  2. **Fix:** monthly statement and settlement emails used to carry a signed download link, which expires after 15 minutes (`FILE_URL_TTL_SECONDS`), so a tenant opening the email later got an error. The PDF is now attached to the email instead (new nullable `Notification.attachmentFileId`). The templates already said "is attached", which is now true, so the extra link line under the body is gone. This replaces point 6 of the slice 7 entry and point 6 of the slice 8 entry. The in app copy is unchanged.
+  3. The SMTP login is checked at startup. An unreachable server only logs a warning (the API still starts), and each message is retried 3 times before it is FAILED with the reason, as before.
+  4. `docker compose up -d` also starts Mailpit: every email the app sends locally appears at http://localhost:8025, including password reset and invite links. The e2e suite sends a real email with an attached PDF through it, and CI runs the same test.
+  5. Dependencies: nodemailer 10. `pnpm audit` overrides added for `semver` (used by BullMQ) and `effect` (Prisma tooling). Two build time advisories remain (Prisma's `deepmerge-ts`, ExcelJS's `glob`), both need a major upgrade upstream and neither runs in the API.
+- Frontend action: none. No contract change, `Notification` responses are unchanged.

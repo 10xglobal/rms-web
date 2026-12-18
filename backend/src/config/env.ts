@@ -37,7 +37,13 @@ export interface Env {
   S3_ACCESS_KEY_ID: string | null;
   S3_SECRET_ACCESS_KEY: string | null;
   S3_FORCE_PATH_STYLE: boolean;
-  EMAIL_DRIVER: string;
+  EMAIL_DRIVER: 'log' | 'smtp';
+  SMTP_HOST: string | null;
+  SMTP_PORT: number;
+  /** true for implicit TLS (port 465). STARTTLS on 587 is negotiated automatically. */
+  SMTP_SECURE: boolean;
+  SMTP_USER: string | null;
+  SMTP_PASSWORD: string | null;
   EMAIL_FROM: string;
   SMS_DRIVER: string;
   WHATSAPP_DRIVER: string;
@@ -122,6 +128,23 @@ export function storageOptions(raw: Raw): Pick<
   return options;
 }
 
+/** Email delivery settings (D11). SMTP covers Resend, Amazon SES, Gmail and Mailpit alike. */
+function smtpOptions(raw: Raw): Pick<Env, 'EMAIL_DRIVER' | 'SMTP_HOST' | 'SMTP_PORT' | 'SMTP_SECURE' | 'SMTP_USER' | 'SMTP_PASSWORD'> {
+  const options = {
+    EMAIL_DRIVER: oneOf(raw, 'EMAIL_DRIVER', ['log', 'smtp'], 'log'),
+    SMTP_HOST: optional(raw, 'SMTP_HOST'),
+    SMTP_PORT: int(raw, 'SMTP_PORT', 587, 1),
+    SMTP_SECURE: optional(raw, 'SMTP_SECURE') === 'true',
+    SMTP_USER: optional(raw, 'SMTP_USER'),
+    SMTP_PASSWORD: optional(raw, 'SMTP_PASSWORD'),
+  };
+  if (options.EMAIL_DRIVER === 'smtp' && !options.SMTP_HOST) throw new Error('SMTP_HOST is required when EMAIL_DRIVER=smtp');
+  if (Boolean(options.SMTP_USER) !== Boolean(options.SMTP_PASSWORD)) {
+    throw new Error('Set both SMTP_USER and SMTP_PASSWORD, or neither for a server without login');
+  }
+  return options;
+}
+
 export function validateEnv(raw: Raw): Env {
   const NODE_ENV = oneOf(raw, 'NODE_ENV', ['development', 'test', 'production'], 'development');
   const clockNow = optional(raw, 'CLOCK_NOW');
@@ -154,7 +177,7 @@ export function validateEnv(raw: Raw): Env {
     FILE_URL_SECRET: secret(raw, 'FILE_URL_SECRET', NODE_ENV),
     FILE_URL_TTL_SECONDS: int(raw, 'FILE_URL_TTL_SECONDS', 900, 60),
     ...storageOptions(raw),
-    EMAIL_DRIVER: str(raw, 'EMAIL_DRIVER', 'log'),
+    ...smtpOptions(raw),
     EMAIL_FROM: str(raw, 'EMAIL_FROM', 'RMS <no-reply@example.com>'),
     SMS_DRIVER: str(raw, 'SMS_DRIVER', 'log'),
     WHATSAPP_DRIVER: str(raw, 'WHATSAPP_DRIVER', 'log'),
