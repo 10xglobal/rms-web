@@ -4,9 +4,10 @@ import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createReadStream, createWriteStream } from 'node:fs';
 import { mkdir, readdir, rename, rm, stat } from 'node:fs/promises';
-import { join, relative, resolve, sep } from 'node:path';
+import { join, resolve } from 'node:path';
 import { addDays, type IsoDate } from '../common/time/dates';
 import type { Env } from '../config/env';
+import { StorageService } from '../files/storage.service';
 import { type TarEntry, writeArchive } from './backup-archive';
 
 const FILE_PATTERN = /^rms-backup-(\d{4}-\d{2}-\d{2})\.tar\.gz\.enc$/;
@@ -32,7 +33,10 @@ export type BackupResult = { file: string; bytes: number; databaseBytes: number;
 export class BackupService {
   private readonly logger = new Logger('Backup');
 
-  constructor(private readonly config: ConfigService<Env, true>) {}
+  constructor(
+    private readonly config: ConfigService<Env, true>,
+    private readonly storage: StorageService,
+  ) {}
 
   async run(date: IsoDate, at: Date): Promise<BackupResult> {
     const key = this.config.get('BACKUP_ENCRYPTION_KEY', { infer: true });
@@ -48,19 +52,19 @@ export class BackupService {
     const dump = join(dir, `.database-${date}.dump`);
     try {
       const database = await this.dumpDatabase(dump);
-      const storage = await this.storageFiles();
+      const storage = await this.storage.list();
       const manifest: BackupManifest = {
         format: 1,
         date,
         createdAt: at.toISOString(),
         database: { file: 'database.dump', ...database },
-        storage: { driver: this.config.get('STORAGE_DRIVER', { infer: true }), files: storage.length, bytes: storage.reduce((sum, f) => sum + f.size, 0) },
+        storage: { driver: this.storage.driver, files: storage.length, bytes: storage.reduce((sum, f) => sum + f.size, 0) },
       };
       const manifestBytes = Buffer.from(JSON.stringify(manifest, null, 2));
       const entries: TarEntry[] = [
         { name: 'manifest.json', size: manifestBytes.length, body: () => [manifestBytes] },
         { name: 'database.dump', size: database.bytes, body: () => createReadStream(dump) },
-        ...storage.map((f) => ({ name: `storage/${f.key}`, size: f.size, mtime: f.mtime, body: () => createReadStream(f.path) })),
+        ...storage.map((f) => ({ name: `storage/${f.key}`, size: f.size, mtime: f.mtime, body: () => this.storage.stream(f.key) })),
       ];
       await writeArchive(partial, entries, key);
       await rename(partial, target);
@@ -98,25 +102,6 @@ export class BackupService {
     await new Promise<void>((done) => (out.writableFinished ? done() : out.on('finish', () => done())));
     if (code !== 0 || bytes === 0) throw new Error(`pg_dump failed (exit ${code}): ${stderr.trim() || 'no output'}`);
     return { bytes, sha256: hash.digest('hex') };
-  }
-
-  private async storageFiles(): Promise<{ key: string; path: string; size: number; mtime: Date }[]> {
-    if (this.config.get('STORAGE_DRIVER', { infer: true }) !== 'local') return [];
-    const root = resolve(this.config.get('LOCAL_STORAGE_DIR', { infer: true }));
-    const found: { key: string; path: string; size: number; mtime: Date }[] = [];
-    const walk = async (dir: string): Promise<void> => {
-      const items = await readdir(dir, { withFileTypes: true }).catch(() => []);
-      for (const item of items) {
-        const path = join(dir, item.name);
-        if (item.isDirectory()) await walk(path);
-        else if (item.isFile()) {
-          const info = await stat(path);
-          found.push({ key: relative(root, path).split(sep).join('/'), path, size: info.size, mtime: info.mtime });
-        }
-      }
-    };
-    await walk(root);
-    return found.sort((a, b) => a.key.localeCompare(b.key));
   }
 
   /** Removes archives dated before the retention window. Returns how many went. */

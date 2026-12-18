@@ -1,6 +1,7 @@
 # Local development services. Postgres is published on 5433 so it never clashes with a
 # PostgreSQL already installed on the developer machine (which usually owns 5432).
-# Files use the local disk driver in development (STORAGE_DRIVER=local). Production uses S3 or R2.
+# Files use the local disk driver by default (STORAGE_DRIVER=local). Production uses S3 or R2. The s3
+# service is an S3 compatible server for trying STORAGE_DRIVER=s3 locally and for the S3 e2e test.
 name: rms
 
 services:
@@ -31,5 +32,17 @@ services:
       timeout: 5s
       retries: 10
 
+  s3:
+    image: adobe/s3mock:4.7.0
+    environment:
+      COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS: rms,rms-test
+      COM_ADOBE_TESTING_S3MOCK_STORE_ROOT: /data
+      COM_ADOBE_TESTING_S3MOCK_STORE_RETAIN_FILES_ON_EXIT: 'true'
+    ports:
+      - '9090:9090'
+    volumes:
+      - s3data:/data
+
 volumes:
   pgdata:
+  s3data:

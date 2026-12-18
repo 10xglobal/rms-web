@@ -292,3 +292,17 @@ Running list of API contract changes and backend decisions for Dasun. The contra
   7. Security review: helmet, strict validation, signed file URLs, the SVG sandbox, the httpOnly refresh cookie and pinned JWT algorithm were confirmed. `pnpm audit` overrides for `unzipper` and `uuid` (used by exceljs). Three build time advisories remain inside prisma and exceljs tooling, none reachable at runtime.
   8. Tests: `test/endpoints.e2e-spec.ts` reads every row of `docs/api-contract.md` (125 endpoints), checks the app serves exactly that set, and checks the role column for each: no token is 401 (except public routes), a role not listed is 403, a listed role is never 401, 403 or 500. A second part checks scoping: a tenant gets 403 on 26 routes holding another tenant's records and never sees them in 12 lists, while the owner reaches them; a technician sees only their own jobs.
 - Backend action: none. No contract change.
+
+### 2026-12-18: S3 and R2 file storage live
+
+- Type: decision
+- Where: `backend/src/files/object-store.ts`, `backend/src/files/storage.service.ts`, `backend/src/backup`, `backend/prisma/seed.ts`, branch `feature/be-go-live`
+- Change: `STORAGE_DRIVER=s3` now works (D12). Behaviour worth knowing:
+  1. One storage interface (local folder or S3 compatible bucket) is used by uploads, signed downloads, the PDF logo, the seed, the nightly backup and the restore command, so both drivers behave the same.
+  2. The API checks the bucket at startup and refuses to start with a clear message if it is not reachable, instead of failing on the first upload.
+  3. Settings for Cloudflare R2 and AWS S3 are documented in `.env.example`. Setting only one of the two keys is refused. Leaving both empty uses the AWS default credentials (for example an instance role).
+  4. Backups stream every object from the bucket into the archive. `pnpm backup:restore <file> --to-storage` uploads the files back into whichever store is configured.
+  5. `pnpm seed:reset` writes demo files through the same store and only removes keys the app writes (`seed/...` and `YYYY-MM/...`), never other objects in a shared bucket.
+  6. `docker compose up -d` also starts an S3 test server (adobe/s3mock) on port 9090 with buckets `rms` and `rms-test`. CI runs the new S3 e2e test against the same image.
+  7. Checked by hand: seeding into the bucket (156 objects for 156 File rows), a backup from the bucket, and a restore of all 156 files into a fresh store.
+- Backend action: none. No contract change.

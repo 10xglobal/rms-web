@@ -97,6 +97,31 @@ function backupKey(raw: Raw, nodeEnv: Env['NODE_ENV']): string | null {
   return value;
 }
 
+/**
+ * The storage settings on their own, so the seed and the backup tools (which run without the
+ * API's secrets) read them exactly like the API does.
+ */
+export function storageOptions(raw: Raw): Pick<
+  Env,
+  'STORAGE_DRIVER' | 'LOCAL_STORAGE_DIR' | 'S3_ENDPOINT' | 'S3_REGION' | 'S3_BUCKET' | 'S3_ACCESS_KEY_ID' | 'S3_SECRET_ACCESS_KEY' | 'S3_FORCE_PATH_STYLE'
+> {
+  const options = {
+    STORAGE_DRIVER: oneOf(raw, 'STORAGE_DRIVER', ['local', 's3'], 'local'),
+    LOCAL_STORAGE_DIR: str(raw, 'LOCAL_STORAGE_DIR', './storage'),
+    S3_ENDPOINT: optional(raw, 'S3_ENDPOINT'),
+    S3_REGION: str(raw, 'S3_REGION', 'us-east-1'),
+    S3_BUCKET: str(raw, 'S3_BUCKET', 'rms'),
+    S3_ACCESS_KEY_ID: optional(raw, 'S3_ACCESS_KEY_ID'),
+    S3_SECRET_ACCESS_KEY: optional(raw, 'S3_SECRET_ACCESS_KEY'),
+    S3_FORCE_PATH_STYLE: optional(raw, 'S3_FORCE_PATH_STYLE') === 'true',
+  };
+  if (options.STORAGE_DRIVER === 's3' && !options.S3_BUCKET.trim()) throw new Error('S3_BUCKET is required when STORAGE_DRIVER=s3');
+  if (options.STORAGE_DRIVER === 's3' && Boolean(options.S3_ACCESS_KEY_ID) !== Boolean(options.S3_SECRET_ACCESS_KEY)) {
+    throw new Error('Set both S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY, or neither to use the default AWS credentials');
+  }
+  return options;
+}
+
 export function validateEnv(raw: Raw): Env {
   const NODE_ENV = oneOf(raw, 'NODE_ENV', ['development', 'test', 'production'], 'development');
   const clockNow = optional(raw, 'CLOCK_NOW');
@@ -128,14 +153,7 @@ export function validateEnv(raw: Raw): Env {
     BACKUP_DATABASE_URL: optional(raw, 'BACKUP_DATABASE_URL'),
     FILE_URL_SECRET: secret(raw, 'FILE_URL_SECRET', NODE_ENV),
     FILE_URL_TTL_SECONDS: int(raw, 'FILE_URL_TTL_SECONDS', 900, 60),
-    STORAGE_DRIVER: oneOf(raw, 'STORAGE_DRIVER', ['local', 's3'], 'local'),
-    LOCAL_STORAGE_DIR: str(raw, 'LOCAL_STORAGE_DIR', './storage'),
-    S3_ENDPOINT: optional(raw, 'S3_ENDPOINT'),
-    S3_REGION: str(raw, 'S3_REGION', 'us-east-1'),
-    S3_BUCKET: str(raw, 'S3_BUCKET', 'rms'),
-    S3_ACCESS_KEY_ID: optional(raw, 'S3_ACCESS_KEY_ID'),
-    S3_SECRET_ACCESS_KEY: optional(raw, 'S3_SECRET_ACCESS_KEY'),
-    S3_FORCE_PATH_STYLE: optional(raw, 'S3_FORCE_PATH_STYLE') === 'true',
+    ...storageOptions(raw),
     EMAIL_DRIVER: str(raw, 'EMAIL_DRIVER', 'log'),
     EMAIL_FROM: str(raw, 'EMAIL_FROM', 'RMS <no-reply@example.com>'),
     SMS_DRIVER: str(raw, 'SMS_DRIVER', 'log'),

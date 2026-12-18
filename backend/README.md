@@ -17,7 +17,7 @@ Requirements: Node 20 or later, pnpm 10, Docker.
 cd backend
 pnpm install
 cp .env.example .env              # defaults work for local development
-docker compose up -d              # Postgres on port 5433, Redis on 6379
+docker compose up -d              # Postgres on port 5433, Redis on 6379, S3 test server on 9090
 pnpm db:deploy                    # apply the migrations
 pnpm seed:reset                   # wipe and seed demo data
 pnpm start:dev                    # http://localhost:4000/api/v1
@@ -57,10 +57,11 @@ All passwords are `demo1234`: `admin@rms.lk`, `manager@rms.lk`, `accountant@rms.
 
 With `JOBS_ENABLED=true` (the default outside tests) the API registers BullMQ job schedulers on Redis, cron in Asia/Colombo: `sync-statuses` 00:05, `generate-invoices` 00:30 (acts from the billing day to month end, so a missed night heals), `accrue-penalties` 01:00, `rent-revision` 01:30, `recurring-expenses` 02:00 and `monthly-statements` 06:00 on the 1st of the month, `lease-expiry-alerts` 08:00, `payment-reminders` 09:00, `backup` 03:00, plus message delivery every minute. Every run is logged in `JobRun`. A job that fails 5 times emails the super admins. Several API instances share one schedule, each run happens once.
 
-## Backups, limits and API docs
+## Files, backups, limits and API docs
 
 - **Backups.** The `backup` job writes `BACKUP_DIR/rms-backup-YYYY-MM-DD.tar.gz.enc` every night: a `pg_dump` custom format dump, every stored file and a `manifest.json` with checksums, gzipped and encrypted with AES-256-GCM (key from `BACKUP_ENCRYPTION_KEY`, required in production, 32 characters or more). Archives older than `BACKUP_RETENTION_DAYS` (30) are removed. Without a key the job is skipped. `pg_dump` must be on the path of the API image (or set `BACKUP_PG_DUMP`, for example `docker exec rms-postgres-1 pg_dump` locally). Copy `BACKUP_DIR` off the server.
-- **Restore.** `pnpm backup:restore <file> --verify` checks an archive. `pnpm backup:restore <file> --out=./restore` unpacks it and prints the `pg_restore` command. Copy `storage/` back into `LOCAL_STORAGE_DIR` (or the bucket). Keep the key somewhere other than the server, without it an archive cannot be read.
+- **Restore.** `pnpm backup:restore <file> --verify` checks an archive. `pnpm backup:restore <file> --out=./restore` unpacks it and prints the `pg_restore` command. Add `--to-storage` to also upload the files into the configured store (the local folder or the bucket). Keep the key somewhere other than the server, without it an archive cannot be read.
+- **File storage.** `STORAGE_DRIVER=local` keeps uploads under `LOCAL_STORAGE_DIR`. `STORAGE_DRIVER=s3` keeps them in an S3 compatible bucket (AWS S3 or Cloudflare R2, see `.env.example`). The API checks the bucket at startup and refuses to start if it is not reachable. Uploads, signed downloads, PDF logos, the seed, backups and restores all go through the same store. `docker compose up -d` also starts a local S3 server on port 9090 (bucket `rms`) to try the S3 driver.
 - **Rate limits.** Login, forgot, reset and set password allow `AUTH_RATE_LIMIT_PER_MINUTE` attempts per route and IP. Every other route allows `API_RATE_LIMIT_PER_MINUTE` (600) requests per IP per minute. Both answer 429 `TOO_MANY_ATTEMPTS`. `/health` is not limited.
 - **API docs.** Swagger at `/api/docs` is on by default outside production. Set `API_DOCS_ENABLED=true` to expose it in production.
 

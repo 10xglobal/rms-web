@@ -37,4 +37,15 @@ describe('validateEnv', () => {
   it('refuses a frozen clock in production', () => {
     expect(() => validateEnv({ ...production, CLOCK_NOW: '2026-12-01T09:00:00+05:30' })).toThrow('CLOCK_NOW');
   });
+
+  it('reads the S3 settings and refuses half a key pair', () => {
+    const s3 = { ...example, STORAGE_DRIVER: 's3', S3_BUCKET: 'rms-files', S3_ENDPOINT: 'https://example.r2.cloudflarestorage.com', S3_FORCE_PATH_STYLE: 'false' };
+    expect(validateEnv({ ...s3, S3_ACCESS_KEY_ID: 'id', S3_SECRET_ACCESS_KEY: 'secret' })).toMatchObject({
+      STORAGE_DRIVER: 's3',
+      S3_BUCKET: 'rms-files',
+      S3_FORCE_PATH_STYLE: false,
+    });
+    expect(() => validateEnv({ ...s3, S3_ACCESS_KEY_ID: 'id', S3_SECRET_ACCESS_KEY: '' })).toThrow('S3_SECRET_ACCESS_KEY');
+    expect(() => validateEnv({ ...example, STORAGE_DRIVER: 'ftp' })).toThrow('STORAGE_DRIVER');
+  });
 });

@@ -8,6 +8,7 @@ import type { BillingEngine } from '../../src/billing/billing-engine';
 import { fromCents, toCents } from '../../src/common/money/money';
 import { DocumentSequenceService } from '../../src/common/sequences/document-sequence.service';
 import { addDays, addPeriods, colomboAt, dbDate, monthOf } from '../../src/common/time/dates';
+import type { ObjectStore } from '../../src/files/object-store';
 import { MaintenanceEngine } from '../../src/maintenance/maintenance-engine';
 import type { Notifier } from '../../src/notifications/notifier';
 import type { SeededLease } from './portfolio';
@@ -234,7 +235,7 @@ const VENDORS: Record<string, string> = {
  */
 export async function seedExpenses(
   prisma: PrismaClient,
-  opts: { today: string; accountantId: string; storageDir: string },
+  opts: { today: string; accountantId: string; store: ObjectStore },
 ): Promise<number> {
   const { today, accountantId } = opts;
   const rng = new Rng(20261209);
@@ -250,7 +251,7 @@ export async function seedExpenses(
     let receiptFileId: string | null = null;
     if (receipt) {
       const bytes = simplePdf(`Receipt: ${vendor}`, [description, `Date: ${date}`, `Amount: Rs. ${rupees.toLocaleString('en-US')}.00`]);
-      const file = await prisma.file.create({ data: storeFile(opts.storageDir, `Receipt ${category} ${date}.pdf`, bytes, accountantId, createdAt) });
+      const file = await prisma.file.create({ data: await storeFile(opts.store, `Receipt ${category} ${date}.pdf`, bytes, accountantId, createdAt) });
       receiptFileId = file.id;
     }
     await prisma.expense.create({

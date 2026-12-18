@@ -9,6 +9,7 @@
 import type { NotificationEvent, PaymentMethod, PrismaClient } from '@prisma/client';
 import { BillingEngine } from '../../src/billing/billing-engine';
 import { DocumentSequenceService } from '../../src/common/sequences/document-sequence.service';
+import type { ObjectStore } from '../../src/files/object-store';
 import { Notifier } from '../../src/notifications/notifier';
 import { toCents } from '../../src/common/money/money';
 import { addDays, addPeriods, colomboAt, dayOfMonth, dbDate, monthOf } from '../../src/common/time/dates';
@@ -51,7 +52,7 @@ const NOTIFY_DAYS = 75;
 
 export async function seedHistory(
   prisma: PrismaClient,
-  opts: { today: string; now: Date; leases: SeededLease[]; accountantId: string; adminId: string; adminName: string; storageDir: string },
+  opts: { today: string; now: Date; leases: SeededLease[]; accountantId: string; adminId: string; adminName: string; store: ObjectStore },
 ): Promise<HistoryResult> {
   const { today, leases, accountantId } = opts;
   const engine = new BillingEngine(new DocumentSequenceService());
@@ -190,7 +191,7 @@ export async function seedHistory(
   // Maintenance jobs happen inside the replay, so their invoices and payments hit the ledger on the day.
   await planMaintenance(prisma, { today, notifyFrom, leases, engine, notifier, hooks: { on, plan, sendAt } });
   // Inventory, inspections and settlements: move-outs and settlements run on their replay day.
-  const inspections = await planInspections(prisma, { today, notifyFrom, leases, storageDir: opts.storageDir, engine, notifier, hooks: { on, plan, sendAt } });
+  const inspections = await planInspections(prisma, { today, notifyFrom, leases, store: opts.store, engine, notifier, hooks: { on, plan, sendAt } });
 
   // Revisions for anniversaries before the window (the mock does the same).
   await engine.applyRentRevisions(prisma, addDays(simStart, -1));

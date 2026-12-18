@@ -3,6 +3,8 @@
  *
  *   pnpm backup:restore <file> --verify      decrypt, check every checksum, keep nothing
  *   pnpm backup:restore <file> [--out=dir]   unpack to dir (default ./restore/<date>)
+ *   add --to-storage                         also upload the files into the configured store
+ *                                            (STORAGE_DRIVER: the local folder or the S3 bucket)
  *
  * BACKUP_ENCRYPTION_KEY comes from the environment (.env). Unpacking never touches the database:
  * it prints the pg_restore command to run against an empty database, and where the files went.
@@ -12,6 +14,8 @@ import { createHash } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
 import { mkdir, readFile, rename, rm, stat } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
+import { storageOptions } from '../config/env';
+import { createObjectStore, LocalObjectStore } from '../files/object-store';
 import { readArchive } from './backup-archive';
 import type { BackupManifest } from './backup.service';
 
@@ -20,7 +24,8 @@ async function main(): Promise<void> {
   const file = args.find((a) => !a.startsWith('--'));
   const verify = args.includes('--verify');
   const key = process.env.BACKUP_ENCRYPTION_KEY;
-  if (!file) throw new Error('Usage: pnpm backup:restore <file> [--verify] [--out=dir]');
+  const toStorage = args.includes('--to-storage');
+  if (!file) throw new Error('Usage: pnpm backup:restore <file> [--verify] [--out=dir] [--to-storage]');
   if (!key) throw new Error('Set BACKUP_ENCRYPTION_KEY to the key the backup was made with');
 
   const date = /(\d{4}-\d{2}-\d{2})/.exec(basename(file))?.[1] ?? 'backup';
@@ -81,7 +86,19 @@ async function main(): Promise<void> {
   await rename(scratch, out);
   console.log(`Unpacked ${summary}`);
   console.log(`  Database: pg_restore --clean --if-exists --no-owner --dbname=<empty database url> "${join(out, 'database.dump')}"`);
-  console.log(`  Files:    copy "${join(out, 'storage')}" into LOCAL_STORAGE_DIR (or the S3 bucket)`);
+  if (!toStorage) {
+    console.log(`  Files:    rerun with --to-storage to upload "${join(out, 'storage')}" into the configured store`);
+    return;
+  }
+  const store = createObjectStore(storageOptions(process.env));
+  await store.init();
+  const unpacked = new LocalObjectStore(join(out, 'storage'));
+  let uploaded = 0;
+  for (const object of await unpacked.list()) {
+    await store.put(object.key, await unpacked.get(object.key));
+    uploaded++;
+  }
+  console.log(`  Files:    uploaded ${uploaded} files to ${store.driver} storage (${store.location})`);
 }
 
 main().catch((error: unknown) => {
