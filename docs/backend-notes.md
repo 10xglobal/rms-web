@@ -318,3 +318,16 @@ Running list of API contract changes and backend decisions for Dasun. The contra
   4. `docker compose up -d` also starts Mailpit: every email the app sends locally appears at http://localhost:8025, including password reset and invite links. The e2e suite sends a real email with an attached PDF through it, and CI runs the same test.
   5. Dependencies: nodemailer 10. `pnpm audit` overrides added for `semver` (used by BullMQ) and `effect` (Prisma tooling). Two build time advisories remain (Prisma's `deepmerge-ts`, ExcelJS's `glob`), both need a major upgrade upstream and neither runs in the API.
 - Frontend action: none. No contract change, `Notification` responses are unchanged.
+
+### 2026-12-18: SMS and WhatsApp drivers
+
+- Type: decision
+- Where: `backend/src/notifications/text-messages.ts`, `backend/src/notifications/dispatcher.service.ts`, branch `feature/be-go-live`
+- Change: the SMS and WhatsApp part of D11. The client still has to choose and open the accounts, the code for each option is ready. Behaviour worth knowing:
+  1. SMS: `SMS_DRIVER=notifylk` (Notify.lk, Sri Lankan gateway) or `twilio`. WhatsApp: `WHATSAPP_DRIVER=meta` (WhatsApp Cloud API). The default stays `log`, and the API refuses to start when a chosen driver is missing its credentials.
+  2. **Client action (WhatsApp):** Meta only lets a business start a conversation with an approved message template. Every WhatsApp message goes out as one template (`rms_notification` by default) whose body has a single variable holding our rendered text. The client creates it once in WhatsApp Manager (Utility, English, body "Message from <property>: {{1}}", details in `.env.example`). New lines in our text become spaces, as Meta requires for variables.
+  3. Numbers stored as `077 123 4567` are sent as Sri Lankan (+94), `+` numbers as they are.
+  4. A message the provider accepts is SENT (handset delivery would need the provider's delivery webhook, not built). A wrong number, a refused login or any other 4xx answer fails the row at once with the provider's reason. Network errors, 5xx and 429 are retried up to 3 times, as for email.
+  5. Tested against a local stand in for each provider: the exact requests (URL, auth, number format, body) and the error handling. The test run never reaches a real provider.
+  6. Also fixed: a lint error in the SMTP e2e test from the previous commit.
+- Frontend action: none. No contract change.

@@ -97,7 +97,7 @@ describe('email over SMTP (e2e)', () => {
     const config = app.get(ConfigService);
     // A second MailService pointed at a closed port, swapped in for this one send.
     const offline = new MailService({
-      get: (key: string) => (key === 'SMTP_PORT' ? 1 : config.get(key)),
+      get: (key: string): unknown => (key === 'SMTP_PORT' ? 1 : config.get<unknown>(key)),
     } as unknown as ConstructorParameters<typeof MailService>[0]);
     const dispatcher = app.get(NotificationDispatcher);
     const mail = (dispatcher as unknown as { mail: unknown }).mail;

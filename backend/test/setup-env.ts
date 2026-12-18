@@ -10,5 +10,8 @@ process.env.API_RATE_LIMIT_PER_MINUTE ??= '100000';
 process.env.TZ = 'Asia/Colombo';
 // Suites read links from the in memory outbox, so they never depend on a developer's SMTP setting.
 process.env.EMAIL_DRIVER = 'log';
+// Never reach a real SMS or WhatsApp provider from a test run.
+process.env.SMS_DRIVER = 'log';
+process.env.WHATSAPP_DRIVER = 'log';
 // Uploads from the suites go to a throwaway folder, never the dev storage.
 process.env.LOCAL_STORAGE_DIR = join(tmpdir(), 'rms-e2e-storage');

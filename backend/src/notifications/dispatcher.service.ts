@@ -1,9 +1,23 @@
-import { Injectable, Logger, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  type OnApplicationBootstrap,
+  type OnApplicationShutdown,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import type { Notification } from '@prisma/client';
 import { ClockService } from '../common/time/clock.service';
 import { FilesService } from '../files/files.service';
 import { PrismaService } from '../prisma/prisma.service';
+import type { Env } from '../config/env';
 import { type MailAttachment, MailService } from './mail.service';
+import {
+  ProviderError,
+  smsSender,
+  type TextResult,
+  type TextSettings,
+  whatsappSender,
+} from './text-messages';
 
 /** Tries per message before it is marked FAILED (handover 7.1). */
 export const MAX_ATTEMPTS = 3;
@@ -16,8 +30,8 @@ export interface SendResult {
 
 /**
  * Delivers QUEUED notifications. Email goes through MailService (with the stored document attached
- * when the row has one), SMS and WhatsApp are written to the log until the client has provider
- * accounts (D11). A failure is retried on the next run, up to
+ * when the row has one), SMS through Notify.lk or Twilio, WhatsApp through the Meta Cloud API. With
+ * the "log" drivers (the default) SMS and WhatsApp are written to the server log (D11). A failure is retried on the next run, up to
  * MAX_ATTEMPTS, then the row is FAILED with the reason. The scheduled jobs call `flush` every
  * minute, and services call `kick` right after a commit so receipts go out at once.
  */
@@ -33,7 +47,35 @@ export class NotificationDispatcher implements OnApplicationBootstrap, OnApplica
     private readonly mail: MailService,
     private readonly clock: ClockService,
     private readonly files: FilesService,
-  ) {}
+    config: ConfigService<Env, true>,
+  ) {
+    const keys: (keyof TextSettings)[] = [
+      'SMS_DRIVER',
+      'NOTIFYLK_BASE_URL',
+      'NOTIFYLK_USER_ID',
+      'NOTIFYLK_API_KEY',
+      'NOTIFYLK_SENDER_ID',
+      'TWILIO_BASE_URL',
+      'TWILIO_ACCOUNT_SID',
+      'TWILIO_AUTH_TOKEN',
+      'TWILIO_FROM',
+      'WHATSAPP_DRIVER',
+      'WHATSAPP_BASE_URL',
+      'WHATSAPP_API_VERSION',
+      'WHATSAPP_PHONE_NUMBER_ID',
+      'WHATSAPP_ACCESS_TOKEN',
+      'WHATSAPP_TEMPLATE',
+      'WHATSAPP_TEMPLATE_LANGUAGE',
+    ];
+    const settings = Object.fromEntries(
+      keys.map((key) => [key, config.get(key, { infer: true })]),
+    ) as TextSettings;
+    this.sms = smsSender(settings);
+    this.whatsapp = whatsappSender(settings);
+  }
+
+  private readonly sms: ((to: string, body: string) => Promise<TextResult>) | null;
+  private readonly whatsapp: ((to: string, body: string) => Promise<TextResult>) | null;
 
   onApplicationBootstrap(): void {
     this.kick();
@@ -50,7 +92,9 @@ export class NotificationDispatcher implements OnApplicationBootstrap, OnApplica
       this.again = true;
       return;
     }
-    void this.flush().catch((error: unknown) => this.logger.error(`Dispatch failed: ${String(error)}`));
+    void this.flush().catch((error: unknown) =>
+      this.logger.error(`Dispatch failed: ${String(error)}`),
+    );
   }
 
   /** Delivers everything queued now. Returns how many rows were processed. */
@@ -95,16 +139,29 @@ export class NotificationDispatcher implements OnApplicationBootstrap, OnApplica
       const result = await this.send(row);
       await this.prisma.notification.update({
         where: { id: row.id },
-        data: { status: result.delivered ? 'DELIVERED' : 'SENT', sentAt: this.clock.now(), attempts, failureReason: null },
+        data: {
+          status: result.delivered ? 'DELIVERED' : 'SENT',
+          sentAt: this.clock.now(),
+          attempts,
+          failureReason: null,
+        },
       });
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
-      const failed = attempts >= MAX_ATTEMPTS;
+      // A wrong number or a refused login never works on a retry, so it fails at once.
+      const failed =
+        attempts >= MAX_ATTEMPTS || (error instanceof ProviderError && error.permanent);
       await this.prisma.notification.update({
         where: { id: row.id },
-        data: { attempts, status: failed ? 'FAILED' : 'QUEUED', failureReason: reason.slice(0, 500) },
+        data: {
+          attempts,
+          status: failed ? 'FAILED' : 'QUEUED',
+          failureReason: reason.slice(0, 500),
+        },
       });
-      this.logger.warn(`${row.channel} to ${row.recipient} failed (attempt ${attempts}): ${reason}`);
+      this.logger.warn(
+        `${row.channel} to ${row.recipient} failed (attempt ${attempts}): ${reason}`,
+      );
     }
   }
 
@@ -115,9 +172,16 @@ export class NotificationDispatcher implements OnApplicationBootstrap, OnApplica
         await this.mail.send(row.recipient, row.subject, row.body, await this.attachments(row));
         return { delivered: true };
       case 'SMS':
-      case 'WHATSAPP':
-        this.logger.log(`${row.channel} to ${row.recipient}: ${row.body}`);
-        return { delivered: true };
+      case 'WHATSAPP': {
+        const sender = row.channel === 'SMS' ? this.sms : this.whatsapp;
+        if (!sender) {
+          this.logger.log(`${row.channel} to ${row.recipient}: ${row.body}`);
+          return { delivered: true };
+        }
+        // Accepted by the provider: SENT. Handset delivery would need the provider's webhook.
+        const result = await sender(row.recipient, row.body);
+        return { delivered: result.delivered };
+      }
       case 'IN_APP':
         return { delivered: true };
     }

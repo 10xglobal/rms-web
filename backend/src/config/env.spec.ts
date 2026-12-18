@@ -56,4 +56,12 @@ describe('validateEnv', () => {
     expect(() => validateEnv({ ...resend, SMTP_PASSWORD: '' })).toThrow('SMTP_PASSWORD');
     expect(() => validateEnv({ ...example, EMAIL_DRIVER: 'carrier-pigeon' })).toThrow('EMAIL_DRIVER');
   });
+
+  it('needs the credentials of the SMS and WhatsApp provider it is set to', () => {
+    expect(validateEnv({ ...example, SMS_DRIVER: 'notifylk', NOTIFYLK_USER_ID: '1', NOTIFYLK_API_KEY: 'k' })).toMatchObject({ SMS_DRIVER: 'notifylk', NOTIFYLK_SENDER_ID: 'NotifyDEMO' });
+    expect(() => validateEnv({ ...example, SMS_DRIVER: 'notifylk' })).toThrow('NOTIFYLK_USER_ID, NOTIFYLK_API_KEY');
+    expect(() => validateEnv({ ...example, SMS_DRIVER: 'twilio', TWILIO_ACCOUNT_SID: 'AC1' })).toThrow('TWILIO_AUTH_TOKEN, TWILIO_FROM');
+    expect(() => validateEnv({ ...example, WHATSAPP_DRIVER: 'meta', WHATSAPP_PHONE_NUMBER_ID: '5' })).toThrow('WHATSAPP_ACCESS_TOKEN');
+    expect(() => validateEnv({ ...example, SMS_DRIVER: 'dialog' })).toThrow('SMS_DRIVER');
+  });
 });
