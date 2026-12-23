@@ -331,3 +331,15 @@ Running list of API contract changes and backend decisions for Dasun. The contra
   5. Tested against a local stand in for each provider: the exact requests (URL, auth, number format, body) and the error handling. The test run never reaches a real provider.
   6. Also fixed: a lint error in the SMTP e2e test from the previous commit.
 - Frontend action: none. No contract change.
+
+### 2026-12-23: frontend Playwright suite against the real API, multer fix
+
+- Type: fix, test result
+- Where: `backend/package.json`, branch `feature/be-go-live`
+- Change:
+  1. **Fix:** `src/files/upload.ts` imports `multer`, which was only installed as a dependency of `@nestjs/platform-express`. After the last dependency changes pnpm no longer exposed it, so the production build (`pnpm build && pnpm start:prod`) crashed at startup while tests and dev mode still worked. `multer` 2.5.0 (the version Nest uses) is now a direct dependency, and every import in `src` was checked to resolve.
+  2. Handover 12.3 step 6 done: the frontend Playwright suite ran against this API (production builds of both, fresh seed, one worker, each project after a reseed). Mobile and desktop: 6 of 7 pass. The 7th, `settlement.spec.ts`, stops at `toHaveURL(/\/settlements\/lse_/)`, which expects the mock's id format. The real API uses UUIDs (D13). With only that pattern changed to a UUID the whole settlement flow passes on both projects (both signatures, approve, lease closed, unit vacant).
+  3. **Frontend action (Dunith):** make that URL check id agnostic, for example `/\/settlements\/[^/]+$/`, so the suite passes in both modes.
+  4. Running the suite on this laptop needs `--workers=1`: with 7 parallel browsers every page load timed out.
+  5. On this machine `pnpm build` in frontend fails to download the Inter font from Google with Turbopack (its TLS certificate check). `NEXT_TURBOPACK_EXPERIMENTAL_USE_SYSTEM_TLS_CERTS=1 pnpm build` works. No code change.
+  6. The demo seed gives tenants realistic addresses (for example `@gmail.com`). Locally all mail goes to Mailpit, but never run the demo seed with a real email or SMS provider configured.
