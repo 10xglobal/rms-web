@@ -12,6 +12,10 @@ rms-web/
   CLAUDE.md   Permanent project rules
 ```
 
+## Local setup
+
+To run the whole app (frontend plus backend with demo data and demo logins) on your machine, follow [docs/local-setup.md](docs/local-setup.md).
+
 ## Running the frontend
 
 The frontend is scaffolded in a later step. Once it exists:
