@@ -1,0 +1,195 @@
+# RMS full integration QA report
+
+Date: 24 Dec 2026. Scope: backend (NestJS, Dasun) integrated with the frontend (Next.js, Dunith), run against the real API with `NEXT_PUBLIC_USE_MOCKS=false`.
+
+## 1. Environment
+
+| Item | Value |
+| ---- | ----- |
+| Setup | docs/local-setup.md, Docker (Postgres 5433, Redis, S3 test server, Mailpit), `pnpm db:deploy`, `pnpm seed:reset`, API on :4000 |
+| Email | `EMAIL_DRIVER=smtp` into Mailpit, read through its API on :8025 |
+| Storage | `STORAGE_DRIVER=s3` against the S3 test server on :9090 (bucket `rms`) |
+| Frontend | production build, served on :3100 (the port the Playwright config expects) |
+| Browser | fresh Playwright contexts. The only service worker is the PWA `sw.js`, and no mock handler answers any request (API calls reached :4000) |
+| Business clock | the API uses the real date (24 Dec 2026). Jobs were replayed with `pnpm job:run <name> --date=...` |
+| Local changes | `backend/.env` only (gitignored): S3 storage, and `http://localhost:3100` added to `FRONTEND_ORIGIN` (see QA-03) |
+
+Docker Desktop hung once during the run and was restarted. The role matrix and backend e2e were rerun after that, and only the reruns are counted.
+
+## 2. Summary
+
+| Result | Count |
+| ------ | ----- |
+| Checks passed | 74 |
+| Checks failed | 6 |
+| Not run | 1 (nightly backup job, needs `BACKUP_ENCRYPTION_KEY`) |
+
+There are no Critical or High findings. Money rules, security, files and idempotency all behave as written in the handover. Ten issues are logged below: 2 Medium and 8 Low. Two are test or tooling issues (QA-02, QA-09), one is a frontend test fix already applied (QA-08).
+
+| Area | Pass | Fail | Notes |
+| ---- | ---- | ---- | ----- |
+| 1. Contract | 4 | 1 | 125 of 125 endpoints present with the same method and path. Swagger has no response schemas (QA-04) |
+| 2. Seed and logins | 4 | 0 | 8 of 8 logins, role value is `MAINTENANCE`, lockout works |
+| 3. Test suites | 7 | 2 | backend e2e fails with the default `.env` (QA-02), Playwright settlement spec fails as shipped (QA-08, fixed) |
+| 4. Business rules | 19 | 0 | all with real numbers, see section 4 |
+| 5. Security | 8 | 0 | role matrix, scoping, tokens, 410s, CORS |
+| 6. Files | 6 | 0 | uploads persist in S3, PDFs show the logo, real .xlsx |
+| 7. Emails | 4 | 2 | receipt and rent revision emails have no PDF attached (QA-01) |
+| 8. Scheduled jobs | 8 | 0 | 8 jobs run, each twice. Backup not run |
+| 9. Persistence | 2 | 0 | page reload and API restart |
+| 10. Handover section 10 | 12 | 1 | D23 `hasAgreement` flag not implemented (QA-07) |
+
+## 3. Bugs
+
+Severity scale: Critical (data loss, money wrong, security hole), High (feature broken), Medium (wrong behaviour with a workaround), Low (cosmetic, docs, tooling).
+
+| ID | Severity | Area | Steps | Expected | Actual | Owner |
+| -- | -------- | ---- | ----- | -------- | ------ | ----- |
+| QA-01 | Medium | Emails | Record a payment (`POST /payments`), or run `rent-revision`, then open the mail in Mailpit | Handover 4.4 step 8 and 4.2: receipt email and rent revision email carry the PDF | `Receipt RCT-...` and `Rent revision for unit ...` arrive with 0 attachments, yet the receipt body says "Receipt ... is attached". Only the statement and settlement emails attach a PDF (`emailAttachmentFileId` is set only in `reports.service.ts` and `settlements.service.ts`) | Backend |
+| QA-02 | Medium | Tests | Follow docs/local-setup.md, then `pnpm test:e2e` in `backend` | All suites pass | `endpoints.e2e-spec.ts` fails 36 tests with 429. `.env` copied from `.env.example` sets `API_RATE_LIMIT_PER_MINUTE=600`, and `test/setup-env.ts` uses `??=`, so the test default of 100000 never applies. Passes (143 of 143) with `API_RATE_LIMIT_PER_MINUTE=100000` | Backend |
+| QA-03 | Low | Docs and config | Follow handover 12.3 (frontend on port 3100) against the default `.env` | Browser calls to the API work | CORS blocks :3100, because `FRONTEND_ORIGIN` defaults to ports 3000 and 3001. Preflight from `http://localhost:3100` gets no `Access-Control-Allow-Origin` until it is added | Backend |
+| QA-04 | Low | Contract and Swagger | Open `/api/docs-json` | Routes list request and response schemas and the allowed roles, so Swagger can be compared with `types.ts` | Every route has only `200: { description: "" }`, no response schemas, no role or security info. Shapes could only be checked by calling the API | Backend |
+| QA-05 | Low | Auth | Log in, `POST /auth/logout`, then `GET /auth/me` with the old access token | Logout ends the session | Refresh is revoked (401) and the cookie is cleared, but the access token keeps working until it expires (15 min). Expected for stateless JWTs, listed so it is a conscious choice | Backend |
+| QA-06 | Low | Jobs | `pnpm job:run backup` with the default `.env` | A backup is written | Skipped with "BACKUP_ENCRYPTION_KEY is not set". Fine locally, must be set in production. Not exercised | Backend |
+| QA-07 | Low | Contract | `GET /leases/{id}` | D23 recommended default: `Lease.hasAgreement` boolean so the UI can flag a lease with no agreement | Field absent, and `types.ts` has no such field. D23 is a recommendation, not a decided row | Backend |
+| QA-08 | Low | Playwright | Reseed, `pnpm test:e2e --project=mobile` against the real backend | `settlement.spec.ts` passes | Failed: it waits for the URL `/settlements/lse_...` (a mock id prefix), real ids are UUIDs. **Fixed in frontend** (regex now `/\/settlements\/[\w-]+$/`). Both projects pass after the fix | Frontend |
+| QA-09 | Low | Playwright | `pnpm test:e2e --project=mobile` with default workers against the real backend | All pass | `layout-a11y` "core screens" timed out at 60 s in one of two runs. It passes alone (22 to 34 s) and with `--workers=1`. Handover 12.3 should say to use `--workers=1` for real backend runs (login limit is 20 per minute per IP too) | Frontend |
+| QA-10 | Low | Docs | Read docs/local-setup.md section 5 | Role names match the contract | Table says "Technician" for the two MAINTENANCE users. The API role value is correctly `MAINTENANCE`, only the label differs | Backend (docs) |
+
+### Frontend fixes made
+
+| Fix | File |
+| --- | ---- |
+| QA-08: accept real UUID ids in the settlement hub URL assertion | `frontend/e2e/settlement.spec.ts` |
+
+No other frontend bug was found. Frontend typecheck, lint, build and Vitest are clean.
+
+## 4. Evidence by area
+
+### 1. Contract
+
+- `docs/api-contract.md` lists 125 endpoints. The Swagger JSON has 126 paths, the extra one is `GET /health`. No missing route, no method or path difference.
+- Role matrix: 117 role-restricted endpoints x 5 roles (585 calls, fake ids). Allowed roles never got 401 or 403, other roles always got 403, no 5xx. No token gives 401 everywhere. The only noise were 429s from my own login bursts.
+- Response shapes: 49 GET endpoints checked field by field against `types.ts` with the TypeScript checker (first 3 items of each list): required fields, null rules, literal unions, integer `...Cents` and `...Bps`, `+05:30` timestamps, pagination keys. 49 of 49 conform, no extra fields.
+- `pnpm contract:check` reports the backend copy of `types.ts` in sync.
+
+### 2. Seed and logins
+
+- All 8 demo users log in with `demo1234`. Roles: SUPER_ADMIN, 2 MANAGER, ACCOUNTANT, 2 MAINTENANCE, 2 TENANT. Refresh cookie is `HttpOnly; SameSite=Lax; Path=/api/v1/auth`.
+- Lockout: 4 wrong passwords give 401 `INVALID_CREDENTIALS`, the 5th locks the account (`lockedUntil` +15 min). Further attempts, even with the right password, give 429 `TOO_MANY_ATTEMPTS`. Login works again after the lock expires. Login is also limited to 20 per minute per IP.
+- Seed matches handover section 9 in structure: 40 units, 32 tenants, 31 leases (26 active, 3 move out, 2 closed at seed), 5 role rows, 13 templates plus 11 IN_APP templates (D9), settings 25 / 100 bps / 5 days / 30% / 1000 bps, A-304 settlement DRAFT signed by the manager only. Row counts differ slightly from the 4 Dec numbers (more penalties and notifications, A-304 balance due is Rs. 132,060.00, not Rs. 158,100.00) because the seed was built for 24 Dec, as section 9 says counts drift.
+
+### 3. Tests
+
+| Suite | Result |
+| ----- | ------ |
+| Backend `pnpm typecheck`, `pnpm lint` (with em dash check) | pass |
+| Backend `pnpm test` | 140 of 140 |
+| Backend `pnpm test:e2e` | 248 pass, 36 fail with the default `.env` (QA-02). The failing suite passes 143 of 143 with the rate limit override |
+| Frontend `pnpm typecheck`, `pnpm lint`, production build | pass |
+| Frontend Vitest | 249 of 249 |
+| Playwright against the real backend, mobile | 7 of 7 (reseeded, `--workers=1`) |
+| Playwright against the real backend, desktop | 7 of 7 (reseeded, `--workers=1`) |
+
+### 4. Business rules (real numbers)
+
+Test leases: rent Rs. 100,000.00, due day 5, invoice `2026-12` due 05 Dec.
+
+| Rule | Input | Result |
+| ---- | ----- | ------ |
+| Grace 5 days | job for 10 Dec | 0 penalties |
+| 1% per day, simple | job for 11 Dec, 12 Dec | Rs. 1,000.00 each, base Rs. 100,000.00 |
+| Partial payment lowers base | pay Rs. 42,000.00 on 12 Dec | Rs. 2,000.00 to penalties, Rs. 40,000.00 to rent. 13 Dec penalty Rs. 600.00 on base Rs. 60,000.00 (matches the handover example) |
+| Cap | cap set to 3% (Rs. 3,000.00) | 14 Dec penalty trimmed to Rs. 400.00, nothing on 15 Dec. Setting restored |
+| Penalties first | pay Rs. 30,000.00 | Rs. 600.00 + Rs. 400.00 penalties, then Rs. 29,000.00 rent |
+| Oldest first | Oct, Nov, Dec invoices of Rs. 100,000.00, pay Rs. 150,000.00 | Oct paid in full, Nov Rs. 50,000.00, Dec untouched |
+| Overpayment credit | pay Rs. 150,000.00 on one Rs. 100,000.00 invoice | unallocated Rs. 50,000.00, balance `-5000000`, `creditCents` 5000000. Generating `2027-02` gives the new invoice `creditAppliedCents` 5000000, status PARTLY_PAID, a `CREDIT_APPLIED` ledger row, payment unallocated 0 |
+| Reversal, mistake | pay on 8 Dec, reverse MISTAKE | invoice back to OVERDUE, paid 0, no penalties, payment and receipt REVERSED, `REVERSAL` debit |
+| Reversal, cheque bounced | same, reason CHEQUE_BOUNCED | 13 backfilled penalties (11 to 23 Dec) of Rs. 1,000.00 each, ledger `PENALTY` rows dated those days, balance Rs. 113,000.00. A second reverse gives 409 |
+| Rent revision, D1 | anniversary 3 Dec, 5 Dec (on due date), 6 Dec (day after), per lease 800 bps | Dec invoice Rs. 110,000.00, Rs. 110,000.00, Rs. 100,000.00 (old rent), Rs. 108,000.00. Nov invoices unchanged at Rs. 100,000.00 |
+| Rent revision job | `rent-revision` for 24 Dec, twice | 4 revisions with `effectiveDate` equal to the anniversary, rent `old + 10%`, notice PDF and `noticeSentAt` set. Rerun creates 0. Issued invoices not changed |
+| Settlement refund | deposit Rs. 300,000.00, rent due Rs. 200,000.00, damages Rs. 10,000.00 | refund Rs. 90,000.00 (`9000000`) |
+| Settlement balance due | deposit Rs. 150,000.00, rent due Rs. 200,000.00 | refund `-5000000` (balance due) |
+| 409 while inspection open | `POST /settlements/{leaseId}` before the move-out inspection is completed | 409 "Complete the move-out inspection before calculating the settlement" |
+| Terminate and complete | terminate, then tenant signs, approve, complete (A-304) | unit MOVING_OUT after terminate. After complete: lease CLOSED, unit VACANT. Approve without both signatures 409, complete before approve 409, complete twice 409, staff cannot sign as TENANT (422) |
+| Critical notices | tenant@rms.lk email off, SMS on, WhatsApp off | automated `OVERDUE_NOTICE` email still delivered (in Mailpit), SMS delivered. `PAYMENT_REMINDER` created SMS only, no WhatsApp row. Manual send: `PAYMENT_REMINDER` EMAIL and WHATSAPP give 422 `errors.channel`, `LEASE_EXPIRY_30` EMAIL 422, `OVERDUE_NOTICE`, `RENT_REVISION_NOTICE`, `SETTLEMENT_STATEMENT` EMAIL accepted |
+
+Also confirmed: waiver needs SA and a reason of 5 or more characters (422 and 403 otherwise, 409 when repeated), void of a maintenance invoice clears `invoiceId` so it can be invoiced again (D18), completing a chargeable job auto creates the invoice per the contract.
+
+### 5. Security
+
+- Role matrix: see section 1.
+- Tenant scoping: another tenant's invoice 403, invoice PDF 403, receipt PDF 403, maintenance request 403, photo upload on their request 403, agreement download 403. A technician sees 7 of 29 jobs and gets 403 on an unassigned one. A tenant cannot assign a job or change `chargeableToTenant`.
+- Tokens: refresh rotates the cookie, reusing an old refresh token gives 401 and revokes the family, logout clears the cookie and later refresh gives 401, a tampered access token gives 401.
+- Links: invite and reset tokens are single use and expire. Reused, expired and garbage tokens all give 410 `TOKEN_INVALID`. A short password gives 422.
+- CORS: `http://localhost:3000` and `3001` get `Access-Control-Allow-Origin` with credentials. `evil.example.com` and `null` get nothing. `Content-Disposition` is exposed.
+
+### 6. Files
+
+- S3 test server object count grew with each upload (182 to 186 in one run), files still served after an API restart.
+- Logo, agreement (new version 3, name sanitised from `../../agreement.pdf`), expense receipt, maintenance photo, inventory photo and inspection line photo all upload. A photo on a SIGNED inspection gives 409.
+- Validation: PDF as logo 422, missing file 422, 11 MB file 422, a fake `.png` that is really an executable 422, PDF as a maintenance photo 422.
+- Signed URLs: valid URL gives 200 with the right bytes and content type. A changed signature and an unsigned URL both give 403.
+- PDFs (invoice, receipt, inspection, rent notice, arrears) start with `%PDF-`. The invoice PDF shows the uploaded logo (one embedded image, letterhead text extracted).
+- Excel: tenant statement, income and expense, profit and loss, arrears and occupancy return the xlsx content type, valid zip files with `xl/workbook.xml` and a worksheet.
+
+### 7. Emails in Mailpit
+
+| Email | Result |
+| ----- | ------ |
+| Receipt | delivered, no PDF (QA-01) |
+| Invite | delivered, link `/set-password?token=...`, 7 days |
+| Password reset | delivered, link `/reset-password?token=...`, 1 hour. Unknown email still gives 204 |
+| Monthly statement | delivered with the PDF attached |
+| Settlement statement | delivered with the PDF attached |
+| Overdue notice | delivered, also when the tenant switched email off |
+| Rent revision notice | delivered, no PDF (QA-01) |
+
+### 8. Scheduled jobs
+
+Each job run, then run again without `--force` (skipped as already done) and again with `--force` (no new rows).
+
+| Job | First run | Rerun |
+| --- | --------- | ----- |
+| sync-statuses | 0 changes | 0 |
+| generate-invoices (25 Dec) | 38 invoices, 38 ledger rows | 0 created, 38 skipped |
+| accrue-penalties (24 Dec) | 19 penalties | 0 |
+| rent-revision (24 Dec) | 4 revisions | 0 |
+| lease-expiry-alerts | 1 notification | 0 |
+| payment-reminders | reminder on due minus 3, overdue notice the day after | 0 |
+| monthly-statements (1 Jan) | 41 statements, 42 notifications | 0 |
+| recurring-expenses (1 Jan) | 5 expenses | 0 |
+
+A job date that already has a run is skipped unless `--force`, so an invoice created after that run is not picked up for the same date until `--force`. That matches the idempotency design.
+
+### 9. Persistence
+
+Logging in as the accountant, reloading the page keeps the session and the dashboard. Row counts (299 payments, 384 invoices, 208 files) and file downloads were identical before and after an API restart.
+
+### 10. Handover section 10 decisions
+
+| Decision | Result |
+| -------- | ------ |
+| D1 first invoice on or after anniversary | pass |
+| D2 grace 5, 1% simple, 30% cap | pass |
+| D3 auto apply credit | pass |
+| D4 no proration, no first invoice on lease creation (0 invoices after create) | pass |
+| D5 403 for another tenant's record | pass |
+| D7 invite email with set-password link | pass |
+| D10 manual sends respect preferences, critical events always emailed | pass |
+| D15 reversal, bounced cheque backfills | pass |
+| D17 5 failures lock for 15 minutes, 429 `TOO_MANY_ATTEMPTS` | pass |
+| D18 void clears maintenance `invoiceId` | pass |
+| D22 no penalty backfill from the job, only on bounced cheque | pass |
+| D24 terminate gives MOVING_OUT, complete gives VACANT | pass |
+| D25 approve and complete are safe to retry (second complete 409) | pass |
+| D9 in app alerts: new tenant request reaches managers, job assignment reaches the technician | pass |
+| D23 `hasAgreement` on Lease | not implemented (QA-07) |
+
+## 5. Not covered
+
+Offline page and install prompt, pull to refresh, camera capture on a real phone, and a visual check at 375, 768 and 1280 px beyond the automated no sideways scroll and WCAG checks. The nightly backup. Real SMS, WhatsApp and S3 or R2 providers.
+
+## 6. Test data
+
+All QA records (about 15 test leases, tenants and units, one invited user) were created in the local database only, then wiped by `pnpm seed:reset` before the last Playwright runs. The local database was reseeded again at the end.
