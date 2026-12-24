@@ -9,14 +9,16 @@
 import 'dotenv/config';
 import { PrismaClient } from '@prisma/client';
 import * as argon2 from 'argon2';
-import { rm } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { storageOptions } from '../src/config/env';
+import { createObjectStore } from '../src/files/object-store';
 import { DEMO_PASSWORD, DEMO_TENANTS, EXPENSE_CATEGORIES, PROPERTY, ROLE_DEFS, STAFF, TEMPLATES } from './seed/catalog';
 import { seedHistory } from './seed/history';
 import { seedExpenses } from './seed/operations';
 import { seedPortfolio } from './seed/portfolio';
 
 const prisma = new PrismaClient();
+// Seed files go through the same store as the API (local folder or S3 bucket, from .env).
+const store = createObjectStore(storageOptions(process.env));
 
 async function wipe(): Promise<void> {
   const tables = await prisma.$queryRaw<{ tablename: string }[]>`
@@ -25,10 +27,12 @@ async function wipe(): Promise<void> {
   const list = tables.map((t) => `"public"."${t.tablename}"`).join(', ');
   // TRUNCATE does not fire the append only row triggers on LedgerEntry and AuditLog.
   await prisma.$executeRawUnsafe(`TRUNCATE TABLE ${list} RESTART IDENTITY CASCADE`);
-  // The File rows are gone, so their bytes are orphans: clear the local store too (S3 is left alone).
-  if ((process.env.STORAGE_DRIVER ?? 'local') === 'local') {
-    await rm(resolve(process.env.LOCAL_STORAGE_DIR ?? './storage'), { recursive: true, force: true });
-  }
+  // The File rows are gone, so their bytes are orphans. Remove only keys this app writes
+  // (`seed/...` and the `YYYY-MM/...` upload folders), never anything else in a shared bucket.
+  const prefixes = new Set((await store.list()).map((o) => o.key.split('/')[0]).filter((p) => p === 'seed' || /^\d{4}-\d{2}$/.test(p)));
+  let removed = 0;
+  for (const prefix of prefixes) removed += await store.removePrefix(`${prefix}/`);
+  if (removed) console.log(`Removed ${removed} stored files (${store.driver}).`);
 }
 
 async function seedReference(): Promise<void> {
@@ -70,7 +74,7 @@ async function seedUsers(): Promise<void> {
   const settings = await prisma.billingSettings.findUniqueOrThrow({ where: { id: 1 } });
   const portfolio = await seedPortfolio(prisma, {
     today: seedToday(),
-    storageDir: resolve(process.env.LOCAL_STORAGE_DIR ?? './storage'),
+    store,
     managerId: manager.id,
     defaultIncreaseBps: settings.rentIncreaseBps,
   });
@@ -100,7 +104,7 @@ async function seedUsers(): Promise<void> {
     accountantId: accountant.id,
     adminId: admin.id,
     adminName: admin.name,
-    storageDir: resolve(process.env.LOCAL_STORAGE_DIR ?? './storage'),
+    store,
   });
   console.log(
     `History: ${history.invoices} invoices, ${history.payments} payments, ${history.penalties} penalties, ` +
@@ -109,7 +113,7 @@ async function seedUsers(): Promise<void> {
   const expenses = await seedExpenses(prisma, {
     today: seedToday(),
     accountantId: accountant.id,
-    storageDir: resolve(process.env.LOCAL_STORAGE_DIR ?? './storage'),
+    store,
   });
   const [jobs, allExpenses] = await Promise.all([prisma.maintenanceJob.count(), prisma.expense.count()]);
   console.log(`Operations: ${jobs} maintenance jobs, ${allExpenses} expenses (${expenses} operating, the rest from repairs).`);
@@ -126,6 +130,7 @@ async function main(): Promise<void> {
   if (process.env.NODE_ENV === 'production') {
     throw new Error('Refusing to seed: NODE_ENV is production.');
   }
+  await store.init();
   const reset = process.argv.includes('--reset');
   if (reset) {
     await wipe();

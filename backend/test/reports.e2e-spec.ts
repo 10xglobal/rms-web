@@ -234,7 +234,11 @@ describe('reports (e2e)', () => {
     expect(result.counts).toEqual({ period: '2026-12', statements: 2 });
     const emails = await prisma.notification.findMany({ where: { event: 'MONTHLY_STATEMENT', channel: 'EMAIL' }, orderBy: { recipient: 'asc' } });
     expect(emails.map((n) => n.recipient)).toEqual(['t1@example.lk', 't2@example.lk']);
-    expect(emails[0].body).toMatch(/is attached\.\n\nStatement for Dec 2026: http.+\/api\/v1\/files\//);
+    expect(emails[0].body).toMatch(/is attached\.$/);
+    // Each email carries its own statement PDF (a signed link would expire after 15 minutes).
+    const attached = await prisma.file.findMany({ where: { id: { in: emails.map((n) => n.attachmentFileId!) } } });
+    expect(attached).toHaveLength(2);
+    expect(attached.every((f) => f.contentType === 'application/pdf' && f.name.endsWith('-2026-12.pdf'))).toBe(true);
     expect(await prisma.file.count()).toBe(files + 2);
     const again = await runner.run('monthly-statements', '2027-01-01', { force: true });
     expect(again.counts).toEqual({ period: '2026-12', statements: 0 });

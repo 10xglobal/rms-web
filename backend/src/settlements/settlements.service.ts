@@ -128,7 +128,7 @@ export class SettlementsService {
         related: { type: 'SETTLEMENT', id },
         date: today,
         at,
-        emailFooter: `Settlement statement: ${this.files.toRef(file).url}`,
+        emailAttachmentFileId: file.id,
       });
     });
     this.dispatcher.kick();

@@ -6,9 +6,8 @@
  */
 import { Prisma, type PrismaClient, type UnitStatus, type UnitType } from '@prisma/client';
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
 import { simplePdf } from '../../src/documents/simple-pdf';
+import type { ObjectStore } from '../../src/files/object-store';
 import { DEMO_TENANTS } from './catalog';
 
 export { simplePdf };
@@ -136,13 +135,11 @@ function nic(rng: Rng, female: boolean): string {
 /** Unit for each tenant index that holds or held a lease, fixed where the demo depends on it. */
 const FIXED_UNITS: Record<number, string> = { 0: 'B-404', 8: 'A-304', 22: 'A-103', 25: 'B-303', 29: 'A-501', 30: 'B-102' };
 
-/** Writes bytes the same way FilesService does (local driver) and returns the File row data. */
-export function storeFile(storageDir: string, name: string, bytes: Buffer, uploadedById: string, createdAt: Date, contentType = 'application/pdf') {
+/** Writes bytes through the configured store (local or S3), like FilesService, and returns the File row data. */
+export async function storeFile(store: ObjectStore, name: string, bytes: Buffer, uploadedById: string, createdAt: Date, contentType = 'application/pdf') {
   const id = randomUUID();
   const storageKey = `seed/${id}`;
-  const path = resolve(storageDir, storageKey);
-  mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, bytes);
+  await store.put(storageKey, bytes, contentType);
   return {
     id,
     name,
@@ -208,9 +205,9 @@ function revise(initial: number, startDate: string, today: string, bps: number, 
 
 export async function seedPortfolio(
   prisma: PrismaClient,
-  opts: { today: string; storageDir: string; managerId: string; defaultIncreaseBps: number },
+  opts: { today: string; store: ObjectStore; managerId: string; defaultIncreaseBps: number },
 ): Promise<PortfolioResult> {
-  const { today, storageDir, managerId, defaultIncreaseBps } = opts;
+  const { today, store, managerId, defaultIncreaseBps } = opts;
   const rng = new Rng(20261202);
   const property = await prisma.property.findFirstOrThrow();
 
@@ -383,7 +380,7 @@ export async function seedPortfolio(
         'Demo document created by the seed script.',
       ]);
       const name = `lease-${plan.unitNo}-v${version}.pdf`;
-      const file = await prisma.file.create({ data: storeFile(storageDir, name, bytes, managerId, uploadedAt) });
+      const file = await prisma.file.create({ data: await storeFile(store, name, bytes, managerId, uploadedAt) });
       await prisma.agreementDocument.create({
         data: {
           leaseId: lease.id,

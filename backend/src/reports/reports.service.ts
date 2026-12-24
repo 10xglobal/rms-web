@@ -449,7 +449,7 @@ export class ReportsService {
         date: sendDate,
         at,
         dedupeTag: period,
-        emailFooter: `Statement for ${monthLabel(period)}: ${this.files.toRef(file).url}`,
+        emailAttachmentFileId: file.id,
       });
       if (created > 0) statements++;
     }

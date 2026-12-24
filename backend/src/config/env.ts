@@ -37,10 +37,32 @@ export interface Env {
   S3_ACCESS_KEY_ID: string | null;
   S3_SECRET_ACCESS_KEY: string | null;
   S3_FORCE_PATH_STYLE: boolean;
-  EMAIL_DRIVER: string;
+  EMAIL_DRIVER: 'log' | 'smtp';
+  SMTP_HOST: string | null;
+  SMTP_PORT: number;
+  /** true for implicit TLS (port 465). STARTTLS on 587 is negotiated automatically. */
+  SMTP_SECURE: boolean;
+  SMTP_USER: string | null;
+  SMTP_PASSWORD: string | null;
   EMAIL_FROM: string;
-  SMS_DRIVER: string;
-  WHATSAPP_DRIVER: string;
+  SMS_DRIVER: 'log' | 'notifylk' | 'twilio';
+  NOTIFYLK_BASE_URL: string;
+  NOTIFYLK_USER_ID: string | null;
+  NOTIFYLK_API_KEY: string | null;
+  NOTIFYLK_SENDER_ID: string;
+  TWILIO_BASE_URL: string;
+  TWILIO_ACCOUNT_SID: string | null;
+  TWILIO_AUTH_TOKEN: string | null;
+  /** A Twilio number (+1...) or an approved alphanumeric sender. */
+  TWILIO_FROM: string | null;
+  WHATSAPP_DRIVER: 'log' | 'meta';
+  WHATSAPP_BASE_URL: string;
+  WHATSAPP_API_VERSION: string;
+  WHATSAPP_PHONE_NUMBER_ID: string | null;
+  WHATSAPP_ACCESS_TOKEN: string | null;
+  /** The approved message template every WhatsApp message is sent as, with the text as {{1}}. */
+  WHATSAPP_TEMPLATE: string;
+  WHATSAPP_TEMPLATE_LANGUAGE: string;
   /** Development only: freezes the business clock. */
   CLOCK_NOW: string | null;
   /** Runs the scheduled jobs (BullMQ on Redis). Off in tests and one off CLI runs. */
@@ -92,9 +114,135 @@ function secret(raw: Raw, key: string, nodeEnv: Env['NODE_ENV']): string {
 function backupKey(raw: Raw, nodeEnv: Env['NODE_ENV']): string | null {
   const value = optional(raw, 'BACKUP_ENCRYPTION_KEY');
   if (nodeEnv === 'production' && (!value || value.length < 32 || value.startsWith('change-me'))) {
-    throw new Error('Environment variable BACKUP_ENCRYPTION_KEY must be a random string of 32 or more characters');
+    throw new Error(
+      'Environment variable BACKUP_ENCRYPTION_KEY must be a random string of 32 or more characters',
+    );
   }
   return value;
+}
+
+/**
+ * The storage settings on their own, so the seed and the backup tools (which run without the
+ * API's secrets) read them exactly like the API does.
+ */
+export function storageOptions(
+  raw: Raw,
+): Pick<
+  Env,
+  | 'STORAGE_DRIVER'
+  | 'LOCAL_STORAGE_DIR'
+  | 'S3_ENDPOINT'
+  | 'S3_REGION'
+  | 'S3_BUCKET'
+  | 'S3_ACCESS_KEY_ID'
+  | 'S3_SECRET_ACCESS_KEY'
+  | 'S3_FORCE_PATH_STYLE'
+> {
+  const options = {
+    STORAGE_DRIVER: oneOf(raw, 'STORAGE_DRIVER', ['local', 's3'], 'local'),
+    LOCAL_STORAGE_DIR: str(raw, 'LOCAL_STORAGE_DIR', './storage'),
+    S3_ENDPOINT: optional(raw, 'S3_ENDPOINT'),
+    S3_REGION: str(raw, 'S3_REGION', 'us-east-1'),
+    S3_BUCKET: str(raw, 'S3_BUCKET', 'rms'),
+    S3_ACCESS_KEY_ID: optional(raw, 'S3_ACCESS_KEY_ID'),
+    S3_SECRET_ACCESS_KEY: optional(raw, 'S3_SECRET_ACCESS_KEY'),
+    S3_FORCE_PATH_STYLE: optional(raw, 'S3_FORCE_PATH_STYLE') === 'true',
+  };
+  if (options.STORAGE_DRIVER === 's3' && !options.S3_BUCKET.trim())
+    throw new Error('S3_BUCKET is required when STORAGE_DRIVER=s3');
+  if (
+    options.STORAGE_DRIVER === 's3' &&
+    Boolean(options.S3_ACCESS_KEY_ID) !== Boolean(options.S3_SECRET_ACCESS_KEY)
+  ) {
+    throw new Error(
+      'Set both S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY, or neither to use the default AWS credentials',
+    );
+  }
+  return options;
+}
+
+/** Email delivery settings (D11). SMTP covers Resend, Amazon SES, Gmail and Mailpit alike. */
+function smtpOptions(
+  raw: Raw,
+): Pick<
+  Env,
+  'EMAIL_DRIVER' | 'SMTP_HOST' | 'SMTP_PORT' | 'SMTP_SECURE' | 'SMTP_USER' | 'SMTP_PASSWORD'
+> {
+  const options = {
+    EMAIL_DRIVER: oneOf(raw, 'EMAIL_DRIVER', ['log', 'smtp'], 'log'),
+    SMTP_HOST: optional(raw, 'SMTP_HOST'),
+    SMTP_PORT: int(raw, 'SMTP_PORT', 587, 1),
+    SMTP_SECURE: optional(raw, 'SMTP_SECURE') === 'true',
+    SMTP_USER: optional(raw, 'SMTP_USER'),
+    SMTP_PASSWORD: optional(raw, 'SMTP_PASSWORD'),
+  };
+  if (options.EMAIL_DRIVER === 'smtp' && !options.SMTP_HOST)
+    throw new Error('SMTP_HOST is required when EMAIL_DRIVER=smtp');
+  if (Boolean(options.SMTP_USER) !== Boolean(options.SMTP_PASSWORD)) {
+    throw new Error('Set both SMTP_USER and SMTP_PASSWORD, or neither for a server without login');
+  }
+  return options;
+}
+
+type TextKeys =
+  | 'SMS_DRIVER'
+  | 'NOTIFYLK_BASE_URL'
+  | 'NOTIFYLK_USER_ID'
+  | 'NOTIFYLK_API_KEY'
+  | 'NOTIFYLK_SENDER_ID'
+  | 'TWILIO_BASE_URL'
+  | 'TWILIO_ACCOUNT_SID'
+  | 'TWILIO_AUTH_TOKEN'
+  | 'TWILIO_FROM'
+  | 'WHATSAPP_DRIVER'
+  | 'WHATSAPP_BASE_URL'
+  | 'WHATSAPP_API_VERSION'
+  | 'WHATSAPP_PHONE_NUMBER_ID'
+  | 'WHATSAPP_ACCESS_TOKEN'
+  | 'WHATSAPP_TEMPLATE'
+  | 'WHATSAPP_TEMPLATE_LANGUAGE';
+
+/** SMS and WhatsApp providers (D11). A driver without its credentials refuses to start. */
+function textOptions(raw: Raw): Pick<Env, TextKeys> {
+  const o = {
+    SMS_DRIVER: oneOf(raw, 'SMS_DRIVER', ['log', 'notifylk', 'twilio'], 'log'),
+    NOTIFYLK_BASE_URL: str(raw, 'NOTIFYLK_BASE_URL', 'https://app.notify.lk/api/v1').replace(
+      /\/$/,
+      '',
+    ),
+    NOTIFYLK_USER_ID: optional(raw, 'NOTIFYLK_USER_ID'),
+    NOTIFYLK_API_KEY: optional(raw, 'NOTIFYLK_API_KEY'),
+    NOTIFYLK_SENDER_ID: str(raw, 'NOTIFYLK_SENDER_ID', 'NotifyDEMO'),
+    TWILIO_BASE_URL: str(raw, 'TWILIO_BASE_URL', 'https://api.twilio.com').replace(/\/$/, ''),
+    TWILIO_ACCOUNT_SID: optional(raw, 'TWILIO_ACCOUNT_SID'),
+    TWILIO_AUTH_TOKEN: optional(raw, 'TWILIO_AUTH_TOKEN'),
+    TWILIO_FROM: optional(raw, 'TWILIO_FROM'),
+    WHATSAPP_DRIVER: oneOf(raw, 'WHATSAPP_DRIVER', ['log', 'meta'], 'log'),
+    WHATSAPP_BASE_URL: str(raw, 'WHATSAPP_BASE_URL', 'https://graph.facebook.com').replace(
+      /\/$/,
+      '',
+    ),
+    WHATSAPP_API_VERSION: str(raw, 'WHATSAPP_API_VERSION', 'v21.0'),
+    WHATSAPP_PHONE_NUMBER_ID: optional(raw, 'WHATSAPP_PHONE_NUMBER_ID'),
+    WHATSAPP_ACCESS_TOKEN: optional(raw, 'WHATSAPP_ACCESS_TOKEN'),
+    WHATSAPP_TEMPLATE: str(raw, 'WHATSAPP_TEMPLATE', 'rms_notification'),
+    WHATSAPP_TEMPLATE_LANGUAGE: str(raw, 'WHATSAPP_TEMPLATE_LANGUAGE', 'en'),
+  };
+  const need = (driver: string, keys: (keyof typeof o)[]) => {
+    const missing = keys.filter((key) => !o[key]);
+    if (missing.length) throw new Error(`${driver} needs ${missing.join(', ')}`);
+  };
+  if (o.SMS_DRIVER === 'notifylk')
+    need('SMS_DRIVER=notifylk', ['NOTIFYLK_USER_ID', 'NOTIFYLK_API_KEY', 'NOTIFYLK_SENDER_ID']);
+  if (o.SMS_DRIVER === 'twilio')
+    need('SMS_DRIVER=twilio', ['TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_FROM']);
+  if (o.WHATSAPP_DRIVER === 'meta')
+    need('WHATSAPP_DRIVER=meta', [
+      'WHATSAPP_PHONE_NUMBER_ID',
+      'WHATSAPP_ACCESS_TOKEN',
+      'WHATSAPP_TEMPLATE',
+    ]);
+  return o;
 }
 
 export function validateEnv(raw: Raw): Env {
@@ -120,7 +268,9 @@ export function validateEnv(raw: Raw): Env {
     REFRESH_TTL_REMEMBER_DAYS: int(raw, 'REFRESH_TTL_REMEMBER_DAYS', 30, 1),
     AUTH_RATE_LIMIT_PER_MINUTE: int(raw, 'AUTH_RATE_LIMIT_PER_MINUTE', 20, 1),
     API_RATE_LIMIT_PER_MINUTE: int(raw, 'API_RATE_LIMIT_PER_MINUTE', 600, 1),
-    API_DOCS_ENABLED: (optional(raw, 'API_DOCS_ENABLED') ?? (NODE_ENV === 'production' ? 'false' : 'true')) === 'true',
+    API_DOCS_ENABLED:
+      (optional(raw, 'API_DOCS_ENABLED') ?? (NODE_ENV === 'production' ? 'false' : 'true')) ===
+      'true',
     BACKUP_DIR: str(raw, 'BACKUP_DIR', './backups'),
     BACKUP_RETENTION_DAYS: int(raw, 'BACKUP_RETENTION_DAYS', 30, 1),
     BACKUP_ENCRYPTION_KEY: backupKey(raw, NODE_ENV),
@@ -128,19 +278,12 @@ export function validateEnv(raw: Raw): Env {
     BACKUP_DATABASE_URL: optional(raw, 'BACKUP_DATABASE_URL'),
     FILE_URL_SECRET: secret(raw, 'FILE_URL_SECRET', NODE_ENV),
     FILE_URL_TTL_SECONDS: int(raw, 'FILE_URL_TTL_SECONDS', 900, 60),
-    STORAGE_DRIVER: oneOf(raw, 'STORAGE_DRIVER', ['local', 's3'], 'local'),
-    LOCAL_STORAGE_DIR: str(raw, 'LOCAL_STORAGE_DIR', './storage'),
-    S3_ENDPOINT: optional(raw, 'S3_ENDPOINT'),
-    S3_REGION: str(raw, 'S3_REGION', 'us-east-1'),
-    S3_BUCKET: str(raw, 'S3_BUCKET', 'rms'),
-    S3_ACCESS_KEY_ID: optional(raw, 'S3_ACCESS_KEY_ID'),
-    S3_SECRET_ACCESS_KEY: optional(raw, 'S3_SECRET_ACCESS_KEY'),
-    S3_FORCE_PATH_STYLE: optional(raw, 'S3_FORCE_PATH_STYLE') === 'true',
-    EMAIL_DRIVER: str(raw, 'EMAIL_DRIVER', 'log'),
+    ...storageOptions(raw),
+    ...smtpOptions(raw),
     EMAIL_FROM: str(raw, 'EMAIL_FROM', 'RMS <no-reply@example.com>'),
-    SMS_DRIVER: str(raw, 'SMS_DRIVER', 'log'),
-    WHATSAPP_DRIVER: str(raw, 'WHATSAPP_DRIVER', 'log'),
+    ...textOptions(raw),
     CLOCK_NOW: clockNow,
-    JOBS_ENABLED: (optional(raw, 'JOBS_ENABLED') ?? (NODE_ENV === 'test' ? 'false' : 'true')) === 'true',
+    JOBS_ENABLED:
+      (optional(raw, 'JOBS_ENABLED') ?? (NODE_ENV === 'test' ? 'false' : 'true')) === 'true',
   };
 }

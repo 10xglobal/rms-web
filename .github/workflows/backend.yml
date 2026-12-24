@@ -27,12 +27,22 @@ jobs:
       redis:
         image: redis:7-alpine
         ports: ['6379:6379']
+      mailpit:
+        image: axllent/mailpit:v1.27
+        ports: ['1025:1025', '8025:8025']
+      s3:
+        image: adobe/s3mock:4.7.0
+        env:
+          COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS: rms-test
+        ports: ['9090:9090']
     env:
       NODE_ENV: test
       TZ: Asia/Colombo
       DATABASE_URL: postgresql://rms:rms@localhost:5432/rms?schema=public
       DATABASE_URL_TEST: postgresql://rms:rms@localhost:5432/rms_test?schema=public
       REDIS_URL: redis://localhost:6379
+      S3_TEST_ENDPOINT: http://localhost:9090
+      MAILPIT_TEST_URL: http://localhost:8025
       JWT_ACCESS_SECRET: ci-only-access-secret-not-used-anywhere-else
       FILE_URL_SECRET: ci-only-file-secret-not-used-anywhere-else
     steps:

@@ -37,4 +37,31 @@ describe('validateEnv', () => {
   it('refuses a frozen clock in production', () => {
     expect(() => validateEnv({ ...production, CLOCK_NOW: '2026-12-01T09:00:00+05:30' })).toThrow('CLOCK_NOW');
   });
+
+  it('reads the S3 settings and refuses half a key pair', () => {
+    const s3 = { ...example, STORAGE_DRIVER: 's3', S3_BUCKET: 'rms-files', S3_ENDPOINT: 'https://example.r2.cloudflarestorage.com', S3_FORCE_PATH_STYLE: 'false' };
+    expect(validateEnv({ ...s3, S3_ACCESS_KEY_ID: 'id', S3_SECRET_ACCESS_KEY: 'secret' })).toMatchObject({
+      STORAGE_DRIVER: 's3',
+      S3_BUCKET: 'rms-files',
+      S3_FORCE_PATH_STYLE: false,
+    });
+    expect(() => validateEnv({ ...s3, S3_ACCESS_KEY_ID: 'id', S3_SECRET_ACCESS_KEY: '' })).toThrow('S3_SECRET_ACCESS_KEY');
+    expect(() => validateEnv({ ...example, STORAGE_DRIVER: 'ftp' })).toThrow('STORAGE_DRIVER');
+  });
+
+  it('reads the SMTP settings for real email', () => {
+    const resend = { ...example, EMAIL_DRIVER: 'smtp', SMTP_HOST: 'smtp.resend.com', SMTP_PORT: '465', SMTP_SECURE: 'true', SMTP_USER: 'resend', SMTP_PASSWORD: 're_key' };
+    expect(validateEnv(resend)).toMatchObject({ EMAIL_DRIVER: 'smtp', SMTP_HOST: 'smtp.resend.com', SMTP_PORT: 465, SMTP_SECURE: true });
+    expect(() => validateEnv({ ...resend, SMTP_HOST: '' })).toThrow('SMTP_HOST');
+    expect(() => validateEnv({ ...resend, SMTP_PASSWORD: '' })).toThrow('SMTP_PASSWORD');
+    expect(() => validateEnv({ ...example, EMAIL_DRIVER: 'carrier-pigeon' })).toThrow('EMAIL_DRIVER');
+  });
+
+  it('needs the credentials of the SMS and WhatsApp provider it is set to', () => {
+    expect(validateEnv({ ...example, SMS_DRIVER: 'notifylk', NOTIFYLK_USER_ID: '1', NOTIFYLK_API_KEY: 'k' })).toMatchObject({ SMS_DRIVER: 'notifylk', NOTIFYLK_SENDER_ID: 'NotifyDEMO' });
+    expect(() => validateEnv({ ...example, SMS_DRIVER: 'notifylk' })).toThrow('NOTIFYLK_USER_ID, NOTIFYLK_API_KEY');
+    expect(() => validateEnv({ ...example, SMS_DRIVER: 'twilio', TWILIO_ACCOUNT_SID: 'AC1' })).toThrow('TWILIO_AUTH_TOKEN, TWILIO_FROM');
+    expect(() => validateEnv({ ...example, WHATSAPP_DRIVER: 'meta', WHATSAPP_PHONE_NUMBER_ID: '5' })).toThrow('WHATSAPP_ACCESS_TOKEN');
+    expect(() => validateEnv({ ...example, SMS_DRIVER: 'dialog' })).toThrow('SMS_DRIVER');
+  });
 });

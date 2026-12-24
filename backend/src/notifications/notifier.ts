@@ -33,8 +33,10 @@ export interface TenantMessage {
   delivered?: boolean;
   /** Extra part of the dedupe key, when one entity can trigger the event more than once a day. */
   dedupeTag?: string;
-  /** A line added under the email body, for example a document download link. */
+  /** A line added under the email body. */
   emailFooter?: string;
+  /** A stored document attached to the email copy (statements, settlement letters). */
+  emailAttachmentFileId?: string;
 }
 
 export interface StaffAlert {
@@ -111,6 +113,7 @@ export class Notifier {
         ...this.initialState(template.channel, message.at, message.delivered),
         relatedType: message.related?.type ?? null,
         relatedId: message.related?.id ?? null,
+        attachmentFileId: template.channel === 'EMAIL' ? (message.emailAttachmentFileId ?? null) : null,
         dedupeKey: [message.event, message.related?.type ?? 'TENANT', message.related?.id ?? tenant.id, template.channel, message.date, ...(message.dedupeTag ? [message.dedupeTag] : [])].join(':'),
         createdAt: message.at,
       });

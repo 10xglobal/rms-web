@@ -292,3 +292,54 @@ Running list of API contract changes and backend decisions for Dasun. The contra
   7. Security review: helmet, strict validation, signed file URLs, the SVG sandbox, the httpOnly refresh cookie and pinned JWT algorithm were confirmed. `pnpm audit` overrides for `unzipper` and `uuid` (used by exceljs). Three build time advisories remain inside prisma and exceljs tooling, none reachable at runtime.
   8. Tests: `test/endpoints.e2e-spec.ts` reads every row of `docs/api-contract.md` (125 endpoints), checks the app serves exactly that set, and checks the role column for each: no token is 401 (except public routes), a role not listed is 403, a listed role is never 401, 403 or 500. A second part checks scoping: a tenant gets 403 on 26 routes holding another tenant's records and never sees them in 12 lists, while the owner reaches them; a technician sees only their own jobs.
 - Backend action: none. No contract change.
+
+### 2026-12-18: S3 and R2 file storage live
+
+- Type: decision
+- Where: `backend/src/files/object-store.ts`, `backend/src/files/storage.service.ts`, `backend/src/backup`, `backend/prisma/seed.ts`, branch `feature/be-go-live`
+- Change: `STORAGE_DRIVER=s3` now works (D12). Behaviour worth knowing:
+  1. One storage interface (local folder or S3 compatible bucket) is used by uploads, signed downloads, the PDF logo, the seed, the nightly backup and the restore command, so both drivers behave the same.
+  2. The API checks the bucket at startup and refuses to start with a clear message if it is not reachable, instead of failing on the first upload.
+  3. Settings for Cloudflare R2 and AWS S3 are documented in `.env.example`. Setting only one of the two keys is refused. Leaving both empty uses the AWS default credentials (for example an instance role).
+  4. Backups stream every object from the bucket into the archive. `pnpm backup:restore <file> --to-storage` uploads the files back into whichever store is configured.
+  5. `pnpm seed:reset` writes demo files through the same store and only removes keys the app writes (`seed/...` and `YYYY-MM/...`), never other objects in a shared bucket.
+  6. `docker compose up -d` also starts an S3 test server (adobe/s3mock) on port 9090 with buckets `rms` and `rms-test`. CI runs the new S3 e2e test against the same image.
+  7. Checked by hand: seeding into the bucket (156 objects for 156 File rows), a backup from the bucket, and a restore of all 156 files into a fresh store.
+- Backend action: none. No contract change.
+
+### 2026-12-18: email over SMTP, statements attached
+
+- Type: decision, fix
+- Where: `backend/src/notifications/mail.service.ts`, `backend/src/notifications/dispatcher.service.ts`, `backend/prisma/migrations/20261218100000_notification_attachment`, branch `feature/be-go-live`
+- Change: real email delivery (D11, email part). Behaviour worth knowing:
+  1. `EMAIL_DRIVER=smtp` sends through any SMTP server, so Resend, Amazon SES or any other provider is a settings change (examples in `.env.example`). `log` stays the default.
+  2. **Fix:** monthly statement and settlement emails used to carry a signed download link, which expires after 15 minutes (`FILE_URL_TTL_SECONDS`), so a tenant opening the email later got an error. The PDF is now attached to the email instead (new nullable `Notification.attachmentFileId`). The templates already said "is attached", which is now true, so the extra link line under the body is gone. This replaces point 6 of the slice 7 entry and point 6 of the slice 8 entry. The in app copy is unchanged.
+  3. The SMTP login is checked at startup. An unreachable server only logs a warning (the API still starts), and each message is retried 3 times before it is FAILED with the reason, as before.
+  4. `docker compose up -d` also starts Mailpit: every email the app sends locally appears at http://localhost:8025, including password reset and invite links. The e2e suite sends a real email with an attached PDF through it, and CI runs the same test.
+  5. Dependencies: nodemailer 10. `pnpm audit` overrides added for `semver` (used by BullMQ) and `effect` (Prisma tooling). Two build time advisories remain (Prisma's `deepmerge-ts`, ExcelJS's `glob`), both need a major upgrade upstream and neither runs in the API.
+- Frontend action: none. No contract change, `Notification` responses are unchanged.
+
+### 2026-12-18: SMS and WhatsApp drivers
+
+- Type: decision
+- Where: `backend/src/notifications/text-messages.ts`, `backend/src/notifications/dispatcher.service.ts`, branch `feature/be-go-live`
+- Change: the SMS and WhatsApp part of D11. The client still has to choose and open the accounts, the code for each option is ready. Behaviour worth knowing:
+  1. SMS: `SMS_DRIVER=notifylk` (Notify.lk, Sri Lankan gateway) or `twilio`. WhatsApp: `WHATSAPP_DRIVER=meta` (WhatsApp Cloud API). The default stays `log`, and the API refuses to start when a chosen driver is missing its credentials.
+  2. **Client action (WhatsApp):** Meta only lets a business start a conversation with an approved message template. Every WhatsApp message goes out as one template (`rms_notification` by default) whose body has a single variable holding our rendered text. The client creates it once in WhatsApp Manager (Utility, English, body "Message from <property>: {{1}}", details in `.env.example`). New lines in our text become spaces, as Meta requires for variables.
+  3. Numbers stored as `077 123 4567` are sent as Sri Lankan (+94), `+` numbers as they are.
+  4. A message the provider accepts is SENT (handset delivery would need the provider's delivery webhook, not built). A wrong number, a refused login or any other 4xx answer fails the row at once with the provider's reason. Network errors, 5xx and 429 are retried up to 3 times, as for email.
+  5. Tested against a local stand in for each provider: the exact requests (URL, auth, number format, body) and the error handling. The test run never reaches a real provider.
+  6. Also fixed: a lint error in the SMTP e2e test from the previous commit.
+- Frontend action: none. No contract change.
+
+### 2026-12-23: frontend Playwright suite against the real API, multer fix
+
+- Type: fix, test result
+- Where: `backend/package.json`, branch `feature/be-go-live`
+- Change:
+  1. **Fix:** `src/files/upload.ts` imports `multer`, which was only installed as a dependency of `@nestjs/platform-express`. After the last dependency changes pnpm no longer exposed it, so the production build (`pnpm build && pnpm start:prod`) crashed at startup while tests and dev mode still worked. `multer` 2.5.0 (the version Nest uses) is now a direct dependency, and every import in `src` was checked to resolve.
+  2. Handover 12.3 step 6 done: the frontend Playwright suite ran against this API (production builds of both, fresh seed, one worker, each project after a reseed). Mobile and desktop: 6 of 7 pass. The 7th, `settlement.spec.ts`, stops at `toHaveURL(/\/settlements\/lse_/)`, which expects the mock's id format. The real API uses UUIDs (D13). With only that pattern changed to a UUID the whole settlement flow passes on both projects (both signatures, approve, lease closed, unit vacant).
+  3. **Frontend action (Dunith):** make that URL check id agnostic, for example `/\/settlements\/[^/]+$/`, so the suite passes in both modes.
+  4. Running the suite on this laptop needs `--workers=1`: with 7 parallel browsers every page load timed out.
+  5. On this machine `pnpm build` in frontend fails to download the Inter font from Google with Turbopack (its TLS certificate check). `NEXT_TURBOPACK_EXPERIMENTAL_USE_SYSTEM_TLS_CERTS=1 pnpm build` works. No code change.
+  6. The demo seed gives tenants realistic addresses (for example `@gmail.com`). Locally all mail goes to Mailpit, but never run the demo seed with a real email or SMS provider configured.

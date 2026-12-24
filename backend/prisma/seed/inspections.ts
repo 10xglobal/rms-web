@@ -13,6 +13,7 @@ import { crc32, deflateSync } from 'node:zlib';
 import type { BillingEngine } from '../../src/billing/billing-engine';
 import { formatLkr, fromCents, toCents } from '../../src/common/money/money';
 import { addDays, colomboAt, dbDate } from '../../src/common/time/dates';
+import type { ObjectStore } from '../../src/files/object-store';
 import { copyInventoryLines, recalcInspection } from '../../src/inventory/inspection-lines';
 import { damageDeduction } from '../../src/inventory/inspection-rules';
 import type { Notifier } from '../../src/notifications/notifier';
@@ -209,7 +210,7 @@ export interface InspectionSeedResult {
  */
 export async function planInspections(
   prisma: PrismaClient,
-  opts: { today: string; notifyFrom: string; leases: SeededLease[]; storageDir: string; engine: BillingEngine; notifier: Notifier; hooks: ReplayHooks },
+  opts: { today: string; notifyFrom: string; leases: SeededLease[]; store: ObjectStore; engine: BillingEngine; notifier: Notifier; hooks: ReplayHooks },
 ): Promise<InspectionSeedResult> {
   const { today, hooks } = opts;
   const settlements = new SettlementEngine(opts.engine);
@@ -235,7 +236,7 @@ export async function planInspections(
 
   // Helpers ---------------------------------------------------------------------------
   const image = async (db: Db, name: string, bytes: Buffer, by: string, at: Date) =>
-    db.file.create({ data: storeFile(opts.storageDir, name, bytes, by, at, 'image/png') });
+    db.file.create({ data: await storeFile(opts.store, name, bytes, by, at, 'image/png') });
 
   const sign = async (db: Db, subjectType: SignatureSubject, subjectId: string, signerType: SignerType, signerName: string, at: Date) => {
     const bytes = signaturePng(signerName);

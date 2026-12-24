@@ -65,7 +65,7 @@ export class FilesService {
   async storeBytes(db: Db, bytes: Buffer, name: string, contentType: string, uploadedById: string | null): Promise<FileRow> {
     const id = randomUUID();
     const storageKey = `${new Date().toISOString().slice(0, 7)}/${id}`;
-    await this.storage.put(storageKey, bytes);
+    await this.storage.put(storageKey, bytes, contentType);
     return db.file.create({
       data: {
         id,

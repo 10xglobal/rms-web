@@ -335,7 +335,10 @@ describe('inventory, inspections and settlements (e2e)', () => {
 
       const email = await prisma.notification.findFirstOrThrow({ where: { event: 'SETTLEMENT_STATEMENT', channel: 'EMAIL', tenantId: lease.tenantId } });
       expect(email.body).toContain('Outcome: refund of Rs. 123,000.00');
-      expect(email.body).toContain('Settlement statement: ');
+      // The statement PDF travels as an attachment, not as a link that expires.
+      expect(email.body).not.toContain('/api/v1/files/');
+      const attached = await prisma.file.findUniqueOrThrow({ where: { id: email.attachmentFileId! } });
+      expect(attached).toMatchObject({ name: 'settlement-S-101.pdf', contentType: 'application/pdf' });
 
       const pdf = await http.get(`/api/v1/settlements/${draft.id}/statement/pdf`).set(as('TENANT')).expect(200);
       expect(pdf.headers['content-disposition']).toContain('settlement-S-101.pdf');
