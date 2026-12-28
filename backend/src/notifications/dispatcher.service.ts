@@ -97,6 +97,18 @@ export class NotificationDispatcher implements OnApplicationBootstrap, OnApplica
     );
   }
 
+  /**
+   * Resolves once no flush is running, including the follow up runs that kicks during a flush
+   * start. On Vercel the function is frozen after the response, so this is handed to `waitUntil`.
+   */
+  async whenIdle(): Promise<void> {
+    while (this.running) {
+      await this.running.catch(() => 0);
+      // Let flush's own `finally` run first: it may start the next round.
+      await new Promise<void>((resolve) => setImmediate(resolve));
+    }
+  }
+
   /** Delivers everything queued now. Returns how many rows were processed. */
   async flush(): Promise<number> {
     if (this.running) {

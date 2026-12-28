@@ -9,6 +9,7 @@ import {
 import { createReadStream } from 'node:fs';
 import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, relative, resolve, sep } from 'node:path';
+import type { PrismaClient } from '@prisma/client';
 import type { Env } from '../config/env';
 
 /** One stored object as a listing reports it. Keys always use forward slashes. */
@@ -37,7 +38,7 @@ export type StorageOptions = Pick<
  * uploads, downloads, the seed, backups and restores behave the same on both.
  */
 export interface ObjectStore {
-  readonly driver: 'local' | 's3';
+  readonly driver: Env['STORAGE_DRIVER'];
   /** Where the bytes go, for logs. */
   readonly location: string;
   /** Creates the folder, or checks the bucket is reachable, so a bad setting fails at startup. */
@@ -206,6 +207,68 @@ export class S3ObjectStore implements ObjectStore {
   }
 }
 
-export function createObjectStore(options: StorageOptions): ObjectStore {
-  return options.STORAGE_DRIVER === 's3' ? new S3ObjectStore(options) : new LocalObjectStore(options.LOCAL_STORAGE_DIR);
+/** The part of the Prisma client the database driver needs. */
+export type BlobClient = Pick<PrismaClient, 'storedBlob'>;
+
+/**
+ * Keeps the bytes in Postgres (`StoredBlob`), for hosts without a writable disk such as Vercel.
+ * Fine for a demo or a small complex (photos and PDFs of a few hundred kB). A bucket is the
+ * better choice once the files grow into gigabytes.
+ */
+export class DatabaseObjectStore implements ObjectStore {
+  readonly driver = 'database' as const;
+  readonly location = 'database table StoredBlob';
+
+  constructor(private readonly db: BlobClient) {}
+
+  async init(): Promise<void> {
+    try {
+      await this.db.storedBlob.findFirst({ select: { key: true } });
+    } catch (error) {
+      throw new Error(
+        `File storage table is not reachable (${error instanceof Error ? error.message : String(error)}). Run pnpm db:deploy.`,
+      );
+    }
+  }
+
+  async put(key: string, bytes: Buffer, contentType?: string): Promise<void> {
+    assertKey(key);
+    const data = { bytes: new Uint8Array(bytes), contentType: contentType ?? null, size: bytes.length };
+    await this.db.storedBlob.upsert({ where: { key }, create: { key, ...data }, update: data });
+  }
+
+  async get(key: string): Promise<Buffer> {
+    assertKey(key);
+    const row = await this.db.storedBlob.findUnique({ where: { key }, select: { bytes: true } });
+    if (!row) throw new Error(`Stored object not found: ${key}`);
+    return Buffer.from(row.bytes);
+  }
+
+  async *stream(key: string): AsyncIterable<Buffer> {
+    yield await this.get(key);
+  }
+
+  async list(prefix = ''): Promise<StoredObject[]> {
+    const rows = await this.db.storedBlob.findMany({
+      where: prefix ? { key: { startsWith: prefix } } : undefined,
+      select: { key: true, size: true, createdAt: true },
+      orderBy: { key: 'asc' },
+    });
+    return rows.map((row) => ({ key: row.key, size: row.size, mtime: row.createdAt }));
+  }
+
+  async removePrefix(prefix: string): Promise<number> {
+    const { count } = await this.db.storedBlob.deleteMany({ where: prefix ? { key: { startsWith: prefix } } : undefined });
+    return count;
+  }
+}
+
+/** `db` is required for STORAGE_DRIVER=database: the API passes PrismaService, the CLIs their own client. */
+export function createObjectStore(options: StorageOptions, db?: BlobClient): ObjectStore {
+  if (options.STORAGE_DRIVER === 's3') return new S3ObjectStore(options);
+  if (options.STORAGE_DRIVER === 'database') {
+    if (!db) throw new Error('STORAGE_DRIVER=database needs a database client');
+    return new DatabaseObjectStore(db);
+  }
+  return new LocalObjectStore(options.LOCAL_STORAGE_DIR);
 }

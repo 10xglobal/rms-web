@@ -1,12 +1,15 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { ConfigService } from '@nestjs/config';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { waitUntil } from '@vercel/functions';
 import cookieParser from 'cookie-parser';
+import type { NextFunction, Request, Response } from 'express';
 import helmet from 'helmet';
 import { AllExceptionsFilter } from './common/errors/all-exceptions.filter';
 import { SerializeDatesInterceptor } from './common/serialization/serialize-dates.interceptor';
 import { createValidationPipe } from './common/validation/validation.pipe';
 import type { Env } from './config/env';
+import { NotificationDispatcher } from './notifications/dispatcher.service';
 
 export const API_PREFIX = 'api/v1';
 
@@ -36,6 +39,16 @@ export function configureApp(app: NestExpressApplication): void {
     allowedHeaders: ['Authorization', 'Content-Type', 'Accept'],
     exposedHeaders: ['Content-Disposition'],
   });
+
+  if (config.get('PLATFORM', { infer: true }) === 'vercel') {
+    // Services queue messages and kick the dispatcher after their commit. A serverless function
+    // is frozen once it answers, so keep it alive until those sends finish (receipts, invites).
+    const dispatcher = app.get(NotificationDispatcher);
+    app.use((_req: Request, res: Response, next: NextFunction) => {
+      res.on('finish', () => waitUntil(dispatcher.whenIdle()));
+      next();
+    });
+  }
 
   app.useGlobalPipes(createValidationPipe());
   app.useGlobalFilters(new AllExceptionsFilter());

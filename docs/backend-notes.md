@@ -343,3 +343,18 @@ Running list of API contract changes and backend decisions for Dasun. The contra
   4. Running the suite on this laptop needs `--workers=1`: with 7 parallel browsers every page load timed out.
   5. On this machine `pnpm build` in frontend fails to download the Inter font from Google with Turbopack (its TLS certificate check). `NEXT_TURBOPACK_EXPERIMENTAL_USE_SYSTEM_TLS_CERTS=1 pnpm build` works. No code change.
   6. The demo seed gives tenants realistic addresses (for example `@gmail.com`). Locally all mail goes to Mailpit, but never run the demo seed with a real email or SMS provider configured.
+
+### 2026-12-28: Vercel mode (API as a Vercel Function, Neon database)
+
+- Type: feature
+- Where: `backend/src/config/env.ts`, `backend/src/jobs/cron.controller.ts`, `backend/src/files/object-store.ts`, `backend/vercel.json`, `docs/deploy-vercel.md`, branch `feature/be-vercel`
+- Change: the team chose free hosting on Vercel plus Neon for the demo and in-house use. The server setup is unchanged; Vercel mode switches on by itself when `VERCEL=1` (Vercel sets it).
+  1. No Redis or BullMQ on Vercel. Vercel Cron calls `GET /api/v1/cron/nightly` (19:00 UTC, 00:30 to 01:29 Colombo) and `/cron/morning` (03:00 UTC, 08:30 to 09:29 Colombo) with `Authorization: Bearer <CRON_SECRET>`. The free plan allows each cron once a day inside its hour, so the dependent jobs run in their server order inside one request. Monthly jobs join the nightly batch on the 1st. `?date=YYYY-MM-DD` replays a day. The backup job is not run there (no `pg_dump`); Neon keeps its own history.
+  2. Messages: services already kick the dispatcher after their commit. On Vercel the response is followed by `waitUntil(dispatcher.whenIdle())`, so receipts and invites are sent before the function freezes. Each cron batch also flushes, which covers the retries the server does every minute.
+  3. New `STORAGE_DRIVER=database` keeps file bytes in a new table `StoredBlob` (migration `20261228100000_stored_blob`), because Vercel has no writable disk. The seed, backups and restore work with it too. The demo seed's 156 files are about 130 kB.
+  4. New `REFRESH_COOKIE_SAMESITE` (`lax` default, `none` for an app on another site such as two `*.vercel.app` projects). Safari still blocks that cookie, see the limits in `docs/deploy-vercel.md`.
+  5. `REDIS_URL=off` turns Redis off on a server too; health then reports `redis: "off"`.
+  6. Tested: unit tests for the settings, a new e2e suite booting the app in Vercel mode (database files, signed downloads, health, cron auth, batch order, skips on rerun), and a rehearsal on a scratch database: migrate, seed into `StoredBlob`, run the built API with `VERCEL=1`, then login, dashboard, invoice PDF, agreement download, Excel export, both cron batches and a reset email through Mailpit.
+- Frontend action (Dunith), only needed on Vercel:
+  1. Photos over about 4.5 MB are refused by Vercel before they reach the API. Resizing images in the browser before upload fixes it.
+  2. For Safari and iPhone sessions, a rewrite that serves `/api/v1/*` from the frontend's own domain (or one custom domain for both) avoids the third party cookie. Until then the demo can use `JWT_ACCESS_TTL_SECONDS=28800`.

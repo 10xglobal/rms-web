@@ -96,14 +96,16 @@ describe('endpoints (e2e)', () => {
     expect(new Set(ENDPOINTS.map((e) => `${e.method} ${e.path}`)).size).toBe(ENDPOINTS.length);
   });
 
-  it('serves no route that the contract does not list (health aside)', () => {
+  it('serves no route that the contract does not list (health and Vercel Cron aside)', () => {
     // Express 5 keeps the mounted routes on app.router.stack; only the fields read here are typed.
     const router = (app.getHttpAdapter().getInstance() as { router: { stack: { route?: { path: string; methods: Record<string, boolean> } }[] } }).router;
     const served = router.stack
       .filter((layer) => layer.route?.path.startsWith('/api/v1/'))
       .flatMap((layer) => Object.keys(layer.route!.methods).map((m) => `${m} ${layer.route!.path.slice('/api/v1'.length).replace(/:[A-Za-z]+/g, ':p')}`));
     const listed = new Set(ENDPOINTS.map((e) => `${e.method} ${e.path.replace(/\{[A-Za-z]+\}/g, ':p')}`));
-    expect(served.filter((route) => !listed.has(route) && route !== 'get /health').sort()).toEqual([]);
+    // Health is for uptime monitors, /cron/:batch for Vercel Cron (docs/deploy-vercel.md): no frontend calls either.
+    const outsideContract = new Set(['get /health', 'get /cron/:p']);
+    expect(served.filter((route) => !listed.has(route) && !outsideContract.has(route)).sort()).toEqual([]);
     expect([...listed].filter((route) => !served.includes(route)).sort()).toEqual([]);
   });
 

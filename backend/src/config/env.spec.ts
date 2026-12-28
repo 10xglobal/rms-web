@@ -64,4 +64,24 @@ describe('validateEnv', () => {
     expect(() => validateEnv({ ...example, WHATSAPP_DRIVER: 'meta', WHATSAPP_PHONE_NUMBER_ID: '5' })).toThrow('WHATSAPP_ACCESS_TOKEN');
     expect(() => validateEnv({ ...example, SMS_DRIVER: 'dialog' })).toThrow('SMS_DRIVER');
   });
+
+  describe('on Vercel (VERCEL=1)', () => {
+    const vercel = { ...production, VERCEL: '1', STORAGE_DRIVER: 'database', CRON_SECRET: 'c'.repeat(20), REDIS_URL: '', JOBS_ENABLED: '', BACKUP_ENCRYPTION_KEY: '' };
+
+    it('runs without Redis, BullMQ or a backup key, with files in the database', () => {
+      expect(validateEnv(vercel)).toMatchObject({ PLATFORM: 'vercel', REDIS_ENABLED: false, JOBS_ENABLED: false, STORAGE_DRIVER: 'database', BACKUP_ENCRYPTION_KEY: null });
+    });
+
+    it('refuses the local disk driver and a missing or short cron secret', () => {
+      expect(() => validateEnv({ ...vercel, STORAGE_DRIVER: 'local' })).toThrow('STORAGE_DRIVER=database');
+      expect(() => validateEnv({ ...vercel, CRON_SECRET: '' })).toThrow('CRON_SECRET');
+      expect(() => validateEnv({ ...vercel, CRON_SECRET: 'short' })).toThrow('CRON_SECRET');
+    });
+
+    it('leaves a server deployment as it was', () => {
+      expect(validateEnv(production)).toMatchObject({ PLATFORM: 'server', REDIS_ENABLED: true, JOBS_ENABLED: true, REFRESH_COOKIE_SAMESITE: 'lax' });
+      expect(validateEnv({ ...example, REDIS_URL: 'off' }).REDIS_ENABLED).toBe(false);
+      expect(() => validateEnv({ ...example, REFRESH_COOKIE_SAMESITE: 'strict' })).toThrow('REFRESH_COOKIE_SAMESITE');
+    });
+  });
 });

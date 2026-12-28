@@ -4,9 +4,13 @@
  */
 export interface Env {
   NODE_ENV: 'development' | 'test' | 'production';
+  /** `vercel` when running as a Vercel Function (Vercel sets VERCEL=1), otherwise `server`. */
+  PLATFORM: 'server' | 'vercel';
   PORT: number;
   DATABASE_URL: string;
   REDIS_URL: string;
+  /** False with REDIS_URL=off, and by default on Vercel, where the jobs run from Vercel Cron. */
+  REDIS_ENABLED: boolean;
   FRONTEND_ORIGIN: string[];
   PUBLIC_API_URL: string;
   TRUST_PROXY_HOPS: number;
@@ -14,6 +18,8 @@ export interface Env {
   JWT_ACCESS_TTL_SECONDS: number;
   REFRESH_TTL_DAYS: number;
   REFRESH_TTL_REMEMBER_DAYS: number;
+  /** `none` when the frontend is on another site than the API (two *.vercel.app projects). */
+  REFRESH_COOKIE_SAMESITE: 'lax' | 'none';
   /** Requests per minute per IP on the public auth endpoints (login, forgot, reset, set password). */
   AUTH_RATE_LIMIT_PER_MINUTE: number;
   /** Requests per minute per IP on every other endpoint (health is exempt). */
@@ -29,7 +35,7 @@ export interface Env {
   BACKUP_DATABASE_URL: string | null;
   FILE_URL_SECRET: string;
   FILE_URL_TTL_SECONDS: number;
-  STORAGE_DRIVER: 'local' | 's3';
+  STORAGE_DRIVER: 'local' | 's3' | 'database';
   LOCAL_STORAGE_DIR: string;
   S3_ENDPOINT: string | null;
   S3_REGION: string;
@@ -65,8 +71,10 @@ export interface Env {
   WHATSAPP_TEMPLATE_LANGUAGE: string;
   /** Development only: freezes the business clock. */
   CLOCK_NOW: string | null;
-  /** Runs the scheduled jobs (BullMQ on Redis). Off in tests and one off CLI runs. */
+  /** Runs the scheduled jobs (BullMQ on Redis). Off in tests, one off CLI runs and on Vercel. */
   JOBS_ENABLED: boolean;
+  /** Bearer token Vercel Cron sends to /api/v1/cron/*. Required on Vercel, 16 characters or more. */
+  CRON_SECRET: string | null;
   /** Serves the OpenAPI docs at /api/docs. Off in production unless asked for. */
   API_DOCS_ENABLED: boolean;
 }
@@ -111,8 +119,10 @@ function secret(raw: Raw, key: string, nodeEnv: Env['NODE_ENV']): string {
   return value;
 }
 
-function backupKey(raw: Raw, nodeEnv: Env['NODE_ENV']): string | null {
+function backupKey(raw: Raw, nodeEnv: Env['NODE_ENV'], platform: Env['PLATFORM']): string | null {
   const value = optional(raw, 'BACKUP_ENCRYPTION_KEY');
+  // Vercel has no pg_dump and no disk, so the backup job never runs there (the database host keeps the backups).
+  if (platform === 'vercel' && !value) return null;
   if (nodeEnv === 'production' && (!value || value.length < 32 || value.startsWith('change-me'))) {
     throw new Error(
       'Environment variable BACKUP_ENCRYPTION_KEY must be a random string of 32 or more characters',
@@ -139,7 +149,7 @@ export function storageOptions(
   | 'S3_FORCE_PATH_STYLE'
 > {
   const options = {
-    STORAGE_DRIVER: oneOf(raw, 'STORAGE_DRIVER', ['local', 's3'], 'local'),
+    STORAGE_DRIVER: oneOf(raw, 'STORAGE_DRIVER', ['local', 's3', 'database'], 'local'),
     LOCAL_STORAGE_DIR: str(raw, 'LOCAL_STORAGE_DIR', './storage'),
     S3_ENDPOINT: optional(raw, 'S3_ENDPOINT'),
     S3_REGION: str(raw, 'S3_REGION', 'us-east-1'),
@@ -245,17 +255,39 @@ function textOptions(raw: Raw): Pick<Env, TextKeys> {
   return o;
 }
 
+/** Vercel Cron and the serverless runtime (docs/deploy-vercel.md). */
+function platformOptions(raw: Raw, PLATFORM: Env['PLATFORM'], storageDriver: Env['STORAGE_DRIVER']) {
+  const redisUrl = optional(raw, 'REDIS_URL');
+  const CRON_SECRET = optional(raw, 'CRON_SECRET');
+  if (PLATFORM === 'vercel') {
+    if (storageDriver === 'local') {
+      throw new Error('Vercel has no writable disk: set STORAGE_DRIVER=database (or s3)');
+    }
+    if (!CRON_SECRET || CRON_SECRET.length < 16) {
+      throw new Error('CRON_SECRET must be a random string of 16 or more characters on Vercel');
+    }
+  }
+  return {
+    REDIS_URL: redisUrl ?? 'redis://localhost:6379',
+    REDIS_ENABLED: redisUrl === null ? PLATFORM === 'server' : redisUrl !== 'off',
+    CRON_SECRET,
+  };
+}
+
 export function validateEnv(raw: Raw): Env {
   const NODE_ENV = oneOf(raw, 'NODE_ENV', ['development', 'test', 'production'], 'development');
+  const PLATFORM: Env['PLATFORM'] = optional(raw, 'VERCEL') === '1' ? 'vercel' : 'server';
+  const storage = storageOptions(raw);
   const clockNow = optional(raw, 'CLOCK_NOW');
   if (clockNow !== null && NODE_ENV === 'production') {
     throw new Error('CLOCK_NOW must not be set in production');
   }
   return {
     NODE_ENV,
+    PLATFORM,
     PORT: int(raw, 'PORT', 4000, 1),
     DATABASE_URL: str(raw, 'DATABASE_URL'),
-    REDIS_URL: str(raw, 'REDIS_URL', 'redis://localhost:6379'),
+    ...platformOptions(raw, PLATFORM, storage.STORAGE_DRIVER),
     FRONTEND_ORIGIN: str(raw, 'FRONTEND_ORIGIN', 'http://localhost:3000')
       .split(',')
       .map((origin) => origin.trim().replace(/\/$/, ''))
@@ -266,6 +298,7 @@ export function validateEnv(raw: Raw): Env {
     JWT_ACCESS_TTL_SECONDS: int(raw, 'JWT_ACCESS_TTL_SECONDS', 900, 60),
     REFRESH_TTL_DAYS: int(raw, 'REFRESH_TTL_DAYS', 1, 1),
     REFRESH_TTL_REMEMBER_DAYS: int(raw, 'REFRESH_TTL_REMEMBER_DAYS', 30, 1),
+    REFRESH_COOKIE_SAMESITE: oneOf(raw, 'REFRESH_COOKIE_SAMESITE', ['lax', 'none'], 'lax'),
     AUTH_RATE_LIMIT_PER_MINUTE: int(raw, 'AUTH_RATE_LIMIT_PER_MINUTE', 20, 1),
     API_RATE_LIMIT_PER_MINUTE: int(raw, 'API_RATE_LIMIT_PER_MINUTE', 600, 1),
     API_DOCS_ENABLED:
@@ -273,17 +306,18 @@ export function validateEnv(raw: Raw): Env {
       'true',
     BACKUP_DIR: str(raw, 'BACKUP_DIR', './backups'),
     BACKUP_RETENTION_DAYS: int(raw, 'BACKUP_RETENTION_DAYS', 30, 1),
-    BACKUP_ENCRYPTION_KEY: backupKey(raw, NODE_ENV),
+    BACKUP_ENCRYPTION_KEY: backupKey(raw, NODE_ENV, PLATFORM),
     BACKUP_PG_DUMP: str(raw, 'BACKUP_PG_DUMP', 'pg_dump'),
     BACKUP_DATABASE_URL: optional(raw, 'BACKUP_DATABASE_URL'),
     FILE_URL_SECRET: secret(raw, 'FILE_URL_SECRET', NODE_ENV),
     FILE_URL_TTL_SECONDS: int(raw, 'FILE_URL_TTL_SECONDS', 900, 60),
-    ...storageOptions(raw),
+    ...storage,
     ...smtpOptions(raw),
     EMAIL_FROM: str(raw, 'EMAIL_FROM', 'RMS <no-reply@example.com>'),
     ...textOptions(raw),
     CLOCK_NOW: clockNow,
     JOBS_ENABLED:
-      (optional(raw, 'JOBS_ENABLED') ?? (NODE_ENV === 'test' ? 'false' : 'true')) === 'true',
+      (optional(raw, 'JOBS_ENABLED') ?? (NODE_ENV === 'test' || PLATFORM === 'vercel' ? 'false' : 'true')) ===
+      'true',
   };
 }

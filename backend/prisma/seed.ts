@@ -17,8 +17,8 @@ import { seedExpenses } from './seed/operations';
 import { seedPortfolio } from './seed/portfolio';
 
 const prisma = new PrismaClient();
-// Seed files go through the same store as the API (local folder or S3 bucket, from .env).
-const store = createObjectStore(storageOptions(process.env));
+// Seed files go through the same store as the API (local folder, S3 bucket or the database, from .env).
+const store = createObjectStore(storageOptions(process.env), prisma);
 
 async function wipe(): Promise<void> {
   const tables = await prisma.$queryRaw<{ tablename: string }[]>`
