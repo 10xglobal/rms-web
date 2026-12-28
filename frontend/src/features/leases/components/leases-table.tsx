@@ -25,6 +25,7 @@ import {
   matchesExpiryFilter,
 } from "../lib/expiry";
 import { LeaseWizard } from "./lease-wizard";
+import { MissingAgreementFlag } from "./missing-agreement-flag";
 
 /** Columns shared by the lease list and the tenant detail tab. */
 export function leaseColumns({ showTenant = true }: { showTenant?: boolean } = {}) {
@@ -60,6 +61,17 @@ export function leaseColumns({ showTenant = true }: { showTenant?: boolean } = {
           </span>
         );
       },
+    },
+    {
+      id: "agreement",
+      header: "Agreement",
+      accessorFn: (lease) => (lease.hasAgreement ? "on-file" : "missing"),
+      cell: ({ row }) =>
+        row.original.hasAgreement ? (
+          <span className="text-muted-foreground">On file</span>
+        ) : (
+          <MissingAgreementFlag lease={row.original} />
+        ),
     },
     {
       accessorKey: "startDate",

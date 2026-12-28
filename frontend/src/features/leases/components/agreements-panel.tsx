@@ -135,7 +135,7 @@ function PreviewDialog({
   );
 }
 
-function UploadDialog({
+export function UploadDialog({
   leaseId,
   nextVersion,
   open,
@@ -227,16 +227,23 @@ export function AgreementsPanel({
   canUpload,
   title = "Agreement documents",
   bare = false,
+  uploadOpen,
+  onUploadOpenChange,
 }: {
   leaseId: Id;
   canUpload: boolean;
   title?: string;
   /** Skip the card chrome, for use inside another card. */
   bare?: boolean;
+  /** Lets the parent open the upload dialog (the "Missing agreement" banner). */
+  uploadOpen?: boolean;
+  onUploadOpenChange?: (open: boolean) => void;
 }) {
   const { data, isLoading } = useLeaseAgreements(leaseId);
   const [previewing, setPreviewing] = useState<AgreementDocument | null>(null);
-  const [uploading, setUploading] = useState(false);
+  const [ownUploading, setOwnUploading] = useState(false);
+  const uploading = uploadOpen ?? ownUploading;
+  const setUploading = onUploadOpenChange ?? setOwnUploading;
   const [downloadingId, setDownloadingId] = useState<Id | null>(null);
   const agreements = data ?? [];
   const nextVersion = (agreements[0]?.version ?? 0) + 1;
