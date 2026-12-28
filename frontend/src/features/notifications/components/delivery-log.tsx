@@ -17,8 +17,6 @@ import { NOTIFICATION_STATUSES, type Notification } from "@/lib/api";
 import { useNotifications } from "../hooks/use-notifications";
 import { CHANNEL_ICONS, CHANNEL_LABELS, CHANNEL_TONES, EVENT_LABELS } from "../lib/notifications";
 
-const DELIVERY_CHANNELS = ["EMAIL", "SMS", "WHATSAPP"] as const;
-
 const columns: ColumnDef<Notification, unknown>[] = [
   {
     accessorKey: "recipient",
@@ -63,18 +61,13 @@ const columns: ColumnDef<Notification, unknown>[] = [
   },
 ];
 
-/** Every email, SMS and WhatsApp message the system has sent. Cards below md, a table from md. */
+/** Every email the system has sent (SMS and WhatsApp are not used). Cards below md, a table from md. */
 export function DeliveryLog() {
   const { data, isLoading, isError, refetch } = useNotifications();
   const [selected, setSelected] = useState<Notification | null>(null);
   const rows = useMemo(() => (data?.items ?? []).filter((n) => n.channel !== "IN_APP"), [data]);
   const filters = useMemo<DataTableFilter[]>(
     () => [
-      {
-        columnId: "channel",
-        label: "Channel",
-        options: DELIVERY_CHANNELS.map((c) => ({ label: CHANNEL_LABELS[c], value: c })),
-      },
       {
         columnId: "status",
         label: "Status",

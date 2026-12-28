@@ -391,3 +391,20 @@ Running list of API contract changes and backend decisions for Dasun. The contra
   3. Unpacked with `--out`, then `pg_restore --clean --if-exists --no-owner` into an empty database: exit 0. All 40 tables have the same row counts as the live database (6,594 rows), payment and rent totals and password hashes match, and the 156 files are byte for byte identical.
   4. The API started on the restored database: health ok, manager login, leases list and an agreement PDF download all worked.
 - Before go-live: set a real `BACKUP_ENCRYPTION_KEY` and keep a copy of it outside the server (a backup cannot be opened without it), point `BACKUP_DIR` at a disk that is itself copied off site, and repeat this rehearsal once on the production server. On Vercel the backup job does not run, use Neon's point in time restore instead.
+
+### 2026-12-28: email only, no SMS or WhatsApp for now
+
+- Type: change (seed data only), branch `feature/be-vercel`
+- Where: `backend/prisma/seed/catalog.ts`, `test/notifications.e2e-spec.ts`, `test/jobs.e2e-spec.ts`, `src/notifications/templates.spec.ts`, `.env.example`, `backend/README.md`, `docs/local-setup.md`
+- Change: decided with Dasun, tenants are reached by email and in the app only.
+  1. The seed has an email and an in app template for every event. New email templates: rent due reminder, rent due today, maintenance update. The SMS and WhatsApp templates moved to `TEXT_TEMPLATES`, which is not seeded.
+  2. With no SMS or WhatsApp template, nothing is queued on those channels, and the seeded message history is email and in app only (194 emails, 32 in app).
+  3. The SMS and WhatsApp code and drivers stay, unchanged and still tested (the notifications and text delivery suites add `TEXT_TEMPLATES` themselves). No contract change: `NotificationChannel` still lists SMS and WHATSAPP.
+  4. Run `pnpm seed:reset` to get the new templates locally.
+- Frontend (done by Dasun, with approval to edit the frontend):
+  1. Tenant portal, "How we contact you": only the email switch. The WhatsApp number field stays, it is contact data.
+  2. Template editor: the preview shows the email only, the SMS and WhatsApp tabs are gone.
+  3. Delivery log: no channel filter (every row is an email). Tenant, Messages tab: the channel filter offers Email and In app.
+  4. Mocks: templates match the backend seed, and reminders, due today notices and maintenance updates go by email.
+  5. `SmsPreview`, `WhatsappPreview` and `lib/sms.ts` are kept but unused, for when text messages come back.
+- Frontend action (Dunith): review the changes above. `tsc`, `eslint` and Vitest (250 tests) pass.

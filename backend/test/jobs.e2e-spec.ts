@@ -159,8 +159,9 @@ describe('rent revisions and scheduled jobs (e2e)', () => {
       expect((await runner.run('accrue-penalties', '2026-12-11')).counts).toEqual({ penalties: 2 });
       at('2026-12-06T09:00:00+05:30');
       const reminders = await runner.run('payment-reminders', '2026-12-06');
-      // Overdue notice: email, SMS and in app for each of the two tenants.
-      expect(reminders.counts).toEqual({ notifications: 6 });
+      // Overdue notice: email and in app for each of the two tenants. The seed has no SMS or WhatsApp templates.
+      expect(reminders.counts).toEqual({ notifications: 4 });
+      expect(await prisma.notification.count({ where: { channel: { in: ['SMS', 'WHATSAPP'] } } })).toBe(0);
     });
 
     it('logs a failed run with its error and rethrows it for the queue to retry', async () => {
