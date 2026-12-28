@@ -24,7 +24,7 @@ Docker Desktop hung once during the run and was restarted. The role matrix and b
 | Checks failed | 6 |
 | Not run | 1 (nightly backup job, needs `BACKUP_ENCRYPTION_KEY`) |
 
-There are no Critical or High findings. Money rules, security, files and idempotency all behave as written in the handover. The first run logged ten issues (2 Medium, 8 Low), the retest added QA-11 (Low). After the retests 9 are Fixed, 1 Accepted (QA-05), 1 Open (deferred, QA-04) and 1 Open (QA-12), see the Status column and sections 7 to 9. Two are test or tooling issues (QA-02, QA-09), one is a frontend test fix already applied (QA-08).
+There are no Critical or High findings. Money rules, security, files and idempotency all behave as written in the handover. The first run logged ten issues (2 Medium, 8 Low), the retest added QA-11 (Low). After the retests 10 are Fixed, 1 Accepted (QA-05) and 1 Open (deferred, QA-04), see the Status column and sections 7 to 9. Two are test or tooling issues (QA-02, QA-09), one is a frontend test fix already applied (QA-08).
 
 | Area | Pass | Fail | Notes |
 | ---- | ---- | ---- | ----- |
@@ -56,7 +56,7 @@ Severity scale: Critical (data loss, money wrong, security hole), High (feature 
 | QA-09 | Low | Playwright | `pnpm test:e2e --project=mobile` with default workers against the real backend | All pass | `layout-a11y` "core screens" timed out at 60 s in one of two runs. It passes alone (22 to 34 s) and with `--workers=1`. Handover 12.3 should say to use `--workers=1` for real backend runs (login limit is 20 per minute per IP too) | Frontend | Fixed |
 | QA-10 | Low | Docs | Read docs/local-setup.md section 5 | Role names match the contract | Table says "Technician" for the two MAINTENANCE users. The API role value is correctly `MAINTENANCE`, only the label differs | Backend (docs) | Fixed |
 | QA-11 | Low | Frontend access | Log in as accountant@rms.lk, open `/leases` | Handover 2.5 matrix: Accountant has read access to tenants and leases, and `GET /leases` allows AC | "You do not have access to this page". Leases is not in the accountant's navigation either (`navigation.ts` lists ADMIN and TENANT only). Found during the retest, not fixed here | Frontend | Fixed |
-| QA-12 | Low | Frontend access | Compare `navigation.ts` and the role checks with the role matrix (handover 2.5) for all 5 roles | Accountant: read access to units, tenants, maintenance, inventory and inspections, billing settings and the property profile (contract: `GET` allows AC on all of them) | The accountant menu has none of these pages, and the route guard blocks them. Super Admin, Manager, Maintenance and Tenant match the matrix, apart from the smaller items in section 9 | Frontend | Open |
+| QA-12 | Low | Frontend access | Compare `navigation.ts` and the role checks with the role matrix (handover 2.5) for all 5 roles | Accountant: read access to units, tenants, maintenance, inventory and inspections, billing settings and the property profile (contract: `GET` allows AC on all of them) | The accountant menu has none of these pages, and the route guard blocks them. Super Admin, Manager, Maintenance and Tenant match the matrix, apart from the smaller items in section 9 | Frontend | Fixed |
 
 Status key: Fixed (verified in the retest), Accepted (known and kept as is), Open (still to do). QA-05 is accepted because the access token is deliberately short lived (15 minutes), which is the usual trade off of stateless tokens. QA-08 is fixed on branch `qa/retest` (the test fix from `qa/full-integration` is not on develop yet).
 
@@ -246,7 +246,7 @@ Checked as accountant against the real backend (a test lease without an agreemen
 
 ### Role matrix against the frontend configuration (not changed, for decision)
 
-Compared `NAV_ITEMS`, `MOBILE_TABS` and the per screen role checks with handover 2.5 and the Roles column of the contract. Mismatches (QA-12):
+Compared `NAV_ITEMS`, `MOBILE_TABS` and the per screen role checks with handover 2.5 and the Roles column of the contract. Mismatches (QA-12, all fixed, see section 10):
 
 | Area | Matrix and API | Frontend today |
 | ---- | -------------- | -------------- |
@@ -258,3 +258,14 @@ Compared `NAV_ITEMS`, `MOBILE_TABS` and the per screen role checks with handover
 | Tenant: own unit and rent revisions | TN own unit, own revisions (`GET /units`, `GET /rent-revisions` allow TN) | Reached only through the lease detail, no separate pages. Fine, listed for completeness |
 
 No mismatch found for Super Admin, Manager, Maintenance or Tenant in write actions: invoices, payments and reversals (SA, AC), waivers (SA), settlements (approve SA and MG, complete SA, MG and AC), expenses (SA and AC write), inventory, inspections and maintenance writes, billing settings (SA write), reminder schedule (SA and MG), users and roles (SA).
+
+## 10. Third retest: accountant access (QA-12, 28 Dec 2026)
+
+| Item | Status | Detail |
+| ---- | ------ | ------ |
+| QA-12 accountant access | Fixed | Accountant can open Units, Tenants, Maintenance, Inventory and Inspections, Property Profile and Rates and Rules (More sheet on phones, sidebar on desktop, route guard). Bottom tabs are unchanged (Home, Invoices, Payments, Expenses, More) |
+
+- View only: no create, edit, delete, assign, upload, sign or approve control is shown to the accountant. Kept: Record payment, Generate invoice on a maintenance job. Rates and Rules and Property Profile render as read only details with no Save button. Tenant and unit names link again.
+- Tests: `role-matrix.test.ts` reads the Roles column of `docs/api-contract.md` and checks all 5 roles against the navigation config. A page may never open for a role its GET endpoint refuses, and a role the API allows must get the page unless listed as a documented gap. A future mismatch fails the test.
+- Real backend check as accountant at 375 and 1280 px: units (all tabs), tenants (all tabs), new and edit tenant (blocked), maintenance list and job, inventory and inspections, an inspection (checklist and comparison), rates, property and notifications. No sideways scroll and no 4xx response. `GET /maintenance-staff` is not called for the accountant.
+- Maintenance invoice from start to finish: a chargeable job was completed with no costs, a labour line was added, then the accountant opened the job on a phone, tapped Generate invoice (`POST /maintenance-jobs/{id}/invoice` returned 201) and the page showed INV-2026-000296 with a View invoice link.
