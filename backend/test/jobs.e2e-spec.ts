@@ -8,6 +8,8 @@ import { BillingEngine } from '../src/billing/billing-engine';
 import { ClockService } from '../src/common/time/clock.service';
 import type { Paginated, RentRevision } from '../src/contract/types';
 import { JobRunner } from '../src/jobs/job-runner.service';
+import { NotificationDispatcher } from '../src/notifications/dispatcher.service';
+import { MailService } from '../src/notifications/mail.service';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { createTestApp } from './utils/app';
 import { resetTestData } from './utils/db';
@@ -108,6 +110,10 @@ describe('rent revisions and scheduled jobs (e2e)', () => {
       expect(notices[0].body).toBe(
         'Dear Tenant F-101, as per your lease the annual rent revision applies from 15 Dec 2026. Your monthly rent changes from Rs. 100,000.00 to Rs. 110,000.00. A formal notice is attached.',
       );
+      // QA-01: the notice letter really is attached.
+      await app.get(NotificationDispatcher).flush();
+      const mail = app.get(MailService).sent().find((m) => m.to === 'f-101@example.lk' && m.attachments.length > 0);
+      expect(mail?.attachments).toEqual(['rent-revision-F-101.pdf']);
     });
 
     it('is logged once per date: a second run is skipped, a forced one changes nothing', async () => {

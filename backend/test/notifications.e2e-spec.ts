@@ -166,7 +166,9 @@ describe('notifications (e2e)', () => {
       expect(sent[0]).toMatchObject({ recipient: 'e-101@example.lk', subject: `Receipt ${receipt.number}`, relatedType: 'RECEIPT', relatedId: receipt.id, attempts: 1 });
       expect(sent[0].body).toBe(`Dear Tenant E-101, we received Rs. 40,000.00 for unit E-101. Receipt ${receipt.number} is attached. Thank you.`);
       expect(sent[1]).toMatchObject({ recipient: 'a@tenant.test', body: `We received Rs. 40,000.00. Receipt ${receipt.number} is ready to view.` });
-      expect(app.get(MailService).sent().some((m) => m.subject === `Receipt ${receipt.number}`)).toBe(true);
+      // QA-01: the email carries the same PDF as the receipt download.
+      const mail = app.get(MailService).sent().find((m) => m.subject === `Receipt ${receipt.number}`);
+      expect(mail?.attachments).toEqual([`receipt-${receipt.number}.pdf`]);
     });
 
     it('respects tenant preferences, but critical notices always go by email (D10)', async () => {

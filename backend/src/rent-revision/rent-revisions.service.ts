@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Prisma } from '@prisma/client';
 import { BillingEngine } from '../billing/billing-engine';
@@ -39,7 +39,7 @@ function percent(bps: number): string {
 
 /** Rent revisions (handover 4.2): history, the admin override and the notice PDF. */
 @Injectable()
-export class RentRevisionsService {
+export class RentRevisionsService implements OnModuleInit {
   private readonly apiUrl: string;
 
   constructor(
@@ -165,7 +165,16 @@ export class RentRevisionsService {
     return this.toRevision(await this.prisma.rentRevision.findUniqueOrThrow({ where: { id }, include: INCLUDE }));
   }
 
-  async noticePdf(id: string, user: AuthUser): Promise<{ bytes: Buffer; filename: string }> {
+  /** The rent revision email carries the notice letter (handover 4.2), job or admin override alike. */
+  onModuleInit(): void {
+    this.dispatcher.registerAttachment('RENT_REVISION_NOTICE', async (revisionId) => {
+      const { bytes, filename } = await this.noticePdf(revisionId, null);
+      return { filename, contentType: 'application/pdf', content: bytes };
+    });
+  }
+
+  /** `user` null: an internal caller (the notice email), no tenant scoping. */
+  async noticePdf(id: string, user: AuthUser | null): Promise<{ bytes: Buffer; filename: string }> {
     const row = await this.prisma.rentRevision.findUnique({
       where: { id },
       include: {
@@ -175,7 +184,7 @@ export class RentRevisionsService {
       },
     });
     if (!row) throw Errors.notFound('Rent revision');
-    if (user.role === 'TENANT' && row.lease.tenantId !== user.tenantId) throw Errors.forbidden();
+    if (user?.role === 'TENANT' && row.lease.tenantId !== user.tenantId) throw Errors.forbidden();
     const property = await this.prisma.property.findFirst({ select: { name: true, address: true, city: true, contactPhone: true, contactEmail: true } });
     const unitNo = row.lease.unit.unitNo;
     const oldRent = toCents(row.oldRent);
