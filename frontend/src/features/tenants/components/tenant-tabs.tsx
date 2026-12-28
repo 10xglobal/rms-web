@@ -482,8 +482,6 @@ export function NotificationsTab({ tenantId }: { tenantId: Id }) {
           label: "Channel",
           options: [
             { label: "Email", value: "EMAIL" },
-            { label: "SMS", value: "SMS" },
-            { label: "WhatsApp", value: "WHATSAPP" },
             { label: "In app", value: "IN_APP" },
           ],
         },

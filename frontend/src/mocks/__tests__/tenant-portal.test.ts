@@ -93,31 +93,18 @@ describe("tenant self service", () => {
     const saved = await call<NotificationPreferences>("/me/notification-preferences", {
       method: "PUT",
       token,
-      body: { email: true, sms: false, whatsapp: true },
+      body: { email: false, sms: true, whatsapp: true },
     });
-    expect(saved.body.sms).toBe(false);
+    expect(saved.body.email).toBe(false);
 
     const db = getDb();
     const tenant = (await call<Tenant>("/me/tenant", { token })).body;
-    const event = db.templates.find(
-      (t) =>
-        t.channel === "SMS" &&
-        t.active &&
-        db.templates.some((o) => o.event === t.event && o.channel === "EMAIL" && o.active),
-    )?.event;
-    expect(event).toBeTruthy();
-    const send = (channel: "SMS" | "EMAIL") =>
-      notify(db, {
-        event: event ?? "PAYMENT_REMINDER",
-        channel,
-        tenant,
-        vars: {},
-        date: "2099-01-01",
-        force: false,
-      });
+    const send = (event: "PAYMENT_REMINDER" | "OVERDUE_NOTICE") =>
+      notify(db, { event, channel: "EMAIL", tenant, vars: {}, date: "2099-01-01", force: false });
     db.notifyFrom = "2000-01-01";
-    expect(send("SMS")).toBeNull();
-    expect(send("EMAIL")).not.toBeNull();
+    // Email is off, so a reminder is skipped. An overdue notice is critical and still goes out.
+    expect(send("PAYMENT_REMINDER")).toBeNull();
+    expect(send("OVERDUE_NOTICE")).not.toBeNull();
     expect(
       (await call("/me/notification-preferences", { token: await login("manager@rms.lk") })).status,
     ).toBe(403);

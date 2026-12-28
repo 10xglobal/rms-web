@@ -805,23 +805,14 @@ export function sendReminders(db: Db, date: IsoDate): void {
     const { daysBeforeDue, onDueDate, overdueEveryDays } = db.reminders;
     const overdueDay = -offset - 1;
     if (daysBeforeDue > 0 && offset === daysBeforeDue) {
-      notify(db, { event: "PAYMENT_REMINDER", channel: "SMS", tenant, date, vars, relatedRef });
-      notify(db, {
-        event: "PAYMENT_REMINDER",
-        channel: "WHATSAPP",
-        tenant,
-        date,
-        vars,
-        relatedRef,
-      });
+      notify(db, { event: "PAYMENT_REMINDER", channel: "EMAIL", tenant, date, vars, relatedRef });
     } else if (offset === 0 && onDueDate) {
-      notify(db, { event: "PAYMENT_DUE_TODAY", channel: "SMS", tenant, date, vars, relatedRef });
+      notify(db, { event: "PAYMENT_DUE_TODAY", channel: "EMAIL", tenant, date, vars, relatedRef });
     } else if (
       overdueDay >= 0 &&
       (overdueDay === 0 || (overdueEveryDays > 0 && overdueDay % overdueEveryDays === 0))
     ) {
       notify(db, { event: "OVERDUE_NOTICE", channel: "EMAIL", tenant, date, vars, relatedRef });
-      notify(db, { event: "OVERDUE_NOTICE", channel: "SMS", tenant, date, vars, relatedRef });
     }
   }
 }

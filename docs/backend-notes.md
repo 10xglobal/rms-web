@@ -401,4 +401,10 @@ Running list of API contract changes and backend decisions for Dasun. The contra
   2. With no SMS or WhatsApp template, nothing is queued on those channels, and the seeded message history is email and in app only (194 emails, 32 in app).
   3. The SMS and WhatsApp code and drivers stay, unchanged and still tested (the notifications and text delivery suites add `TEXT_TEMPLATES` themselves). No contract change: `NotificationChannel` still lists SMS and WHATSAPP.
   4. Run `pnpm seed:reset` to get the new templates locally.
-- Frontend action (Dunith), optional: hide the SMS and WhatsApp choices (tenant preferences, the channel picker on "send message", the channel filter), and drop them from the mock templates and history so mock mode matches.
+- Frontend (done by Dasun, with approval to edit the frontend):
+  1. Tenant portal, "How we contact you": only the email switch. The WhatsApp number field stays, it is contact data.
+  2. Template editor: the preview shows the email only, the SMS and WhatsApp tabs are gone.
+  3. Delivery log: no channel filter (every row is an email). Tenant, Messages tab: the channel filter offers Email and In app.
+  4. Mocks: templates match the backend seed, and reminders, due today notices and maintenance updates go by email.
+  5. `SmsPreview`, `WhatsappPreview` and `lib/sms.ts` are kept but unused, for when text messages come back.
+- Frontend action (Dunith): review the changes above. `tsc`, `eslint` and Vitest (250 tests) pass.

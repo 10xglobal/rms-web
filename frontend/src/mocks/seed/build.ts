@@ -780,7 +780,7 @@ export function buildSeed(today: IsoDate = todayColombo()): Db {
             if (lease2 && tenant) {
               notify(db, {
                 event: "MAINTENANCE_UPDATE",
-                channel: "SMS",
+                channel: "EMAIL",
                 tenant,
                 date: completeAt,
                 relatedRef: { type: "MAINTENANCE_JOB", id: job.id },
