@@ -53,9 +53,15 @@ export const NAV_ITEMS: NavItem[] = [
     href: "/units",
     icon: Building2,
     tone: "teal",
-    roles: [...ADMIN, "MAINTENANCE"],
+    roles: [...ADMIN, "ACCOUNTANT", "MAINTENANCE"],
   },
-  { label: "Tenants", href: "/tenants", icon: Users, tone: "purple", roles: ADMIN },
+  {
+    label: "Tenants",
+    href: "/tenants",
+    icon: Users,
+    tone: "purple",
+    roles: [...ADMIN, "ACCOUNTANT"],
+  },
   {
     label: "Leases",
     href: "/leases",
@@ -118,7 +124,7 @@ export const NAV_ITEMS: NavItem[] = [
     href: "/maintenance",
     icon: Wrench,
     tone: "orange",
-    roles: [...ADMIN, "MAINTENANCE", "TENANT"],
+    roles: [...ADMIN, "ACCOUNTANT", "MAINTENANCE", "TENANT"],
   },
   {
     label: "Expenses",
@@ -132,7 +138,7 @@ export const NAV_ITEMS: NavItem[] = [
     href: "/inventory",
     icon: ClipboardCheck,
     tone: "purple",
-    roles: [...ADMIN, "MAINTENANCE"],
+    roles: [...ADMIN, "ACCOUNTANT", "MAINTENANCE"],
   },
   {
     label: "Settlements",
@@ -159,7 +165,7 @@ export const NAV_ITEMS: NavItem[] = [
     label: "Settings",
     icon: Settings,
     tone: "slate",
-    roles: ADMIN,
+    roles: [...ADMIN, "ACCOUNTANT"],
     children: [
       {
         label: "Users and Roles",
@@ -173,14 +179,14 @@ export const NAV_ITEMS: NavItem[] = [
         href: "/settings/rates",
         icon: BadgeDollarSign,
         tone: "amber",
-        roles: ADMIN,
+        roles: [...ADMIN, "ACCOUNTANT"],
       },
       {
         label: "Property Profile",
         href: "/settings/property",
         icon: Building2,
         tone: "teal",
-        roles: ADMIN,
+        roles: [...ADMIN, "ACCOUNTANT"],
       },
     ],
   },

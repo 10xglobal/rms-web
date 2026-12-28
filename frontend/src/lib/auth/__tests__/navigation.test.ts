@@ -34,10 +34,21 @@ describe("mobile navigation", () => {
     expect(more).toContain("/billing/payments");
   });
 
-  it("lets accountants open leases (read access in the role matrix) but not tenants or units yet", () => {
+  it("lets accountants open the read only pages the role matrix allows (leases, units, tenants, maintenance, inventory, property and rates)", () => {
     expect(canAccessPath("ACCOUNTANT", "/leases")).toBe(true);
     expect(canAccessPath("ACCOUNTANT", "/leases/abc")).toBe(true);
     expect(moreItemsForRole("ACCOUNTANT").map((i) => i.href)).toContain("/leases");
     expect(canAccessPath("MAINTENANCE", "/leases")).toBe(false);
+    for (const href of [
+      "/units",
+      "/tenants",
+      "/maintenance",
+      "/inventory",
+      "/settings/property",
+      "/settings/rates",
+    ]) {
+      expect(canAccessPath("ACCOUNTANT", href)).toBe(true);
+    }
+    expect(canAccessPath("ACCOUNTANT", "/settings/users")).toBe(false);
   });
 });

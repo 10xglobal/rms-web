@@ -4,12 +4,14 @@ import { useEffect, useRef, useState } from "react";
 import { ImagePlus, Loader2 } from "lucide-react";
 import { StickyActionBar } from "@/components/common/fab";
 import { FormField } from "@/components/common/form-field";
+import { InfoList } from "@/components/common/info-list";
 import { PageHeader } from "@/components/common/page-header";
 import { SectionCard } from "@/components/common/section-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { errorMessage, type Property } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 import { toast } from "@/lib/toast";
 import { useProperties, useUpdateProperty } from "@/features/units/hooks/use-units";
 import { useUploadPropertyLogo } from "../hooks/use-settings";
@@ -40,6 +42,9 @@ const BANK_FIELDS = ["bankName", "accountName", "accountNumber", "branch"] as co
 
 /** Name, address, contact details and the logo printed on PDFs. */
 export function PropertyView() {
+  const { user } = useAuth();
+  // PATCH /properties and the logo upload are Super Admin and Manager only, others read.
+  const canEdit = user?.role === "SUPER_ADMIN" || user?.role === "MANAGER";
   const { data, isLoading } = useProperties();
   const property = data?.items[0];
   const update = useUpdateProperty();
@@ -101,6 +106,55 @@ export function PropertyView() {
     } catch (error) {
       toast.error("Logo not updated", errorMessage(error));
     }
+  }
+
+  if (!canEdit) {
+    return (
+      <>
+        <PageHeader
+          title="Property Profile"
+          description="Shown on invoices, receipts and reports. Only a manager can change it."
+        />
+        <div className="grid gap-4 lg:grid-cols-2">
+          <SectionCard title="Details">
+            <InfoList
+              className="md:grid-cols-2"
+              items={[
+                { label: "Property name", value: property.name },
+                { label: "Address", value: property.address },
+                { label: "City", value: property.city },
+                { label: "District", value: property.district },
+                { label: "Contact phone", value: property.contactPhone },
+                { label: "Contact email", value: property.contactEmail },
+              ]}
+            />
+          </SectionCard>
+          <SectionCard title="Bank account for rent">
+            <InfoList
+              className="md:grid-cols-2"
+              items={[
+                { label: "Bank", value: property.bank?.bankName },
+                { label: "Account name", value: property.bank?.accountName },
+                { label: "Account number", value: property.bank?.accountNumber },
+                { label: "Branch", value: property.bank?.branch },
+              ]}
+            />
+          </SectionCard>
+          <SectionCard title="Logo">
+            {property.logo ? (
+              // eslint-disable-next-line @next/next/no-img-element -- signed file URL, not optimisable
+              <img
+                src={property.logo.url}
+                alt={`${property.name} logo`}
+                className="max-h-28 max-w-full object-contain"
+              />
+            ) : (
+              <p className="text-sm text-muted-foreground">No logo has been uploaded.</p>
+            )}
+          </SectionCard>
+        </div>
+      </>
+    );
   }
 
   return (
