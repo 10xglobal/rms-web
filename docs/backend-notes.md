@@ -380,3 +380,14 @@ Running list of API contract changes and backend decisions for Dasun. The contra
   5. Fresh setup: `pnpm install` in `backend` runs `prisma generate` (postinstall), checked on a fresh clone. The setup guide also has a troubleshooting row for it.
   6. QA-07 (D23): `Lease.hasAgreement: boolean`, true once at least one agreement version is uploaded. Returned on every lease response (list, detail, create, renew, terminate). Mocks derive it in `refresh()`. A new lease starts with `false`.
 - Frontend action (Dunith): optional, show a "missing agreement" badge where `hasAgreement` is false (leases list and lease detail). Test fixtures that build a `Lease` need `hasAgreement` (done in `revisions.test.ts`).
+
+### 2026-12-28: backup and restore rehearsal (QA-06)
+
+- Type: test, no code change
+- Where: local Docker stack, `pnpm job:run backup --force` and `pnpm backup:restore`
+- Result:
+  1. Backup with a 32 byte random key, `BACKUP_PG_DUMP="docker exec rms-postgres-1 pg_dump"`: one encrypted file of 393 KB (database dump 456 KB plus 156 stored files) in about 6 s.
+  2. `--verify` passed every checksum. A wrong key is refused with "wrong BACKUP_ENCRYPTION_KEY or a damaged file".
+  3. Unpacked with `--out`, then `pg_restore --clean --if-exists --no-owner` into an empty database: exit 0. All 40 tables have the same row counts as the live database (6,594 rows), payment and rent totals and password hashes match, and the 156 files are byte for byte identical.
+  4. The API started on the restored database: health ok, manager login, leases list and an agreement PDF download all worked.
+- Before go-live: set a real `BACKUP_ENCRYPTION_KEY` and keep a copy of it outside the server (a backup cannot be opened without it), point `BACKUP_DIR` at a disk that is itself copied off site, and repeat this rehearsal once on the production server. On Vercel the backup job does not run, use Neon's point in time restore instead.
