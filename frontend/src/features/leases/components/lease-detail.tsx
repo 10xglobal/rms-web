@@ -22,7 +22,7 @@ import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Id } from "@/lib/api";
-import { useAuth } from "@/lib/auth";
+import { canAccessPath, useAuth } from "@/lib/auth";
 import { recordPaymentHref } from "@/features/billing/lib/links";
 import { useLease, useLeaseBalance } from "../hooks/use-leases";
 import { canUploadAgreement, isMissingAgreement } from "../lib/agreement";
@@ -162,7 +162,11 @@ export function LeaseDetail({ id }: { id: Id }) {
             />
           </div>
           <SectionCard title="Lease terms">
-            <LeaseTerms lease={lease} showTenantLink={!isTenant} />
+            <LeaseTerms
+              lease={lease}
+              showTenantLink={!!user && canAccessPath(user.role, "/tenants")}
+              showUnitLink={!!user && canAccessPath(user.role, "/units")}
+            />
           </SectionCard>
           <AgreementsPanel
             leaseId={lease.id}

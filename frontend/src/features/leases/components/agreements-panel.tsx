@@ -275,7 +275,11 @@ export function AgreementsPanel({
     <EmptyState
       icon={FileText}
       title="No agreement uploaded"
-      description="Upload the signed agreement as a PDF or a photo."
+      description={
+        canUpload
+          ? "Upload the signed agreement as a PDF or a photo."
+          : "No signed agreement has been uploaded yet."
+      }
       className="py-8"
       action={
         canUpload ? (

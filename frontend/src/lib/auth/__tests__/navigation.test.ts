@@ -33,4 +33,11 @@ describe("mobile navigation", () => {
     expect(more).not.toContain("/units");
     expect(more).toContain("/billing/payments");
   });
+
+  it("lets accountants open leases (read access in the role matrix) but not tenants or units yet", () => {
+    expect(canAccessPath("ACCOUNTANT", "/leases")).toBe(true);
+    expect(canAccessPath("ACCOUNTANT", "/leases/abc")).toBe(true);
+    expect(moreItemsForRole("ACCOUNTANT").map((i) => i.href)).toContain("/leases");
+    expect(canAccessPath("MAINTENANCE", "/leases")).toBe(false);
+  });
 });

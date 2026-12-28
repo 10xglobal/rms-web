@@ -14,9 +14,12 @@ function ordinal(day: number): string {
 export function LeaseTerms({
   lease,
   showTenantLink = true,
+  showUnitLink = true,
 }: {
   lease: Lease;
   showTenantLink?: boolean;
+  /** Off for roles that cannot open the unit page, so the unit is plain text. */
+  showUnitLink?: boolean;
 }) {
   return (
     <InfoList
@@ -33,10 +36,12 @@ export function LeaseTerms({
         },
         {
           label: "Unit",
-          value: (
+          value: showUnitLink ? (
             <Link href={`/units/${lease.unitId}`} className="text-info hover:underline">
               {lease.unitNo}
             </Link>
+          ) : (
+            lease.unitNo
           ),
         },
         { label: "Monthly rent", value: <MoneyText cents={lease.monthlyRentCents} /> },

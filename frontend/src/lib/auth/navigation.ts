@@ -61,7 +61,7 @@ export const NAV_ITEMS: NavItem[] = [
     href: "/leases",
     icon: FileSignature,
     tone: "navy",
-    roles: [...ADMIN, "TENANT"],
+    roles: [...ADMIN, "ACCOUNTANT", "TENANT"],
   },
   {
     label: "Billing",
