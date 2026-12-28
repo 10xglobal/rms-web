@@ -1,6 +1,6 @@
 # RMS full integration QA report
 
-Date: 24 Dec 2026. Scope: backend (NestJS, Dasun) integrated with the frontend (Next.js, Dunith), run against the real API with `NEXT_PUBLIC_USE_MOCKS=false`.
+First run: 24 Dec 2026. Retest: 28 Dec 2026 (section 7). Scope: backend (NestJS, Dasun) integrated with the frontend (Next.js, Dunith), run against the real API with `NEXT_PUBLIC_USE_MOCKS=false`.
 
 ## 1. Environment
 
@@ -24,7 +24,7 @@ Docker Desktop hung once during the run and was restarted. The role matrix and b
 | Checks failed | 6 |
 | Not run | 1 (nightly backup job, needs `BACKUP_ENCRYPTION_KEY`) |
 
-There are no Critical or High findings. Money rules, security, files and idempotency all behave as written in the handover. Ten issues are logged below: 2 Medium and 8 Low. Two are test or tooling issues (QA-02, QA-09), one is a frontend test fix already applied (QA-08).
+There are no Critical or High findings. Money rules, security, files and idempotency all behave as written in the handover. The first run logged ten issues (2 Medium, 8 Low), the retest added QA-11 (Low). After the retest 7 are Fixed, 1 Accepted and 3 Open, see the Status column and section 7. Two are test or tooling issues (QA-02, QA-09), one is a frontend test fix already applied (QA-08).
 
 | Area | Pass | Fail | Notes |
 | ---- | ---- | ---- | ----- |
@@ -43,24 +43,28 @@ There are no Critical or High findings. Money rules, security, files and idempot
 
 Severity scale: Critical (data loss, money wrong, security hole), High (feature broken), Medium (wrong behaviour with a workaround), Low (cosmetic, docs, tooling).
 
-| ID | Severity | Area | Steps | Expected | Actual | Owner |
-| -- | -------- | ---- | ----- | -------- | ------ | ----- |
-| QA-01 | Medium | Emails | Record a payment (`POST /payments`), or run `rent-revision`, then open the mail in Mailpit | Handover 4.4 step 8 and 4.2: receipt email and rent revision email carry the PDF | `Receipt RCT-...` and `Rent revision for unit ...` arrive with 0 attachments, yet the receipt body says "Receipt ... is attached". Only the statement and settlement emails attach a PDF (`emailAttachmentFileId` is set only in `reports.service.ts` and `settlements.service.ts`) | Backend |
-| QA-02 | Medium | Tests | Follow docs/local-setup.md, then `pnpm test:e2e` in `backend` | All suites pass | `endpoints.e2e-spec.ts` fails 36 tests with 429. `.env` copied from `.env.example` sets `API_RATE_LIMIT_PER_MINUTE=600`, and `test/setup-env.ts` uses `??=`, so the test default of 100000 never applies. Passes (143 of 143) with `API_RATE_LIMIT_PER_MINUTE=100000` | Backend |
-| QA-03 | Low | Docs and config | Follow handover 12.3 (frontend on port 3100) against the default `.env` | Browser calls to the API work | CORS blocks :3100, because `FRONTEND_ORIGIN` defaults to ports 3000 and 3001. Preflight from `http://localhost:3100` gets no `Access-Control-Allow-Origin` until it is added | Backend |
-| QA-04 | Low | Contract and Swagger | Open `/api/docs-json` | Routes list request and response schemas and the allowed roles, so Swagger can be compared with `types.ts` | Every route has only `200: { description: "" }`, no response schemas, no role or security info. Shapes could only be checked by calling the API | Backend |
-| QA-05 | Low | Auth | Log in, `POST /auth/logout`, then `GET /auth/me` with the old access token | Logout ends the session | Refresh is revoked (401) and the cookie is cleared, but the access token keeps working until it expires (15 min). Expected for stateless JWTs, listed so it is a conscious choice | Backend |
-| QA-06 | Low | Jobs | `pnpm job:run backup` with the default `.env` | A backup is written | Skipped with "BACKUP_ENCRYPTION_KEY is not set". Fine locally, must be set in production. Not exercised | Backend |
-| QA-07 | Low | Contract | `GET /leases/{id}` | D23 recommended default: `Lease.hasAgreement` boolean so the UI can flag a lease with no agreement | Field absent, and `types.ts` has no such field. D23 is a recommendation, not a decided row | Backend |
-| QA-08 | Low | Playwright | Reseed, `pnpm test:e2e --project=mobile` against the real backend | `settlement.spec.ts` passes | Failed: it waits for the URL `/settlements/lse_...` (a mock id prefix), real ids are UUIDs. **Fixed in frontend** (regex now `/\/settlements\/[\w-]+$/`). Both projects pass after the fix | Frontend |
-| QA-09 | Low | Playwright | `pnpm test:e2e --project=mobile` with default workers against the real backend | All pass | `layout-a11y` "core screens" timed out at 60 s in one of two runs. It passes alone (22 to 34 s) and with `--workers=1`. Handover 12.3 should say to use `--workers=1` for real backend runs (login limit is 20 per minute per IP too) | Frontend |
-| QA-10 | Low | Docs | Read docs/local-setup.md section 5 | Role names match the contract | Table says "Technician" for the two MAINTENANCE users. The API role value is correctly `MAINTENANCE`, only the label differs | Backend (docs) |
+| ID | Severity | Area | Steps | Expected | Actual | Owner | Status |
+| -- | -------- | ---- | ----- | -------- | ------ | ----- | ------ |
+| QA-01 | Medium | Emails | Record a payment (`POST /payments`), or run `rent-revision`, then open the mail in Mailpit | Handover 4.4 step 8 and 4.2: receipt email and rent revision email carry the PDF | `Receipt RCT-...` and `Rent revision for unit ...` arrive with 0 attachments, yet the receipt body says "Receipt ... is attached". Only the statement and settlement emails attach a PDF (`emailAttachmentFileId` is set only in `reports.service.ts` and `settlements.service.ts`) | Backend | Fixed |
+| QA-02 | Medium | Tests | Follow docs/local-setup.md, then `pnpm test:e2e` in `backend` | All suites pass | `endpoints.e2e-spec.ts` fails 36 tests with 429. `.env` copied from `.env.example` sets `API_RATE_LIMIT_PER_MINUTE=600`, and `test/setup-env.ts` uses `??=`, so the test default of 100000 never applies. Passes (143 of 143) with `API_RATE_LIMIT_PER_MINUTE=100000` | Backend | Fixed |
+| QA-03 | Low | Docs and config | Follow handover 12.3 (frontend on port 3100) against the default `.env` | Browser calls to the API work | CORS blocks :3100, because `FRONTEND_ORIGIN` defaults to ports 3000 and 3001. Preflight from `http://localhost:3100` gets no `Access-Control-Allow-Origin` until it is added | Backend | Fixed |
+| QA-04 | Low | Contract and Swagger | Open `/api/docs-json` | Routes list request and response schemas and the allowed roles, so Swagger can be compared with `types.ts` | Every route has only `200: { description: "" }`, no response schemas, no role or security info. Shapes could only be checked by calling the API | Backend | Open |
+| QA-05 | Low | Auth | Log in, `POST /auth/logout`, then `GET /auth/me` with the old access token | Logout ends the session | Refresh is revoked (401) and the cookie is cleared, but the access token keeps working until it expires (15 min). Expected for stateless JWTs, listed so it is a conscious choice | Backend | Accepted |
+| QA-06 | Low | Jobs | `pnpm job:run backup` with the default `.env` | A backup is written | Skipped with "BACKUP_ENCRYPTION_KEY is not set". Fine locally, must be set in production. Not exercised | Backend | Fixed |
+| QA-07 | Low | Contract | `GET /leases/{id}` | D23 recommended default: `Lease.hasAgreement` boolean so the UI can flag a lease with no agreement | Field absent, and `types.ts` has no such field. D23 is a recommendation, not a decided row | Backend | Fixed |
+| QA-08 | Low | Playwright | Reseed, `pnpm test:e2e --project=mobile` against the real backend | `settlement.spec.ts` passes | Failed: it waits for the URL `/settlements/lse_...` (a mock id prefix), real ids are UUIDs. **Fixed in frontend** (regex now `/\/settlements\/[\w-]+$/`). Both projects pass after the fix | Frontend | Fixed |
+| QA-09 | Low | Playwright | `pnpm test:e2e --project=mobile` with default workers against the real backend | All pass | `layout-a11y` "core screens" timed out at 60 s in one of two runs. It passes alone (22 to 34 s) and with `--workers=1`. Handover 12.3 should say to use `--workers=1` for real backend runs (login limit is 20 per minute per IP too) | Frontend | Open |
+| QA-10 | Low | Docs | Read docs/local-setup.md section 5 | Role names match the contract | Table says "Technician" for the two MAINTENANCE users. The API role value is correctly `MAINTENANCE`, only the label differs | Backend (docs) | Fixed |
+| QA-11 | Low | Frontend access | Log in as accountant@rms.lk, open `/leases` | Handover 2.5 matrix: Accountant has read access to tenants and leases, and `GET /leases` allows AC | "You do not have access to this page". Leases is not in the accountant's navigation either (`navigation.ts` lists ADMIN and TENANT only). Found during the retest, not fixed here | Frontend | Open |
+
+Status key: Fixed (verified in the retest), Accepted (known and kept as is), Open (still to do). QA-05 is accepted because the access token is deliberately short lived (15 minutes), which is the usual trade off of stateless tokens. QA-08 is fixed on branch `qa/retest` (the test fix from `qa/full-integration` is not on develop yet).
 
 ### Frontend fixes made
 
 | Fix | File |
 | --- | ---- |
 | QA-08: accept real UUID ids in the settlement hub URL assertion | `frontend/e2e/settlement.spec.ts` |
+| QA-07: "Missing agreement" badge and upload shortcut (retest, section 7) | `frontend/src/features/leases/` |
 
 No other frontend bug was found. Frontend typecheck, lint, build and Vitest are clean.
 
@@ -193,3 +197,38 @@ Offline page and install prompt, pull to refresh, camera capture on a real phone
 ## 6. Test data
 
 All QA records (about 15 test leases, tenants and units, one invited user) were created in the local database only, then wiped by `pnpm seed:reset` before the last Playwright runs. The local database was reseeded again at the end.
+
+## 7. Retest after the backend fixes (28 Dec 2026)
+
+Environment: `develop` at `8e92b7e` plus this branch. Docker was started again (the rms containers were stopped), then `pnpm install`, `pnpm db:deploy` and `pnpm seed:reset` in `backend`. `backend/.env` matches `.env.example` except for SMTP into Mailpit and the S3 test server. Result: 17 passed, 0 failed. Three issues remain Open (QA-04, QA-09 and the new QA-11), none above Low.
+
+| Check | Result |
+| ----- | ------ |
+| Prisma client with no manual step | Pass. I deleted the generated client folder, ran `pnpm install`, and `postinstall` ran `prisma generate` and recreated it |
+| `db:deploy` and `seed:reset` on a clean database | Pass. New migration `stored_blob` applied, seed completed, API started on :4000 |
+| QA-01 receipt and rent revision PDFs | Pass. Mailpit shows `receipt-RCT-2026-000276.pdf` (1,783 bytes) and `rent-revision-Q-46846.pdf` (2,150 bytes), both application/pdf. Both open (pdfplumber reads 1 page each, letterhead, tenant and amounts) |
+| QA-02 `pnpm test:e2e` with `API_RATE_LIMIT_PER_MINUTE=600` from `.env.example` | Pass, 16 suites and 290 of 290 tests. A first run failed 27 tests in 3 suites with `beforeAll` hooks over the 5 second limit, while I was booting the API and running the backup at the same time. The rerun on a quiet machine was clean, so this is load flakiness only |
+| QA-03 CORS for :3100 | Pass. `.env.example` lists 3000, 3001 and 3100, a preflight from :3100 is allowed, `evil.example.com` is not. The setup guide mentions 3100 |
+| QA-07 `Lease.hasAgreement` | Pass. Present as a boolean on the list and the detail, also for a tenant. A new lease reads false, true after `POST /leases/{id}/agreements` |
+| QA-10 setup guide | Pass. Rows say "Maintenance (technician)", the guide lists the API role values and a Prisma generate note |
+| QA-06 backup job | Pass. With a 32 character key and `BACKUP_PG_DUMP="docker exec rms-postgres-1 pg_dump"` the job wrote `rms-backup-2026-12-28.tar.gz.enc` (379,395 bytes: database 443,963 bytes, 157 stored files). `pnpm backup:restore <file> --verify` printed OK with the same counts. A wrong key and a damaged copy both fail with "could not be decrypted". No restore was run, the local database was not touched. The archive stays in the gitignored `backend/backups/` |
+| Backend regression | Pass. Unit tests 144 of 144, typecheck and lint clean |
+| Frontend regression | Pass. Lint, typecheck, Vitest 252 of 252 (3 new for the agreement flag helper), production build |
+| Playwright against the real backend, `--workers=1`, reseeded before each project | Pass. Mobile 7 of 7, desktop 7 of 7 |
+| Missing agreement badge, section 8 | Pass at 375, 768 and 1280 px, no sideways scroll |
+
+QA-04 is still open: Swagger lists 126 operations with only the bearer scheme, no response schemas and no roles. QA-09 is still open: the handover and setup guide do not tell people to run Playwright with `--workers=1` against a real backend.
+
+## 8. Missing agreement flag (frontend)
+
+What it does: `Lease.hasAgreement === false` shows an amber "Missing agreement" badge.
+
+| Screen | Behaviour |
+| ------ | --------- |
+| Lease list (cards below `md:`, table above) | New "Agreement" column. Leases with a file show "On file". Leases without show the badge and, for Super Admin and Manager (the roles allowed to upload), an "Upload" button that opens the upload dialog in place. The row does not open when the button or dialog is used |
+| Lease detail | Badge next to the status, plus an amber "Missing agreement" banner above the expiry card with an "Upload agreement" button for Super Admin and Manager. Other roles see "Ask a manager to upload it." The Agreement documents panel shares the same dialog |
+| After upload | The lists refresh, so the badge and banner disappear |
+
+Checks as manager with the real backend: at 375 px the Upload button is 91 by 44 px (44 px target), at 768 px 91 by 44, at 1280 px 91 by 32 (mouse). The page does not scroll sideways at 375, 768 or 1280. Uploading from the list and from the detail banner both worked and cleared the badge. Accountants cannot open the Leases screen at all (QA-11), so the no upload path is covered by a unit test for the role rule.
+
+Files: `features/leases/components/missing-agreement-flag.tsx`, `lib/agreement.ts` with tests, and small changes to `leases-table.tsx`, `lease-detail.tsx` and `agreements-panel.tsx` (the upload dialog is exported and can be controlled by a parent).
