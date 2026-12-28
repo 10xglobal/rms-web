@@ -77,7 +77,6 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
    | `CRON_SECRET` | secret 3 |
    | `PUBLIC_API_URL` | `https://<api project>.vercel.app` (fill in after the first deploy) |
    | `FRONTEND_ORIGIN` | `https://<web project>.vercel.app` (fill in after step 5) |
-   | `REFRESH_COOKIE_SAMESITE` | `none` |
    | `TRUST_PROXY_HOPS` | `1` |
    | `EMAIL_DRIVER` | `log` for now (see step 7) |
    | `API_DOCS_ENABLED` | `true` if you want Swagger at `/api/docs` |
@@ -97,9 +96,14 @@ Vercel sends `CRON_SECRET` with every cron call; anyone else gets 401.
    | Name | Value |
    | ---- | ----- |
    | `NEXT_PUBLIC_USE_MOCKS` | `false` |
-   | `NEXT_PUBLIC_API_URL` | `https://<api project>.vercel.app` |
+   | `API_PROXY_URL` | `https://<api project>.vercel.app` |
+   | `NEXT_PUBLIC_API_URL` | `https://<web project>.vercel.app`, this project's **own** URL (fill in after the first deploy) |
 
-4. **Deploy** and copy the URL.
+4. **Deploy**, copy the URL, set `NEXT_PUBLIC_API_URL` to it and redeploy (it is read at build time).
+
+With `API_PROXY_URL` set, the frontend passes every `/api/v1/*` request on to the API, so the browser
+only ever talks to the frontend's address. The login cookie is then first party and works in every
+browser, Safari and iPhone included.
 
 ## 6. Connect the two
 
@@ -128,9 +132,7 @@ The demo data uses real looking tenant email addresses. Do not turn on real emai
 
 ## Known limits
 
-- **Login on iPhone and Safari.** The app and the API are on two different `vercel.app` sites, so the refresh cookie is a third party cookie. Chrome, Edge and Android accept it with `REFRESH_COOKIE_SAMESITE=none`. Safari blocks it, so Safari users have to log in again after 15 minutes. Two fixes:
-  - Quick, for a demo: set `JWT_ACCESS_TTL_SECONDS=28800` on the API (sessions last 8 hours).
-  - Proper: serve the API under the frontend's own domain with a rewrite in the frontend project (frontend change, Dunith), or put both on one custom domain such as `app.example.lk` and `api.example.lk` and set `REFRESH_COOKIE_SAMESITE=lax`.
+- **Without the proxy** (frontend `NEXT_PUBLIC_API_URL` pointing straight at the API), the login cookie crosses two `vercel.app` sites. That needs `REFRESH_COOKIE_SAMESITE=none` on the API, and Safari still blocks it, so Safari users would be logged out after 15 minutes. Keep the proxy setup from step 5.
 - **Photos over about 4.5 MB** are refused by Vercel. Phone photos are often 3 to 6 MB, so resizing images in the browser before upload is the fix (frontend change, Dunith).
 - **Neon free plan** storage is small (about half a GB). The demo data with its files uses a few MB.
 - **Cron timing** is within the hour, and only the two batches run. A missed day can be replayed with `curl -H "Authorization: Bearer <CRON_SECRET>" "https://<api>/api/v1/cron/nightly?date=YYYY-MM-DD"`.

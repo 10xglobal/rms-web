@@ -357,4 +357,13 @@ Running list of API contract changes and backend decisions for Dasun. The contra
   6. Tested: unit tests for the settings, a new e2e suite booting the app in Vercel mode (database files, signed downloads, health, cron auth, batch order, skips on rerun), and a rehearsal on a scratch database: migrate, seed into `StoredBlob`, run the built API with `VERCEL=1`, then login, dashboard, invoice PDF, agreement download, Excel export, both cron batches and a reset email through Mailpit.
 - Frontend action (Dunith), only needed on Vercel:
   1. Photos over about 4.5 MB are refused by Vercel before they reach the API. Resizing images in the browser before upload fixes it.
-  2. For Safari and iPhone sessions, a rewrite that serves `/api/v1/*` from the frontend's own domain (or one custom domain for both) avoids the third party cookie. Until then the demo can use `JWT_ACCESS_TTL_SECONDS=28800`.
+  2. Done in the follow up below (same origin proxy in `frontend/next.config.ts`).
+
+### 2026-12-28: same origin API proxy for Vercel (frontend config)
+
+- Type: fix, frontend file touched with Dasun's approval
+- Where: `frontend/next.config.ts` (new `rewrites()` only), `docs/deploy-vercel.md`, branch `feature/be-vercel`
+- Change: with the app and the API on two `*.vercel.app` projects the refresh cookie was third party, which Safari and iPhones block, so sessions ended after the 15 minute access token. When `API_PROXY_URL` is set at build time, Next.js now rewrites `/api/v1/:path*` to that API origin, and `NEXT_PUBLIC_API_URL` is set to the app's own origin. The browser only talks to one origin, the cookie is first party with the default `SameSite=Lax`, and CORS is not involved. Signed file URLs still point straight at the API (`PUBLIC_API_URL`), which needs no cookie.
+  1. Unset `API_PROXY_URL` (local dev, mock mode, the existing setup): `rewrites()` returns nothing, so behaviour is unchanged.
+  2. Tested locally: API on 4000, `pnpm dev -p 3002` with the proxy. Every API call went to localhost:3002, the refresh cookie was set on the app's origin with path `/api/v1/auth`, and after replacing the access token with an expired one the app called `/auth/me` (401), `/auth/refresh` (200) and stayed on the dashboard. `tsc` and `eslint` pass on the frontend.
+- Frontend action (Dunith): review the `rewrites()` block in `next.config.ts`. No change to the API layer, types or mocks.
