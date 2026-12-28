@@ -24,7 +24,7 @@ Docker Desktop hung once during the run and was restarted. The role matrix and b
 | Checks failed | 6 |
 | Not run | 1 (nightly backup job, needs `BACKUP_ENCRYPTION_KEY`) |
 
-There are no Critical or High findings. Money rules, security, files and idempotency all behave as written in the handover. The first run logged ten issues (2 Medium, 8 Low), the retest added QA-11 (Low). After the retest 7 are Fixed, 1 Accepted and 3 Open, see the Status column and section 7. Two are test or tooling issues (QA-02, QA-09), one is a frontend test fix already applied (QA-08).
+There are no Critical or High findings. Money rules, security, files and idempotency all behave as written in the handover. The first run logged ten issues (2 Medium, 8 Low), the retest added QA-11 (Low). After the retests 9 are Fixed, 1 Accepted (QA-05), 1 Open (deferred, QA-04) and 1 Open (QA-12), see the Status column and sections 7 to 9. Two are test or tooling issues (QA-02, QA-09), one is a frontend test fix already applied (QA-08).
 
 | Area | Pass | Fail | Notes |
 | ---- | ---- | ---- | ----- |
@@ -48,14 +48,15 @@ Severity scale: Critical (data loss, money wrong, security hole), High (feature 
 | QA-01 | Medium | Emails | Record a payment (`POST /payments`), or run `rent-revision`, then open the mail in Mailpit | Handover 4.4 step 8 and 4.2: receipt email and rent revision email carry the PDF | `Receipt RCT-...` and `Rent revision for unit ...` arrive with 0 attachments, yet the receipt body says "Receipt ... is attached". Only the statement and settlement emails attach a PDF (`emailAttachmentFileId` is set only in `reports.service.ts` and `settlements.service.ts`) | Backend | Fixed |
 | QA-02 | Medium | Tests | Follow docs/local-setup.md, then `pnpm test:e2e` in `backend` | All suites pass | `endpoints.e2e-spec.ts` fails 36 tests with 429. `.env` copied from `.env.example` sets `API_RATE_LIMIT_PER_MINUTE=600`, and `test/setup-env.ts` uses `??=`, so the test default of 100000 never applies. Passes (143 of 143) with `API_RATE_LIMIT_PER_MINUTE=100000` | Backend | Fixed |
 | QA-03 | Low | Docs and config | Follow handover 12.3 (frontend on port 3100) against the default `.env` | Browser calls to the API work | CORS blocks :3100, because `FRONTEND_ORIGIN` defaults to ports 3000 and 3001. Preflight from `http://localhost:3100` gets no `Access-Control-Allow-Origin` until it is added | Backend | Fixed |
-| QA-04 | Low | Contract and Swagger | Open `/api/docs-json` | Routes list request and response schemas and the allowed roles, so Swagger can be compared with `types.ts` | Every route has only `200: { description: "" }`, no response schemas, no role or security info. Shapes could only be checked by calling the API | Backend | Open |
+| QA-04 | Low | Contract and Swagger | Open `/api/docs-json` | Routes list request and response schemas and the allowed roles, so Swagger can be compared with `types.ts` | Every route has only `200: { description: "" }`, no response schemas, no role or security info. Shapes could only be checked by calling the API | Backend | Open (deferred) |
 | QA-05 | Low | Auth | Log in, `POST /auth/logout`, then `GET /auth/me` with the old access token | Logout ends the session | Refresh is revoked (401) and the cookie is cleared, but the access token keeps working until it expires (15 min). Expected for stateless JWTs, listed so it is a conscious choice | Backend | Accepted |
 | QA-06 | Low | Jobs | `pnpm job:run backup` with the default `.env` | A backup is written | Skipped with "BACKUP_ENCRYPTION_KEY is not set". Fine locally, must be set in production. Not exercised | Backend | Fixed |
 | QA-07 | Low | Contract | `GET /leases/{id}` | D23 recommended default: `Lease.hasAgreement` boolean so the UI can flag a lease with no agreement | Field absent, and `types.ts` has no such field. D23 is a recommendation, not a decided row | Backend | Fixed |
 | QA-08 | Low | Playwright | Reseed, `pnpm test:e2e --project=mobile` against the real backend | `settlement.spec.ts` passes | Failed: it waits for the URL `/settlements/lse_...` (a mock id prefix), real ids are UUIDs. **Fixed in frontend** (regex now `/\/settlements\/[\w-]+$/`). Both projects pass after the fix | Frontend | Fixed |
-| QA-09 | Low | Playwright | `pnpm test:e2e --project=mobile` with default workers against the real backend | All pass | `layout-a11y` "core screens" timed out at 60 s in one of two runs. It passes alone (22 to 34 s) and with `--workers=1`. Handover 12.3 should say to use `--workers=1` for real backend runs (login limit is 20 per minute per IP too) | Frontend | Open |
+| QA-09 | Low | Playwright | `pnpm test:e2e --project=mobile` with default workers against the real backend | All pass | `layout-a11y` "core screens" timed out at 60 s in one of two runs. It passes alone (22 to 34 s) and with `--workers=1`. Handover 12.3 should say to use `--workers=1` for real backend runs (login limit is 20 per minute per IP too) | Frontend | Fixed |
 | QA-10 | Low | Docs | Read docs/local-setup.md section 5 | Role names match the contract | Table says "Technician" for the two MAINTENANCE users. The API role value is correctly `MAINTENANCE`, only the label differs | Backend (docs) | Fixed |
-| QA-11 | Low | Frontend access | Log in as accountant@rms.lk, open `/leases` | Handover 2.5 matrix: Accountant has read access to tenants and leases, and `GET /leases` allows AC | "You do not have access to this page". Leases is not in the accountant's navigation either (`navigation.ts` lists ADMIN and TENANT only). Found during the retest, not fixed here | Frontend | Open |
+| QA-11 | Low | Frontend access | Log in as accountant@rms.lk, open `/leases` | Handover 2.5 matrix: Accountant has read access to tenants and leases, and `GET /leases` allows AC | "You do not have access to this page". Leases is not in the accountant's navigation either (`navigation.ts` lists ADMIN and TENANT only). Found during the retest, not fixed here | Frontend | Fixed |
+| QA-12 | Low | Frontend access | Compare `navigation.ts` and the role checks with the role matrix (handover 2.5) for all 5 roles | Accountant: read access to units, tenants, maintenance, inventory and inspections, billing settings and the property profile (contract: `GET` allows AC on all of them) | The accountant menu has none of these pages, and the route guard blocks them. Super Admin, Manager, Maintenance and Tenant match the matrix, apart from the smaller items in section 9 | Frontend | Open |
 
 Status key: Fixed (verified in the retest), Accepted (known and kept as is), Open (still to do). QA-05 is accepted because the access token is deliberately short lived (15 minutes), which is the usual trade off of stateless tokens. QA-08 is fixed on branch `qa/retest` (the test fix from `qa/full-integration` is not on develop yet).
 
@@ -217,7 +218,7 @@ Environment: `develop` at `8e92b7e` plus this branch. Docker was started again (
 | Playwright against the real backend, `--workers=1`, reseeded before each project | Pass. Mobile 7 of 7, desktop 7 of 7 |
 | Missing agreement badge, section 8 | Pass at 375, 768 and 1280 px, no sideways scroll |
 
-QA-04 is still open: Swagger lists 126 operations with only the bearer scheme, no response schemas and no roles. QA-09 is still open: the handover and setup guide do not tell people to run Playwright with `--workers=1` against a real backend.
+QA-04 is deferred (see section 9): Swagger lists 126 operations with only the bearer scheme, no response schemas and no roles. QA-09 is still open: the handover and setup guide do not tell people to run Playwright with `--workers=1` against a real backend.
 
 ## 8. Missing agreement flag (frontend)
 
@@ -232,3 +233,28 @@ What it does: `Lease.hasAgreement === false` shows an amber "Missing agreement" 
 Checks as manager with the real backend: at 375 px the Upload button is 91 by 44 px (44 px target), at 768 px 91 by 44, at 1280 px 91 by 32 (mouse). The page does not scroll sideways at 375, 768 or 1280. Uploading from the list and from the detail banner both worked and cleared the badge. Accountants cannot open the Leases screen at all (QA-11), so the no upload path is covered by a unit test for the role rule.
 
 Files: `features/leases/components/missing-agreement-flag.tsx`, `lib/agreement.ts` with tests, and small changes to `leases-table.tsx`, `lease-detail.tsx` and `agreements-panel.tsx` (the upload dialog is exported and can be controlled by a parent).
+
+## 9. Second retest: accountant access and Playwright notes (28 Dec 2026)
+
+| Item | Status | Detail |
+| ---- | ------ | ------ |
+| QA-11 accountant access to leases | Fixed | `Leases` added to the accountant menu (More sheet on phones, sidebar on desktop) and the route guard. View only: no New lease, Renew, Terminate or agreement upload. "Record payment" stays. Tenant and unit names are plain text for roles that cannot open those pages (the tenant portal had a dead unit link too) |
+| QA-09 `--workers=1` | Fixed | Documented in `frontend/README.md` ("Playwright against the real backend") and `docs/local-setup.md` section 9 |
+| QA-04 Swagger schemas | Open (deferred) | Backend, decision to postpone |
+
+Checked as accountant against the real backend (a test lease without an agreement): at 375 and 1280 px the list shows the "Missing agreement" badge with no Upload button and no New lease control, the detail shows the banner reading "No signed agreement is on file for this lease. Ask a manager to upload it.", one Record payment button, no Renew, Terminate or Upload, no tenant or unit links, no sideways scroll, and no 4xx response from the API. Lint, typecheck, Vitest (253) and Playwright (mobile 7 of 7, desktop 7 of 7, `--workers=1`, reseeded between projects) pass.
+
+### Role matrix against the frontend configuration (not changed, for decision)
+
+Compared `NAV_ITEMS`, `MOBILE_TABS` and the per screen role checks with handover 2.5 and the Roles column of the contract. Mismatches (QA-12):
+
+| Area | Matrix and API | Frontend today |
+| ---- | -------------- | -------------- |
+| Units and property | AC read (`GET /units`, `GET /properties` allow AC) | Units page and Property Profile not available to Accountant |
+| Tenants | AC read (`GET /tenants`) | Tenants page not available to Accountant |
+| Maintenance jobs | AC read (`GET /maintenance-jobs`) | Not in the accountant menu, although the job detail screen already allows AC |
+| Inventory and inspections | AC read | Not available to Accountant |
+| Billing settings | AC read (`GET /settings/billing`) | Rates and Rules limited to Super Admin and Manager |
+| Tenant: own unit and rent revisions | TN own unit, own revisions (`GET /units`, `GET /rent-revisions` allow TN) | Reached only through the lease detail, no separate pages. Fine, listed for completeness |
+
+No mismatch found for Super Admin, Manager, Maintenance or Tenant in write actions: invoices, payments and reversals (SA, AC), waivers (SA), settlements (approve SA and MG, complete SA, MG and AC), expenses (SA and AC write), inventory, inspections and maintenance writes, billing settings (SA write), reminder schedule (SA and MG), users and roles (SA).
