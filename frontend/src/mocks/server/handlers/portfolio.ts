@@ -354,6 +354,7 @@ export const portfolioHandlers = [
       rentIncreaseBps: body.rentIncreaseBps ?? null,
       moveOutDate: null,
       daysToExpiry: 0,
+      hasAgreement: false,
       createdAt: ctx.now,
     };
     ctx.db.leases.push(lease);

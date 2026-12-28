@@ -367,3 +367,16 @@ Running list of API contract changes and backend decisions for Dasun. The contra
   1. Unset `API_PROXY_URL` (local dev, mock mode, the existing setup): `rewrites()` returns nothing, so behaviour is unchanged.
   2. Tested locally: API on 4000, `pnpm dev -p 3002` with the proxy. Every API call went to localhost:3002, the refresh cookie was set on the app's origin with path `/api/v1/auth`, and after replacing the access token with an expired one the app called `/auth/me` (401), `/auth/refresh` (200) and stayed on the dashboard. `tsc` and `eslint` pass on the frontend.
 - Frontend action (Dunith): review the `rewrites()` block in `next.config.ts`. No change to the API layer, types or mocks.
+
+### 2026-12-28: fixes from Dunith's QA report (QA-01, QA-02, QA-03, QA-07, QA-10)
+
+- Type: fix, plus a small contract change, branch `feature/be-vercel`
+- Where: `backend/src/notifications/dispatcher.service.ts`, `backend/src/billing/payments.service.ts`, `backend/src/rent-revision/rent-revisions.service.ts`, `backend/test/setup-env.ts`, `backend/.env.example`, `docs/local-setup.md`, `backend/src/leases/leases.service.ts`, `frontend/src/lib/api/types.ts`, `docs/api-contract.md`, the mocks
+- Change:
+  1. QA-01: receipt and rent revision emails now carry their PDF (`receipt-RCT-....pdf`, `rent-revision-<unit>.pdf`). The PDF is rendered when the email is sent, so nothing extra is stored.
+  2. QA-02: `test/setup-env.ts` always sets `API_RATE_LIMIT_PER_MINUTE=100000`, so `pnpm test:e2e` passes with the default `.env`.
+  3. QA-03: `FRONTEND_ORIGIN` in `.env.example` also lists `http://localhost:3100` (Playwright). An existing `.env` needs the port added by hand.
+  4. QA-10: `docs/local-setup.md` labels the two MAINTENANCE users "Maintenance (technician)" and lists the role values.
+  5. Fresh setup: `pnpm install` in `backend` runs `prisma generate` (postinstall), checked on a fresh clone. The setup guide also has a troubleshooting row for it.
+  6. QA-07 (D23): `Lease.hasAgreement: boolean`, true once at least one agreement version is uploaded. Returned on every lease response (list, detail, create, renew, terminate). Mocks derive it in `refresh()`. A new lease starts with `false`.
+- Frontend action (Dunith): optional, show a "missing agreement" badge where `hasAgreement` is false (leases list and lease detail). Test fixtures that build a `Lease` need `hasAgreement` (done in `revisions.test.ts`).

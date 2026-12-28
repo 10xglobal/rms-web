@@ -35,8 +35,10 @@ const LIVE = new Set(["ACTIVE", "MOVE_OUT", "EXPIRED"]);
  */
 export function refresh(db: Db, today: IsoDate): void {
   for (const inv of db.invoices) syncInvoice(inv, today);
+  const withAgreement = new Set(db.agreements.map((a) => a.leaseId));
   for (const lease of db.leases) {
     lease.daysToExpiry = diffDays(lease.endDate, today);
+    lease.hasAgreement = withAgreement.has(lease.id);
     if (lease.status === "ACTIVE" && lease.daysToExpiry < 0) lease.status = "EXPIRED";
   }
   for (const unit of db.units) {
