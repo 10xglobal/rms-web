@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, type OnModuleInit } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import type { CreatePaymentResponse, Paginated, Payment, PaymentDetail, Receipt } from '../contract/types';
 import { AuditService } from '../common/audit/audit.service';
@@ -46,7 +46,7 @@ const METHOD_LABEL: Record<string, string> = {
 };
 
 @Injectable()
-export class PaymentsService {
+export class PaymentsService implements OnModuleInit {
   constructor(
     private readonly documents: DocumentsService,
     private readonly prisma: PrismaService,
@@ -56,6 +56,14 @@ export class PaymentsService {
     private readonly notifier: Notifier,
     private readonly dispatcher: NotificationDispatcher,
   ) {}
+
+  /** The receipt email carries the same PDF as the receipt download (handover 4.4 step 8). */
+  onModuleInit(): void {
+    this.dispatcher.registerAttachment('RECEIPT_ISSUED', async (receiptId) => {
+      const { bytes, filename } = await this.renderReceipt(await this.receipt(receiptId, null));
+      return { filename, contentType: 'application/pdf', content: bytes };
+    });
+  }
 
   // Payments ---------------------------------------------------------------
 
@@ -208,15 +216,19 @@ export class PaymentsService {
     return toPaginated(rows.map(toReceipt), total, window);
   }
 
-  async receipt(id: string, user: AuthUser): Promise<Receipt> {
+  /** `user` null: an internal caller (the receipt email), no tenant scoping. */
+  async receipt(id: string, user: AuthUser | null): Promise<Receipt> {
     const row = await this.prisma.receipt.findUnique({ where: { id }, include: RECEIPT_INCLUDE });
     if (!row) throw Errors.notFound('Receipt');
-    if (user.role === 'TENANT' && row.payment.lease.tenantId !== user.tenantId) throw Errors.forbidden();
+    if (user?.role === 'TENANT' && row.payment.lease.tenantId !== user.tenantId) throw Errors.forbidden();
     return toReceipt(row);
   }
 
   async receiptPdf(id: string, user: AuthUser): Promise<{ bytes: Buffer; filename: string }> {
-    const receipt = await this.receipt(id, user);
+    return this.renderReceipt(await this.receipt(id, user));
+  }
+
+  private async renderReceipt(receipt: Receipt): Promise<{ bytes: Buffer; filename: string }> {
     const payment = await this.detail(this.prisma, receipt.paymentId);
     const property = await this.prisma.property.findFirst({ orderBy: { createdAt: 'asc' } });
     const lines = [

@@ -14,6 +14,15 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  async rewrites() {
+    // Optional same-origin proxy for hosting the app and the API on different sites (two
+    // *.vercel.app projects, docs/deploy-vercel.md). The browser then calls /api/v1 on this
+    // origin, so the refresh cookie stays first party and Safari keeps it. Set API_PROXY_URL to
+    // the API origin and NEXT_PUBLIC_API_URL to this app's own origin. Unset: no rewrite at all.
+    const target = process.env.API_PROXY_URL?.trim().replace(/\/$/, "");
+    if (!target) return [];
+    return [{ source: "/api/v1/:path*", destination: `${target}/api/v1/:path*` }];
+  },
   turbopack: {
     resolveAlias: {
       // MSW marks "msw/browser" as unavailable under the "node" condition, which the server

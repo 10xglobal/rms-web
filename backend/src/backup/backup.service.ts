@@ -18,7 +18,7 @@ export interface BackupManifest {
   date: IsoDate;
   createdAt: string;
   database: { file: 'database.dump'; bytes: number; sha256: string };
-  storage: { driver: 'local' | 's3'; files: number; bytes: number };
+  storage: { driver: 'local' | 's3' | 'database'; files: number; bytes: number };
 }
 
 export type BackupResult = { file: string; bytes: number; databaseBytes: number; files: number; removed: number } | { skipped: string };

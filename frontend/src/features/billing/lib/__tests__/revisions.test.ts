@@ -20,6 +20,7 @@ function lease(over: Partial<Lease>): Lease {
     rentIncreaseBps: null,
     moveOutDate: null,
     daysToExpiry: 400,
+    hasAgreement: true,
     createdAt: "2025-12-01T00:00:00Z",
     ...over,
   };

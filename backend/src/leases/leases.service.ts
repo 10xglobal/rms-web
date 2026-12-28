@@ -17,6 +17,7 @@ import type { CreateLeaseDto, LeaseFiltersDto, RenewLeaseDto, TerminateLeaseDto,
 export const LEASE_INCLUDE = {
   unit: { select: { unitNo: true } },
   tenant: { select: { fullName: true } },
+  _count: { select: { agreements: true } },
 } satisfies Prisma.LeaseInclude;
 type LeaseRow = Prisma.LeaseGetPayload<{ include: typeof LEASE_INCLUDE }>;
 
@@ -71,6 +72,7 @@ export class LeasesService {
       rentIncreaseBps: row.rentIncreaseBps,
       moveOutDate: isoDateOrNull(row.moveOutDate),
       daysToExpiry: daysToExpiry(row.endDate, today),
+      hasAgreement: row._count.agreements > 0,
       createdAt: isoDateTime(row.createdAt),
     };
   }

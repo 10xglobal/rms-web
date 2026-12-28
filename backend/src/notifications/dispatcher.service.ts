@@ -5,7 +5,7 @@ import {
   type OnApplicationShutdown,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { Notification } from '@prisma/client';
+import type { Notification, NotificationEvent } from '@prisma/client';
 import { ClockService } from '../common/time/clock.service';
 import { FilesService } from '../files/files.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -27,6 +27,9 @@ export interface SendResult {
   /** True when the provider confirms delivery now (the log driver). Otherwise a webhook does it later. */
   delivered: boolean;
 }
+
+/** Builds the PDF an email carries from its related record (`Notification.relatedId`). */
+export type AttachmentRenderer = (relatedId: string) => Promise<MailAttachment>;
 
 /**
  * Delivers QUEUED notifications. Email goes through MailService (with the stored document attached
@@ -95,6 +98,18 @@ export class NotificationDispatcher implements OnApplicationBootstrap, OnApplica
     void this.flush().catch((error: unknown) =>
       this.logger.error(`Dispatch failed: ${String(error)}`),
     );
+  }
+
+  /**
+   * Resolves once no flush is running, including the follow up runs that kicks during a flush
+   * start. On Vercel the function is frozen after the response, so this is handed to `waitUntil`.
+   */
+  async whenIdle(): Promise<void> {
+    while (this.running) {
+      await this.running.catch(() => 0);
+      // Let flush's own `finally` run first: it may start the next round.
+      await new Promise<void>((resolve) => setImmediate(resolve));
+    }
   }
 
   /** Delivers everything queued now. Returns how many rows were processed. */
@@ -187,9 +202,23 @@ export class NotificationDispatcher implements OnApplicationBootstrap, OnApplica
     }
   }
 
+  private readonly renderers = new Map<NotificationEvent, AttachmentRenderer>();
+
+  /**
+   * Emails of `event` get the PDF `render` builds for their related record, at send time, so the
+   * mail has the same document the app downloads (receipts, rent revision notices). Stored
+   * documents (statements, settlement letters) use `attachmentFileId` instead.
+   */
+  registerAttachment(event: NotificationEvent, render: AttachmentRenderer): void {
+    this.renderers.set(event, render);
+  }
+
   private async attachments(row: Notification): Promise<MailAttachment[]> {
-    if (!row.attachmentFileId) return [];
-    const { file, bytes } = await this.files.read(row.attachmentFileId);
-    return [{ filename: file.name, contentType: file.contentType, content: bytes }];
+    if (row.attachmentFileId) {
+      const { file, bytes } = await this.files.read(row.attachmentFileId);
+      return [{ filename: file.name, contentType: file.contentType, content: bytes }];
+    }
+    const render = this.renderers.get(row.event);
+    return render && row.relatedId ? [await render(row.relatedId)] : [];
   }
 }

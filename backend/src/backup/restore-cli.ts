@@ -14,6 +14,7 @@ import { createHash } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
 import { mkdir, readFile, rename, rm, stat } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
+import { PrismaClient } from '@prisma/client';
 import { storageOptions } from '../config/env';
 import { createObjectStore, LocalObjectStore } from '../files/object-store';
 import { readArchive } from './backup-archive';
@@ -90,7 +91,9 @@ async function main(): Promise<void> {
     console.log(`  Files:    rerun with --to-storage to upload "${join(out, 'storage')}" into the configured store`);
     return;
   }
-  const store = createObjectStore(storageOptions(process.env));
+  const options = storageOptions(process.env);
+  const db = options.STORAGE_DRIVER === 'database' ? new PrismaClient() : undefined;
+  const store = createObjectStore(options, db);
   await store.init();
   const unpacked = new LocalObjectStore(join(out, 'storage'));
   let uploaded = 0;
@@ -99,6 +102,7 @@ async function main(): Promise<void> {
     uploaded++;
   }
   console.log(`  Files:    uploaded ${uploaded} files to ${store.driver} storage (${store.location})`);
+  await db?.$disconnect();
 }
 
 main().catch((error: unknown) => {

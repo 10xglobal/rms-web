@@ -374,6 +374,16 @@ model ReminderSchedule {
 // Files
 // ---------------------------------------------------------------------------
 
+/// File bytes for STORAGE_DRIVER=database (serverless hosts such as Vercel have no writable disk).
+/// Keys match File.storageKey, but the two are kept apart so every driver behaves the same.
+model StoredBlob {
+  key         String   @id
+  bytes       Bytes
+  contentType String?
+  size        Int
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+}
+
 model File {
   id           String   @id @default(uuid()) @db.Uuid
   name         String

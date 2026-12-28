@@ -1,11 +1,13 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '../config/env';
+import { PrismaService } from '../prisma/prisma.service';
 import { createObjectStore, type ObjectStore, type StorageOptions, type StoredObject } from './object-store';
 
 /**
  * Where file bytes live (handover 6.1, D12). `STORAGE_DRIVER=local` keeps them under
- * LOCAL_STORAGE_DIR, `s3` keeps them in an S3 compatible bucket (AWS S3 or Cloudflare R2).
+ * LOCAL_STORAGE_DIR, `s3` keeps them in an S3 compatible bucket (AWS S3 or Cloudflare R2),
+ * `database` keeps them in Postgres (Vercel, which has no writable disk).
  * The bucket is checked at startup, so a wrong setting stops the API instead of failing uploads.
  */
 @Injectable()
@@ -13,7 +15,7 @@ export class StorageService implements OnModuleInit {
   private readonly logger = new Logger('Storage');
   private readonly store: ObjectStore;
 
-  constructor(config: ConfigService<Env, true>) {
+  constructor(config: ConfigService<Env, true>, prisma: PrismaService) {
     const get = <K extends keyof StorageOptions>(key: K): StorageOptions[K] => config.get(key, { infer: true });
     this.store = createObjectStore({
       STORAGE_DRIVER: get('STORAGE_DRIVER'),
@@ -24,7 +26,7 @@ export class StorageService implements OnModuleInit {
       S3_ACCESS_KEY_ID: get('S3_ACCESS_KEY_ID'),
       S3_SECRET_ACCESS_KEY: get('S3_SECRET_ACCESS_KEY'),
       S3_FORCE_PATH_STYLE: get('S3_FORCE_PATH_STYLE'),
-    });
+    }, prisma);
   }
 
   get driver(): ObjectStore['driver'] {

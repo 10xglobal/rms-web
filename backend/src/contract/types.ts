@@ -495,6 +495,8 @@ export interface Lease {
   moveOutDate: IsoDate | null;
   /** Whole days until `endDate`, negative when past. */
   daysToExpiry: number;
+  /** True once at least one signed agreement is uploaded. False flags a lease whose upload failed or was skipped. */
+  hasAgreement: boolean;
   createdAt: IsoDateTime;
 }
 

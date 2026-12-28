@@ -119,7 +119,7 @@ The frontend currently runs against an MSW mock of this exact contract (`NEXT_PU
 | GET | /rent-revisions | SA,MG,AC,TN | list params, leaseId, from, to (search: unit, tenant) | none | `Paginated<RentRevision>` |
 | GET | /rent-revisions/{id}/notice/pdf | SA,MG,AC,TN | none | none | PDF notice |
 
-Notes: a lease whose `endDate` has passed while ACTIVE is reported as EXPIRED. `daysToExpiry` is whole days to `endDate`, negative when past.
+Notes: a lease whose `endDate` has passed while ACTIVE is reported as EXPIRED. `daysToExpiry` is whole days to `endDate`, negative when past. `hasAgreement` is true once at least one agreement version is uploaded. Lease creation is two requests (`POST /leases`, then `POST /leases/{id}/agreements`), so false flags a lease whose upload failed or was skipped.
 
 ### 2.6 Billing: invoices, payments, receipts, penalties
 

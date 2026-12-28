@@ -29,7 +29,7 @@ Open a terminal in the project folder:
 ```bash
 cd backend
 cp .env.example .env          # first time only, the defaults work locally
-pnpm install
+pnpm install                  # also generates the Prisma client (postinstall)
 docker compose up -d          # Postgres (5433), Redis (6379), S3 test server (9090), Mailpit (1025 and 8025)
 pnpm db:deploy                # create or update the database tables
 pnpm seed:reset               # load the demo data (wipes the local database first)
@@ -69,10 +69,12 @@ Every password is **`demo1234`**.
 | Manager | `manager@rms.lk` | Sanduni Fernando | Units, tenants, leases, maintenance, settlements |
 | Manager | `harini@rms.lk` | Harini Abeywickrama | Second manager |
 | Accountant | `accountant@rms.lk` | Kasun Jayasuriya | Invoices, payments, penalties, expenses, reports |
-| Technician | `maintenance@rms.lk` | Ruwan Silva | Assigned repair jobs, inspections |
-| Technician | `chaminda@rms.lk` | Chaminda Rathnayake | Second technician |
+| Maintenance (technician) | `maintenance@rms.lk` | Ruwan Silva | Assigned repair jobs, inspections |
+| Maintenance (technician) | `chaminda@rms.lk` | Chaminda Rathnayake | Second technician |
 | Tenant | `tenant@rms.lk` | Dilani Wickramasinghe (unit B-404) | Fully paid tenant |
 | Tenant | `tenant2@rms.lk` | Hasini Karunaratne (unit A-304) | Owes rent, moving out, settlement waiting for her signature |
+
+The role values the API returns are `SUPER_ADMIN`, `MANAGER`, `ACCOUNTANT`, `MAINTENANCE` and `TENANT`.
 
 Tips:
 
@@ -137,7 +139,8 @@ pnpm lint && pnpm typecheck
 | Port 5433, 6379, 9090, 1025 or 8025 already in use | Another program or an old container uses it. Stop it, or run `docker compose down` and `docker compose up -d` again. |
 | Login says "Could not reach the server" | The API is not running (check the backend terminal), or the page has been open a long time: reload with F5. |
 | The app still shows mock data, or logins behave oddly after switching from mock mode | Check `frontend/.env.local`, restart `pnpm dev`, then in the browser open DevTools, Application, Service Workers and click Unregister, then reload. |
-| Browser console shows a CORS error | The app must run on port 3000 or 3001. Other ports need adding to `FRONTEND_ORIGIN` in `backend/.env`. |
+| Browser console shows a CORS error | The app must run on port 3000, 3001 or 3100 (Playwright). Other ports need adding to `FRONTEND_ORIGIN` in `backend/.env`. A `.env` copied before 28 Dec 2026 lacks 3100. |
+| `pnpm seed:reset` or the API says the Prisma client is not generated, or a table is missing from it | Run `pnpm exec prisma generate` in `backend` (`pnpm install` does it too since 28 Dec 2026). |
 | `pnpm build` in `frontend` fails fetching the Google font | Run it as `NEXT_TURBOPACK_EXPERIMENTAL_USE_SYSTEM_TLS_CERTS=1 pnpm build`. Only needed for a production build, not for `pnpm dev`. |
 | `pnpm seed:reset` refuses to run | It never runs with `NODE_ENV=production`. Remove that from `backend/.env`. |
 | Database errors after a pull | Run `pnpm db:deploy` in `backend`, then `pnpm seed:reset` if the data looks wrong. |

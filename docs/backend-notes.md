@@ -343,3 +343,51 @@ Running list of API contract changes and backend decisions for Dasun. The contra
   4. Running the suite on this laptop needs `--workers=1`: with 7 parallel browsers every page load timed out.
   5. On this machine `pnpm build` in frontend fails to download the Inter font from Google with Turbopack (its TLS certificate check). `NEXT_TURBOPACK_EXPERIMENTAL_USE_SYSTEM_TLS_CERTS=1 pnpm build` works. No code change.
   6. The demo seed gives tenants realistic addresses (for example `@gmail.com`). Locally all mail goes to Mailpit, but never run the demo seed with a real email or SMS provider configured.
+
+### 2026-12-28: Vercel mode (API as a Vercel Function, Neon database)
+
+- Type: feature
+- Where: `backend/src/config/env.ts`, `backend/src/jobs/cron.controller.ts`, `backend/src/files/object-store.ts`, `backend/vercel.json`, `docs/deploy-vercel.md`, branch `feature/be-vercel`
+- Change: the team chose free hosting on Vercel plus Neon for the demo and in-house use. The server setup is unchanged; Vercel mode switches on by itself when `VERCEL=1` (Vercel sets it).
+  1. No Redis or BullMQ on Vercel. Vercel Cron calls `GET /api/v1/cron/nightly` (19:00 UTC, 00:30 to 01:29 Colombo) and `/cron/morning` (03:00 UTC, 08:30 to 09:29 Colombo) with `Authorization: Bearer <CRON_SECRET>`. The free plan allows each cron once a day inside its hour, so the dependent jobs run in their server order inside one request. Monthly jobs join the nightly batch on the 1st. `?date=YYYY-MM-DD` replays a day. The backup job is not run there (no `pg_dump`); Neon keeps its own history.
+  2. Messages: services already kick the dispatcher after their commit. On Vercel the response is followed by `waitUntil(dispatcher.whenIdle())`, so receipts and invites are sent before the function freezes. Each cron batch also flushes, which covers the retries the server does every minute.
+  3. New `STORAGE_DRIVER=database` keeps file bytes in a new table `StoredBlob` (migration `20261228100000_stored_blob`), because Vercel has no writable disk. The seed, backups and restore work with it too. The demo seed's 156 files are about 130 kB.
+  4. New `REFRESH_COOKIE_SAMESITE` (`lax` default, `none` for an app on another site such as two `*.vercel.app` projects). Safari still blocks that cookie, see the limits in `docs/deploy-vercel.md`.
+  5. `REDIS_URL=off` turns Redis off on a server too; health then reports `redis: "off"`.
+  6. Tested: unit tests for the settings, a new e2e suite booting the app in Vercel mode (database files, signed downloads, health, cron auth, batch order, skips on rerun), and a rehearsal on a scratch database: migrate, seed into `StoredBlob`, run the built API with `VERCEL=1`, then login, dashboard, invoice PDF, agreement download, Excel export, both cron batches and a reset email through Mailpit.
+- Frontend action (Dunith), only needed on Vercel:
+  1. Photos over about 4.5 MB are refused by Vercel before they reach the API. Resizing images in the browser before upload fixes it.
+  2. Done in the follow up below (same origin proxy in `frontend/next.config.ts`).
+
+### 2026-12-28: same origin API proxy for Vercel (frontend config)
+
+- Type: fix, frontend file touched with Dasun's approval
+- Where: `frontend/next.config.ts` (new `rewrites()` only), `docs/deploy-vercel.md`, branch `feature/be-vercel`
+- Change: with the app and the API on two `*.vercel.app` projects the refresh cookie was third party, which Safari and iPhones block, so sessions ended after the 15 minute access token. When `API_PROXY_URL` is set at build time, Next.js now rewrites `/api/v1/:path*` to that API origin, and `NEXT_PUBLIC_API_URL` is set to the app's own origin. The browser only talks to one origin, the cookie is first party with the default `SameSite=Lax`, and CORS is not involved. Signed file URLs still point straight at the API (`PUBLIC_API_URL`), which needs no cookie.
+  1. Unset `API_PROXY_URL` (local dev, mock mode, the existing setup): `rewrites()` returns nothing, so behaviour is unchanged.
+  2. Tested locally: API on 4000, `pnpm dev -p 3002` with the proxy. Every API call went to localhost:3002, the refresh cookie was set on the app's origin with path `/api/v1/auth`, and after replacing the access token with an expired one the app called `/auth/me` (401), `/auth/refresh` (200) and stayed on the dashboard. `tsc` and `eslint` pass on the frontend.
+- Frontend action (Dunith): review the `rewrites()` block in `next.config.ts`. No change to the API layer, types or mocks.
+
+### 2026-12-28: fixes from Dunith's QA report (QA-01, QA-02, QA-03, QA-07, QA-10)
+
+- Type: fix, plus a small contract change, branch `feature/be-vercel`
+- Where: `backend/src/notifications/dispatcher.service.ts`, `backend/src/billing/payments.service.ts`, `backend/src/rent-revision/rent-revisions.service.ts`, `backend/test/setup-env.ts`, `backend/.env.example`, `docs/local-setup.md`, `backend/src/leases/leases.service.ts`, `frontend/src/lib/api/types.ts`, `docs/api-contract.md`, the mocks
+- Change:
+  1. QA-01: receipt and rent revision emails now carry their PDF (`receipt-RCT-....pdf`, `rent-revision-<unit>.pdf`). The PDF is rendered when the email is sent, so nothing extra is stored.
+  2. QA-02: `test/setup-env.ts` always sets `API_RATE_LIMIT_PER_MINUTE=100000`, so `pnpm test:e2e` passes with the default `.env`.
+  3. QA-03: `FRONTEND_ORIGIN` in `.env.example` also lists `http://localhost:3100` (Playwright). An existing `.env` needs the port added by hand.
+  4. QA-10: `docs/local-setup.md` labels the two MAINTENANCE users "Maintenance (technician)" and lists the role values.
+  5. Fresh setup: `pnpm install` in `backend` runs `prisma generate` (postinstall), checked on a fresh clone. The setup guide also has a troubleshooting row for it.
+  6. QA-07 (D23): `Lease.hasAgreement: boolean`, true once at least one agreement version is uploaded. Returned on every lease response (list, detail, create, renew, terminate). Mocks derive it in `refresh()`. A new lease starts with `false`.
+- Frontend action (Dunith): optional, show a "missing agreement" badge where `hasAgreement` is false (leases list and lease detail). Test fixtures that build a `Lease` need `hasAgreement` (done in `revisions.test.ts`).
+
+### 2026-12-28: backup and restore rehearsal (QA-06)
+
+- Type: test, no code change
+- Where: local Docker stack, `pnpm job:run backup --force` and `pnpm backup:restore`
+- Result:
+  1. Backup with a 32 byte random key, `BACKUP_PG_DUMP="docker exec rms-postgres-1 pg_dump"`: one encrypted file of 393 KB (database dump 456 KB plus 156 stored files) in about 6 s.
+  2. `--verify` passed every checksum. A wrong key is refused with "wrong BACKUP_ENCRYPTION_KEY or a damaged file".
+  3. Unpacked with `--out`, then `pg_restore --clean --if-exists --no-owner` into an empty database: exit 0. All 40 tables have the same row counts as the live database (6,594 rows), payment and rent totals and password hashes match, and the 156 files are byte for byte identical.
+  4. The API started on the restored database: health ok, manager login, leases list and an agreement PDF download all worked.
+- Before go-live: set a real `BACKUP_ENCRYPTION_KEY` and keep a copy of it outside the server (a backup cannot be opened without it), point `BACKUP_DIR` at a disk that is itself copied off site, and repeat this rehearsal once on the production server. On Vercel the backup job does not run, use Neon's point in time restore instead.

@@ -67,6 +67,10 @@ With `JOBS_ENABLED=true` (the default outside tests) the API registers BullMQ jo
 - **Rate limits.** Login, forgot, reset and set password allow `AUTH_RATE_LIMIT_PER_MINUTE` attempts per route and IP. Every other route allows `API_RATE_LIMIT_PER_MINUTE` (600) requests per IP per minute. Both answer 429 `TOO_MANY_ATTEMPTS`. `/health` is not limited.
 - **API docs.** Swagger at `/api/docs` is on by default outside production. Set `API_DOCS_ENABLED=true` to expose it in production.
 
+## Deploy on Vercel
+
+For a demo or in-house use the API also runs as a Vercel Function with a Neon database: `VERCEL=1` (set by Vercel) turns off BullMQ and Redis, the jobs run from Vercel Cron (`vercel.json`, `GET /api/v1/cron/nightly` and `/cron/morning` with `CRON_SECRET`), queued messages are sent before the function freezes, and `STORAGE_DRIVER=database` keeps files in Postgres. Step by step: [docs/deploy-vercel.md](../docs/deploy-vercel.md).
+
 ## Run the frontend against this API
 
 In `frontend/.env.local`:

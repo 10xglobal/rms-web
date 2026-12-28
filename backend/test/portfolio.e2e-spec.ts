@@ -246,6 +246,9 @@ describe('portfolio: property, units, tenants, leases (e2e)', () => {
     });
 
     it('keeps agreement versions, newest first, and serves the file', async () => {
+      // QA-07: a lease without an agreement is flagged until one is uploaded.
+      const hasAgreement = async () => (await http.get(`/api/v1/leases/${leaseId}`).set(as('MANAGER')).expect(200)).body.hasAgreement as boolean;
+      expect(await hasAgreement()).toBe(false);
       await http.post(`/api/v1/leases/${leaseId}/agreements`).set(as('MANAGER')).expect(422);
       const wrong = await http
         .post(`/api/v1/leases/${leaseId}/agreements`)
@@ -266,6 +269,9 @@ describe('portfolio: property, units, tenants, leases (e2e)', () => {
 
       const list = await http.get(`/api/v1/leases/${leaseId}/agreements`).set(as('ACCOUNTANT')).expect(200);
       expect((list.body as { version: number }[]).map((a) => a.version)).toEqual([2, 1]);
+      expect(await hasAgreement()).toBe(true);
+      const leases = await http.get('/api/v1/leases').query({ pageSize: 100 }).set(as('MANAGER')).expect(200);
+      expect((leases.body.items as { id: string; hasAgreement: boolean }[]).find((l) => l.id === leaseId)?.hasAgreement).toBe(true);
 
       const download = await http
         .get(`/api/v1/leases/${leaseId}/agreements/${v1.body.id as string}/download`)
