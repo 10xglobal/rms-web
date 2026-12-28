@@ -10,7 +10,7 @@ test("manager completes a move-out settlement", async ({ page }) => {
   // The first click can land before the page has hydrated, so retry until the hub opens.
   await expect(async () => {
     await row.click();
-    await expect(page).toHaveURL(/\/settlements\/lse_/, { timeout: 2_000 });
+    await expect(page).toHaveURL(/\/settlements\/[\w-]+$/, { timeout: 2_000 });
   }).toPass();
   await expect(page.getByRole("heading", { name: /Move-out, unit A-304/ })).toBeVisible();
 

@@ -131,6 +131,17 @@ pnpm test:e2e                 # API tests against the rms_test database
 pnpm lint && pnpm typecheck
 ```
 
+Playwright smoke tests against the real backend (optional). Build and serve the frontend on port 3100 with `NEXT_PUBLIC_USE_MOCKS=false`, then run each project on its own, with `--workers=1` and a fresh `pnpm seed:reset` before each (the tests record a payment and complete a settlement, and parallel workers can hit the login rate limit and time out):
+
+```bash
+cd backend && pnpm seed:reset
+cd frontend && npx playwright test --project=mobile --workers=1
+cd backend && pnpm seed:reset
+cd frontend && npx playwright test --project=desktop --workers=1
+```
+
+The full steps are in the "Playwright against the real backend" part of [frontend/README.md](../frontend/README.md).
+
 ## 10. If something goes wrong
 
 | Problem | Fix |

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { StickyActionBar } from "@/components/common/fab";
 import { FormField } from "@/components/common/form-field";
+import { InfoList } from "@/components/common/info-list";
 import { PageHeader } from "@/components/common/page-header";
 import { SectionCard } from "@/components/common/section-card";
 import { Button } from "@/components/ui/button";
@@ -109,103 +110,128 @@ export function RatesView() {
             : "Rent increases, late penalties and billing. Only a super admin can change these."
         }
       />
-      <div className="grid gap-4 lg:grid-cols-2">
-        <SectionCard title="Rent and billing">
-          <div className="space-y-4">
-            <FormField
-              label="Annual rent increase (%)"
-              htmlFor="rate-increase"
-              error={errors.rentIncrease}
-            >
-              <Input
-                id="rate-increase"
-                inputMode="decimal"
-                value={draft.rentIncrease}
-                disabled={!canEdit}
-                onChange={(e) => set("rentIncrease", e.target.value)}
-              />
-            </FormField>
-            <FormField
-              label="Billing day of the month"
-              htmlFor="rate-billing"
-              error={errors.billingDay}
-              hint="Invoices for the next period are created on this day."
-            >
-              <Input
-                id="rate-billing"
-                inputMode="numeric"
-                value={draft.billingDay}
-                disabled={!canEdit}
-                onChange={(e) => set("billingDay", e.target.value)}
-              />
-            </FormField>
-          </div>
-        </SectionCard>
-        <SectionCard title="Late penalties">
-          <div className="space-y-4">
-            <FormField
-              label="Penalty per day (%)"
-              htmlFor="rate-penalty"
-              error={errors.penaltyRate}
-            >
-              <Input
-                id="rate-penalty"
-                inputMode="decimal"
-                value={draft.penaltyRate}
-                disabled={!canEdit}
-                onChange={(e) => set("penaltyRate", e.target.value)}
-              />
-            </FormField>
-            <FormField
-              label="Grace days"
-              htmlFor="rate-grace"
-              error={errors.graceDays}
-              hint="Free days after the due date. With 5, day 5 is free and the first penalty is on day 6."
-            >
-              <Input
-                id="rate-grace"
-                inputMode="numeric"
-                value={draft.graceDays}
-                disabled={!canEdit}
-                onChange={(e) => set("graceDays", e.target.value)}
-              />
-            </FormField>
-            <label className="flex min-h-11 items-center justify-between gap-3 rounded-xl border px-4">
-              <span className="text-sm font-medium">No penalty cap</span>
-              <Switch
-                checked={draft.noCap}
-                disabled={!canEdit}
-                onCheckedChange={(v) => set("noCap", v)}
-                aria-label="No penalty cap"
-              />
-            </label>
-            {!draft.noCap && (
+      {!canEdit && (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <SectionCard title="Rent and billing">
+            <InfoList
+              className="md:grid-cols-2"
+              items={[
+                { label: "Annual rent increase", value: `${draft.rentIncrease}%` },
+                { label: "Billing day of the month", value: draft.billingDay },
+              ]}
+            />
+          </SectionCard>
+          <SectionCard title="Late penalties">
+            <InfoList
+              className="md:grid-cols-2"
+              items={[
+                { label: "Penalty per day", value: `${draft.penaltyRate}%` },
+                { label: "Grace days", value: draft.graceDays },
+                {
+                  label: "Penalty cap",
+                  value: draft.noCap ? "No cap" : `${draft.capPct}% of the invoice`,
+                },
+              ]}
+            />
+          </SectionCard>
+          <SectionCard title="Penalty preview" className="lg:col-span-2">
+            {value ? <PenaltyExample rules={value} /> : null}
+          </SectionCard>
+        </div>
+      )}
+      {canEdit && (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <SectionCard title="Rent and billing">
+            <div className="space-y-4">
               <FormField
-                label="Penalty cap (% of the invoice)"
-                htmlFor="rate-cap"
-                error={errors.capPct}
+                label="Annual rent increase (%)"
+                htmlFor="rate-increase"
+                error={errors.rentIncrease}
               >
                 <Input
-                  id="rate-cap"
-                  inputMode="numeric"
-                  value={draft.capPct}
-                  disabled={!canEdit}
-                  onChange={(e) => set("capPct", e.target.value)}
+                  id="rate-increase"
+                  inputMode="decimal"
+                  value={draft.rentIncrease}
+                  onChange={(e) => set("rentIncrease", e.target.value)}
                 />
               </FormField>
+              <FormField
+                label="Billing day of the month"
+                htmlFor="rate-billing"
+                error={errors.billingDay}
+                hint="Invoices for the next period are created on this day."
+              >
+                <Input
+                  id="rate-billing"
+                  inputMode="numeric"
+                  value={draft.billingDay}
+                  onChange={(e) => set("billingDay", e.target.value)}
+                />
+              </FormField>
+            </div>
+          </SectionCard>
+          <SectionCard title="Late penalties">
+            <div className="space-y-4">
+              <FormField
+                label="Penalty per day (%)"
+                htmlFor="rate-penalty"
+                error={errors.penaltyRate}
+              >
+                <Input
+                  id="rate-penalty"
+                  inputMode="decimal"
+                  value={draft.penaltyRate}
+                  onChange={(e) => set("penaltyRate", e.target.value)}
+                />
+              </FormField>
+              <FormField
+                label="Grace days"
+                htmlFor="rate-grace"
+                error={errors.graceDays}
+                hint="Free days after the due date. With 5, day 5 is free and the first penalty is on day 6."
+              >
+                <Input
+                  id="rate-grace"
+                  inputMode="numeric"
+                  value={draft.graceDays}
+                  onChange={(e) => set("graceDays", e.target.value)}
+                />
+              </FormField>
+              <label className="flex min-h-11 items-center justify-between gap-3 rounded-xl border px-4">
+                <span className="text-sm font-medium">No penalty cap</span>
+                <Switch
+                  checked={draft.noCap}
+                  onCheckedChange={(v) => set("noCap", v)}
+                  aria-label="No penalty cap"
+                />
+              </label>
+              {!draft.noCap && (
+                <FormField
+                  label="Penalty cap (% of the invoice)"
+                  htmlFor="rate-cap"
+                  error={errors.capPct}
+                >
+                  <Input
+                    id="rate-cap"
+                    inputMode="numeric"
+                    value={draft.capPct}
+                    onChange={(e) => set("capPct", e.target.value)}
+                  />
+                </FormField>
+              )}
+            </div>
+          </SectionCard>
+          <SectionCard title="Penalty preview" className="lg:col-span-2">
+            {value ? (
+              <PenaltyExample rules={value} />
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                Fix the highlighted fields to see the preview.
+              </p>
             )}
-          </div>
-        </SectionCard>
-        <SectionCard title="Penalty preview" className="lg:col-span-2">
-          {value ? (
-            <PenaltyExample rules={value} />
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              Fix the highlighted fields to see the preview.
-            </p>
-          )}
-        </SectionCard>
-      </div>
+          </SectionCard>
+        </div>
+      )}
       {canEdit && (
         <StickyActionBar className="mt-4">
           <Button

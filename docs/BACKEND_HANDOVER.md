@@ -1677,12 +1677,14 @@ cd frontend
 NEXT_PUBLIC_USE_MOCKS=false NEXT_PUBLIC_API_URL=http://localhost:4000 pnpm build
 pnpm start -p 3100
 
-# terminal 3: run the smoke tests (it finds the server on 3100 and reuses it)
+# terminal 3: run the smoke tests one project at a time (it finds the server on 3100 and reuses it)
 cd frontend && npx playwright install chromium   # first time only
-pnpm test:e2e
+npx playwright test --project=mobile --workers=1
+# reseed (cd backend && pnpm seed:reset), then:
+npx playwright test --project=desktop --workers=1
 ```
 
-   PowerShell: `$env:NEXT_PUBLIC_USE_MOCKS="false"; $env:NEXT_PUBLIC_API_URL="http://localhost:4000"; pnpm build; pnpm start -p 3100`. Reseed before each run: the tests record a payment and complete a settlement. The config has two projects (phone and desktop) and runs every test in both. In mock mode each browser starts from a fresh in-memory seed, but against a real database the second project meets data the first one changed (A-304 is already settled), so run the projects one at a time with a reseed in between: `pnpm test:e2e --project=mobile`, reseed, `pnpm test:e2e --project=desktop`. Specs: `smoke.spec.ts` (admin dashboard, tenant home, record payment), `settlement.spec.ts` (A-304 move-out settlement), `layout-a11y.spec.ts` (accessibility, mostly independent of data).
+   PowerShell: `$env:NEXT_PUBLIC_USE_MOCKS="false"; $env:NEXT_PUBLIC_API_URL="http://localhost:4000"; pnpm build; pnpm start -p 3100`. Reseed before each run: the tests record a payment and complete a settlement. The config has two projects (phone and desktop) and runs every test in both. In mock mode each browser starts from a fresh in-memory seed, but against a real database the second project meets data the first one changed (A-304 is already settled), so run the projects one at a time with a reseed in between, as above. Always pass `--workers=1`: the specs share one database, so parallel workers collide (QA-09). Specs: `smoke.spec.ts` (admin dashboard, tenant home, record payment), `settlement.spec.ts` (A-304 move-out settlement), `layout-a11y.spec.ts` (accessibility, mostly independent of data).
 7. **Other frontend checks to keep green:** `pnpm typecheck`, `pnpm lint` (includes the em dash check), `pnpm test` (mock tests).
 8. **Compare with the mock.** For any rule you doubt, run the same scenario in mock mode and compare the JSON.
 

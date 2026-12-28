@@ -55,6 +55,19 @@ Mock data lives in memory and resets on every full page load.
 
 First run of the end to end tests needs a browser: `npx playwright install chromium`.
 
+### Playwright against the real backend
+
+The default run uses the mock API. To run the smoke tests against the real backend (see docs/local-setup.md), start the API, build the app with `NEXT_PUBLIC_USE_MOCKS=false NEXT_PUBLIC_API_URL=http://localhost:4000 pnpm build`, serve it with `pnpm start -p 3100`, then run one project at a time with a single worker and a fresh seed before each:
+
+```bash
+cd backend && pnpm seed:reset
+cd frontend && npx playwright test --project=mobile --workers=1
+cd backend && pnpm seed:reset
+cd frontend && npx playwright test --project=desktop --workers=1
+```
+
+Always pass `--workers=1`. The tests change data (a payment, a settlement) and log in many times, and the API allows 20 logins per minute per IP. With parallel workers the accessibility test can time out against the real backend. Port 3100 must be in `FRONTEND_ORIGIN` in `backend/.env` (it is in `.env.example`).
+
 ## Folder structure
 
 ```
