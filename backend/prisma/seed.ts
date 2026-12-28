@@ -16,7 +16,9 @@ import { seedHistory } from './seed/history';
 import { seedExpenses } from './seed/operations';
 import { seedPortfolio } from './seed/portfolio';
 
-const prisma = new PrismaClient();
+// Seeding a hosted database from a PC (for example Neon in Singapore) adds a round trip to every
+// query, so a transaction can outlast Prisma's 5 second default. Locally this changes nothing.
+const prisma = new PrismaClient({ transactionOptions: { maxWait: 30_000, timeout: 300_000 } });
 // Seed files go through the same store as the API (local folder, S3 bucket or the database, from .env).
 const store = createObjectStore(storageOptions(process.env), prisma);
 
