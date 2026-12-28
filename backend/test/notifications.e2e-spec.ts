@@ -2,7 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Notification as NotificationRow, Role } from '@prisma/client';
 import request from 'supertest';
 import type TestAgent from 'supertest/lib/agent';
-import { TEMPLATES } from '../prisma/seed/catalog';
+import { TEMPLATES, TEXT_TEMPLATES } from '../prisma/seed/catalog';
 import { PasswordService } from '../src/auth/password.service';
 import { ClockService } from '../src/common/time/clock.service';
 import type { Notification, NotificationTemplate, Paginated } from '../src/contract/types';
@@ -86,7 +86,8 @@ describe('notifications (e2e)', () => {
     await resetTestData(prisma);
     await prisma.billingSettings.create({ data: { id: 1 } });
     await prisma.reminderSchedule.create({ data: { id: 1, overdueEveryDays: 7 } });
-    await prisma.notificationTemplate.createMany({ data: TEMPLATES.map((t) => ({ ...t, active: true })) });
+    // The SMS and WhatsApp templates are not seeded, but this suite adds them to cover every channel.
+    await prisma.notificationTemplate.createMany({ data: [...TEMPLATES, ...TEXT_TEMPLATES].map((t) => ({ ...t, active: true })) });
     await prisma.property.create({
       data: { name: 'Lakeview Residencies', address: '48/2 Kotte Road', city: 'Rajagiriya', district: 'Colombo', contactPhone: '+94 11 288 0044', contactEmail: 'office@example.lk' },
     });
@@ -114,7 +115,7 @@ describe('notifications (e2e)', () => {
     it('lists the seeded templates with their variables, for SA, MG and AC only', async () => {
       const res = await http.get('/api/v1/notification-templates').set(as('ACCOUNTANT')).expect(200);
       const templates = res.body as NotificationTemplate[];
-      expect(templates).toHaveLength(TEMPLATES.length);
+      expect(templates).toHaveLength(TEMPLATES.length + TEXT_TEMPLATES.length);
       const overdue = templates.find((t) => t.event === 'OVERDUE_NOTICE' && t.channel === 'EMAIL')!;
       expect(overdue.variables).toEqual(['unit_no', 'tenant_name', 'invoice_no', 'amount', 'due_date']);
       await http.get('/api/v1/notification-templates').set(as('TENANT')).expect(403);
@@ -226,9 +227,9 @@ describe('notifications (e2e)', () => {
       expect(await prisma.notification.count({ where: { event: 'PAYMENT_REMINDER' } })).toBe(0);
 
       await remindersOn('2026-12-02');
-      // Tenant A: SMS, WhatsApp and in app. Tenant B switched SMS off: WhatsApp and in app only.
+      // Tenant A: every channel. Tenant B switched email and SMS off: WhatsApp and in app only.
       const reminders = await rows({ event: 'PAYMENT_REMINDER' });
-      expect(reminders.filter((n) => n.tenantId === tenantA).map((n) => n.channel)).toEqual(['SMS', 'WHATSAPP', 'IN_APP']);
+      expect(reminders.filter((n) => n.tenantId === tenantA).map((n) => n.channel)).toEqual(['EMAIL', 'SMS', 'WHATSAPP', 'IN_APP']);
       expect(reminders.filter((n) => n.tenantId === tenantB).map((n) => n.channel)).toEqual(['WHATSAPP', 'IN_APP']);
       const sms = reminders.find((n) => n.tenantId === tenantA && n.channel === 'SMS')!;
       // The amount is the balance left after the Rs. 40,000 payment.
@@ -239,7 +240,7 @@ describe('notifications (e2e)', () => {
       expect(await remindersOn('2026-12-02')).toBe(0);
 
       await remindersOn('2026-12-05');
-      expect((await rows({ event: 'PAYMENT_DUE_TODAY' })).map((n) => n.channel).sort()).toEqual(['IN_APP', 'IN_APP', 'SMS']);
+      expect((await rows({ event: 'PAYMENT_DUE_TODAY' })).map((n) => n.channel).sort()).toEqual(['EMAIL', 'IN_APP', 'IN_APP', 'SMS']);
 
       for (const day of ['2026-12-06', '2026-12-07', '2026-12-12', '2026-12-13']) await remindersOn(day);
       const overdue = await rows({ event: 'OVERDUE_NOTICE', tenantId: tenantA });

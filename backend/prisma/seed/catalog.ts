@@ -80,33 +80,29 @@ export const EXPENSE_CATEGORIES: { name: string; recurringDefault: boolean }[] =
   { name: 'Other', recurringDefault: false },
 ];
 
-export const TEMPLATES: {
+type TemplateSeed = {
   event: NotificationEvent;
   channel: NotificationChannel;
   name: string;
   subject: string;
   body: string;
-}[] = [
+};
+
+/** Seeded templates: email and in app only. SMS and WhatsApp are not used for now. */
+export const TEMPLATES: TemplateSeed[] = [
   {
     event: 'PAYMENT_REMINDER',
-    channel: 'SMS',
-    name: 'Rent due reminder (SMS)',
-    subject: 'Rent reminder',
-    body: 'Dear {{tenant_name}}, rent of {{amount}} for unit {{unit_no}} is due on {{due_date}}. Thank you. Lakeview Residencies',
-  },
-  {
-    event: 'PAYMENT_REMINDER',
-    channel: 'WHATSAPP',
-    name: 'Rent due reminder (WhatsApp)',
-    subject: 'Rent reminder',
-    body: 'Hello {{tenant_name}}, a friendly reminder that invoice {{invoice_no}} for {{amount}} is due on {{due_date}}.',
+    channel: 'EMAIL',
+    name: 'Rent due reminder (Email)',
+    subject: 'Rent reminder: unit {{unit_no}}',
+    body: 'Dear {{tenant_name}}, a friendly reminder that invoice {{invoice_no}} of {{amount}} for unit {{unit_no}} is due on {{due_date}}. Thank you.',
   },
   {
     event: 'PAYMENT_DUE_TODAY',
-    channel: 'SMS',
-    name: 'Rent due today (SMS)',
-    subject: 'Rent due today',
-    body: 'Dear {{tenant_name}}, rent of {{amount}} for unit {{unit_no}} is due today. Lakeview Residencies',
+    channel: 'EMAIL',
+    name: 'Rent due today (Email)',
+    subject: 'Rent due today: unit {{unit_no}}',
+    body: 'Dear {{tenant_name}}, invoice {{invoice_no}} of {{amount}} for unit {{unit_no}} is due today. Please pay today to avoid a late penalty.',
   },
   {
     event: 'OVERDUE_NOTICE',
@@ -114,13 +110,6 @@ export const TEMPLATES: {
     name: 'Overdue notice (Email)',
     subject: 'Overdue rent: unit {{unit_no}}',
     body: 'Dear {{tenant_name}}, invoice {{invoice_no}} of {{amount}} was due on {{due_date}} and is now overdue. A late penalty of 1% per day applies to the overdue balance. Please settle it promptly.',
-  },
-  {
-    event: 'OVERDUE_NOTICE',
-    channel: 'SMS',
-    name: 'Overdue notice (SMS)',
-    subject: 'Overdue rent',
-    body: 'Dear {{tenant_name}}, rent of {{amount}} for unit {{unit_no}} is overdue. Late penalties are accruing daily.',
   },
   {
     event: 'RENT_REVISION_NOTICE',
@@ -166,9 +155,9 @@ export const TEMPLATES: {
   },
   {
     event: 'MAINTENANCE_UPDATE',
-    channel: 'SMS',
-    name: 'Maintenance update (SMS)',
-    subject: 'Maintenance update',
+    channel: 'EMAIL',
+    name: 'Maintenance update (Email)',
+    subject: 'Maintenance update: unit {{unit_no}}',
     body: 'Dear {{tenant_name}}, your maintenance request for unit {{unit_no}} is now {{status}}.',
   },
   {
@@ -288,5 +277,48 @@ export const DEMO_TENANTS = [
     emergencyName: 'Kamala Karunaratne',
     emergencyPhone: '+94 72 664 0193',
     emergencyRelationship: 'Mother',
+  },
+];
+
+/**
+ * SMS and WhatsApp templates. Not seeded, so no text message is ever queued. The delivery code is
+ * kept and these are used by the tests that cover it. To turn text messages on later, add these
+ * rows to NotificationTemplate and set SMS_DRIVER or WHATSAPP_DRIVER.
+ */
+export const TEXT_TEMPLATES: TemplateSeed[] = [
+  {
+    event: 'PAYMENT_REMINDER',
+    channel: 'SMS',
+    name: 'Rent due reminder (SMS)',
+    subject: 'Rent reminder',
+    body: 'Dear {{tenant_name}}, rent of {{amount}} for unit {{unit_no}} is due on {{due_date}}. Thank you. Lakeview Residencies',
+  },
+  {
+    event: 'PAYMENT_REMINDER',
+    channel: 'WHATSAPP',
+    name: 'Rent due reminder (WhatsApp)',
+    subject: 'Rent reminder',
+    body: 'Hello {{tenant_name}}, a friendly reminder that invoice {{invoice_no}} for {{amount}} is due on {{due_date}}.',
+  },
+  {
+    event: 'PAYMENT_DUE_TODAY',
+    channel: 'SMS',
+    name: 'Rent due today (SMS)',
+    subject: 'Rent due today',
+    body: 'Dear {{tenant_name}}, rent of {{amount}} for unit {{unit_no}} is due today. Lakeview Residencies',
+  },
+  {
+    event: 'OVERDUE_NOTICE',
+    channel: 'SMS',
+    name: 'Overdue notice (SMS)',
+    subject: 'Overdue rent',
+    body: 'Dear {{tenant_name}}, rent of {{amount}} for unit {{unit_no}} is overdue. Late penalties are accruing daily.',
+  },
+  {
+    event: 'MAINTENANCE_UPDATE',
+    channel: 'SMS',
+    name: 'Maintenance update (SMS)',
+    subject: 'Maintenance update',
+    body: 'Dear {{tenant_name}}, your maintenance request for unit {{unit_no}} is now {{status}}.',
   },
 ];

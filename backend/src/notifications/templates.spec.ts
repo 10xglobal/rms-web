@@ -1,3 +1,5 @@
+import { NotificationEvent } from '@prisma/client';
+import { TEMPLATES } from '../../prisma/seed/catalog';
 import { channelAllowed, escapeHtml, reminderEventFor, renderTemplate, templateVariables } from './templates';
 
 describe('notification templates', () => {
@@ -54,5 +56,12 @@ describe('notification templates', () => {
     expect(reminderEventFor(0, once)).toBeNull();
     expect(reminderEventFor(-1, once)).toBe('OVERDUE_NOTICE');
     expect(reminderEventFor(-8, once)).toBeNull();
+  });
+
+  it('seeds an email and an in app template for every event, and no SMS or WhatsApp', () => {
+    for (const event of Object.values(NotificationEvent)) {
+      const channels = TEMPLATES.filter((t) => t.event === event).map((t) => t.channel).sort();
+      expect({ event, channels }).toEqual({ event, channels: ['EMAIL', 'IN_APP'] });
+    }
   });
 });

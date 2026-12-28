@@ -95,7 +95,7 @@ SMTP_SECURE=false
 
 Then open Mailpit at http://localhost:8025. Receipts, invites, password resets and statements (with the PDF attached) land there. Nothing leaves your machine.
 
-SMS and WhatsApp stay on the `log` driver locally, so they are only written to the API terminal.
+Tenants get every message by email and in the app. SMS and WhatsApp are not used for now, so no text message is created.
 
 ## 7. Everyday use
 
