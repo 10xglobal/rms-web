@@ -153,18 +153,26 @@ Before you start: finish sections 3 and 4 once (`frontend/.env.local` must have 
 1. Terminal 1, start the tunnel and leave it open:
 
    ```powershell
-   cloudflared tunnel --url http://localhost:3000
+   cloudflared tunnel --url http://localhost:3000 --metrics 127.0.0.1:20299
    ```
 
-   Copy the address it prints, `https://<random-words>.trycloudflare.com`. It is different every time.
+   The address changes every time. `--metrics` lets the next step ask cloudflared for it, so there is nothing to copy.
 
-2. Terminal 2, start the API with that address (no slash at the end). The API uses it to build photo and file links, so without it uploaded photos do not show on the phone:
+2. Terminal 2, start the API. These lines read the tunnel address from cloudflared and give it to the API, which uses it to build photo and file links. They print the address, and do not start the API if there is no tunnel:
 
    ```powershell
    cd backend
    docker compose up -d
-   $env:PUBLIC_API_URL="https://<random-words>.trycloudflare.com"
-   pnpm start:dev
+   $tunnel = $null
+   $tunnel = (Invoke-RestMethod http://127.0.0.1:20299/quicktunnel).hostname
+   if ($tunnel) { $env:PUBLIC_API_URL = "https://$tunnel"; Write-Host "Phone address: $env:PUBLIC_API_URL"; pnpm start:dev } else { Write-Host "No tunnel address yet. Check terminal 1, then run the last three lines again." }
+   ```
+
+   In bash or zsh, use this in place of the last three lines:
+
+   ```bash
+   tunnel=$(curl -s http://127.0.0.1:20299/quicktunnel | grep -o '[a-z0-9-]*\.trycloudflare\.com')
+   if [ -n "$tunnel" ]; then echo "Phone address: https://$tunnel"; PUBLIC_API_URL="https://$tunnel" pnpm start:dev; else echo "No tunnel address yet. Check terminal 1."; fi
    ```
 
 3. Terminal 3, start the web app:
@@ -175,7 +183,7 @@ Before you start: finish sections 3 and 4 once (`frontend/.env.local` must have 
    pnpm dev
    ```
 
-4. Open the tunnel address on the phone (mobile data or any Wi-Fi). The first load of each page takes a while because the development server builds it on demand.
+4. Open the phone address that terminal 2 printed (mobile data or any Wi-Fi). A new address can take a minute to start working, so wait and reload if it does not open. The first load of each page takes a while because the development server builds it on demand.
 
 Check these three:
 
@@ -183,7 +191,7 @@ Check these three:
 2. **Reload:** reload the page. You stay signed in.
 3. **Photo upload:** open Maintenance, open a job that is not cancelled, tap **Take photo** (or the upload button next to it). The photo appears under Photos.
 
-To finish, press Ctrl+C in all three terminals. The `$env:` values last until you close the terminal; to reuse one for normal work, run `Remove-Item Env:PHONE_TUNNEL` in the web terminal and `Remove-Item Env:PUBLIC_API_URL` in the API terminal. Restart the tunnel and you get a new address, so restart the API with it too.
+To finish, press Ctrl+C in all three terminals. The `$env:` values last until you close the terminal; to reuse one for normal work, run `Remove-Item Env:PHONE_TUNNEL` in the web terminal and `Remove-Item Env:PUBLIC_API_URL` in the API terminal. If you restart the tunnel you get a new address, so stop the API and run step 2 again.
 
 ## 11. If something goes wrong
 
@@ -198,7 +206,7 @@ To finish, press Ctrl+C in all three terminals. The `$env:` values last until yo
 | `pnpm build` in `frontend` fails fetching the Google font | Run it as `NEXT_TURBOPACK_EXPERIMENTAL_USE_SYSTEM_TLS_CERTS=1 pnpm build`. Only needed for a production build, not for `pnpm dev`. |
 | `pnpm seed:reset` refuses to run | It never runs with `NODE_ENV=production`. Remove that from `backend/.env`. |
 | On a phone, login says "Could not reach the server" | The web app was started without `PHONE_TUNNEL=true`, or the API is not running. |
-| On a phone, photos upload but show as broken images | Start the API with `PUBLIC_API_URL` set to the current tunnel address (section 10, step 2), then reload. |
+| On a phone, photos upload but show as broken images | The API has an old or wrong tunnel address. Stop it, run section 10, step 2 again, then reload. |
 | Database errors after a pull | Run `pnpm db:deploy` in `backend`, then `pnpm seed:reset` if the data looks wrong. |
 
 More detail on the backend (scripts, jobs, storage, email, SMS, backups) is in [backend/README.md](../backend/README.md).
