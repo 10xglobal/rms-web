@@ -12,6 +12,10 @@ import { StorageService } from './storage.service';
 
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
+/** Shown when a HEIC photo is uploaded (QA-14). */
+export const HEIC_MESSAGE =
+  'HEIC photos cannot be shown in most browsers. Upload a JPEG or PNG instead (on an iPhone: Settings, Camera, Formats, Most Compatible).';
+
 /** The part of a Multer file this service needs. */
 export interface UploadedFileLike {
   buffer: Buffer;
@@ -57,6 +61,11 @@ export class FilesService {
     const detected = sniff(file.buffer);
     if (!detected || !rules.accept.includes(detected.kind)) {
       throw Errors.invalid(rules.wrongTypeMessage, { file: [rules.wrongTypeField] });
+    }
+    // Most browsers (Chrome, Edge, Firefox) cannot show HEIC, so a stored one would only ever be a
+    // broken image (QA-14). Refuse it with a way out, there is no converter on the server.
+    if (detected.contentType === 'image/heic') {
+      throw Errors.invalid(HEIC_MESSAGE, { file: [HEIC_MESSAGE] });
     }
     return this.storeBytes(db, file.buffer, cleanFileName(file.originalname, detected.extension), detected.contentType, uploadedById);
   }

@@ -33,7 +33,7 @@ The frontend currently runs against an MSW mock of this exact contract (`NEXT_PU
 | 422 | `VALIDATION_FAILED` | invalid body; `errors` maps field path to messages, for example `{ "email": ["Enter a valid email address"] }` |
 | 500 | `INTERNAL_ERROR` | unexpected failure |
 
-**Files.** Stored files are returned as `FileRef` (`{ id, name, contentType, sizeBytes, url }`). `url` is a signed, time limited, directly loadable URL (an `<img>` tag must be able to load it without an Authorization header). Uploads are limited to 10 MB. Documents (PDFs) are returned as `application/pdf` with a `Content-Disposition` filename.
+**Files.** Stored files are returned as `FileRef` (`{ id, name, contentType, sizeBytes, url }`). `url` is a signed, time limited, directly loadable URL (an `<img>` tag must be able to load it without an Authorization header). Uploads are limited to 10 MB. Images are JPEG, PNG, GIF, WebP, AVIF or SVG, judged by their first bytes; a HEIC photo is refused with 422 and a message asking for a JPEG or PNG, because most browsers cannot show it. Documents (PDFs) are returned as `application/pdf` with a `Content-Disposition` filename.
 
 **Audit.** Every create, update, delete, payment, waiver, void, approval, signature and settlement writes an `AuditLog` (user, action, entity, before and after, IP, time). Audit rows are append only.
 

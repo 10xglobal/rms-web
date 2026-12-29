@@ -75,13 +75,13 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
    | `JWT_ACCESS_SECRET` | secret 1 |
    | `FILE_URL_SECRET` | secret 2 |
    | `CRON_SECRET` | secret 3 |
-   | `PUBLIC_API_URL` | `https://<api project>.vercel.app` (fill in after the first deploy) |
+   | `PUBLIC_API_URL` | optional on Vercel: unset, the API uses its production domain (in a preview, the preview address). Set it when you add your own domain |
    | `FRONTEND_ORIGIN` | `https://<web project>.vercel.app` (fill in after step 5) |
    | `TRUST_PROXY_HOPS` | `1` |
    | `EMAIL_DRIVER` | `log` for now (see step 7) |
    | `API_DOCS_ENABLED` | `true` if you want Swagger at `/api/docs` |
 
-4. **Deploy.** Copy the project URL, set `PUBLIC_API_URL` to it, and redeploy (Deployments, the three dots, Redeploy).
+4. **Deploy.** Photo and file links are built on the production domain, so there is nothing to fill in afterwards.
 5. Check `https://<api project>.vercel.app/api/v1/health`. It should show `"database":"up","redis":"off"`.
 
 `vercel.json` in `backend` registers the two cron jobs and runs the functions in Singapore (`sin1`).

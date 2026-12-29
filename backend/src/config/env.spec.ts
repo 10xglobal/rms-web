@@ -34,6 +34,13 @@ describe('validateEnv', () => {
     expect(validateEnv({ ...production, API_DOCS_ENABLED: 'true' }).API_DOCS_ENABLED).toBe(true);
   });
 
+  it('needs PUBLIC_API_URL in production, so file links never point at localhost (QA-13)', () => {
+    expect(() => validateEnv({ ...production, PUBLIC_API_URL: '' })).toThrow('PUBLIC_API_URL must be set in production');
+    expect(() => validateEnv({ ...production, PUBLIC_API_URL: 'rms.example.lk' })).toThrow('http:// or https://');
+    expect(validateEnv({ ...production, PUBLIC_API_URL: 'https://api.rms.example.lk/' }).PUBLIC_API_URL).toBe('https://api.rms.example.lk');
+    expect(validateEnv({ ...example, PUBLIC_API_URL: '' }).PUBLIC_API_URL).toBe('http://localhost:4000');
+  });
+
   it('refuses a frozen clock in production', () => {
     expect(() => validateEnv({ ...production, CLOCK_NOW: '2026-12-01T09:00:00+05:30' })).toThrow('CLOCK_NOW');
   });
@@ -76,6 +83,14 @@ describe('validateEnv', () => {
       expect(() => validateEnv({ ...vercel, STORAGE_DRIVER: 'local' })).toThrow('STORAGE_DRIVER=database');
       expect(() => validateEnv({ ...vercel, CRON_SECRET: '' })).toThrow('CRON_SECRET');
       expect(() => validateEnv({ ...vercel, CRON_SECRET: 'short' })).toThrow('CRON_SECRET');
+    });
+
+    it('takes PUBLIC_API_URL from the address Vercel gives the deployment when it is not set', () => {
+      const unset = { ...vercel, PUBLIC_API_URL: '', VERCEL_PROJECT_PRODUCTION_URL: 'rms-api.vercel.app', VERCEL_URL: 'rms-api-abc123.vercel.app' };
+      expect(validateEnv({ ...unset, VERCEL_ENV: 'production' }).PUBLIC_API_URL).toBe('https://rms-api.vercel.app');
+      expect(validateEnv({ ...unset, VERCEL_ENV: 'preview' }).PUBLIC_API_URL).toBe('https://rms-api-abc123.vercel.app');
+      expect(validateEnv({ ...unset, VERCEL_ENV: 'production', PUBLIC_API_URL: 'https://api.rms.example.lk' }).PUBLIC_API_URL).toBe('https://api.rms.example.lk');
+      expect(() => validateEnv({ ...vercel, PUBLIC_API_URL: '', VERCEL_URL: '' })).toThrow('PUBLIC_API_URL');
     });
 
     it('leaves a server deployment as it was', () => {
