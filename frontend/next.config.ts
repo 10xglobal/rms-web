@@ -1,6 +1,16 @@
 import type { NextConfig } from "next";
 
+// Phone testing through one HTTPS tunnel to this server (docs/local-setup.md). Opt-in: unless
+// PHONE_TUNNEL is "true", nothing here applies.
+const phoneTunnel = process.env.PHONE_TUNNEL === "true";
+
 const nextConfig: NextConfig = {
+  ...(phoneTunnel && {
+    // Empty origin: the browser calls /api/v1 on whichever address served the page, so the
+    // phone needs no localhost address and the login cookie is first party. Wins over .env.local.
+    env: { NEXT_PUBLIC_API_URL: "" },
+    allowedDevOrigins: ["*.trycloudflare.com"],
+  }),
   async headers() {
     return [
       {
@@ -19,7 +29,10 @@ const nextConfig: NextConfig = {
     // *.vercel.app projects, docs/deploy-vercel.md). The browser then calls /api/v1 on this
     // origin, so the refresh cookie stays first party and Safari keeps it. Set API_PROXY_URL to
     // the API origin and NEXT_PUBLIC_API_URL to this app's own origin. Unset: no rewrite at all.
-    const target = process.env.API_PROXY_URL?.trim().replace(/\/$/, "");
+    // PHONE_TUNNEL uses the same rewrite, towards the local API.
+    const target =
+      process.env.API_PROXY_URL?.trim().replace(/\/$/, "") ||
+      (phoneTunnel ? "http://localhost:4000" : "");
     if (!target) return [];
     return [{ source: "/api/v1/:path*", destination: `${target}/api/v1/:path*` }];
   },
