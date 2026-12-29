@@ -47,8 +47,9 @@ cd backend
 export DATABASE_URL='<direct connection string>'
 export STORAGE_DRIVER=database
 pnpm db:deploy          # creates the tables
-pnpm seed:reset         # demo data and the 8 demo logins (password demo1234), a few minutes
-unset DATABASE_URL STORAGE_DRIVER
+export SEED_PASSWORD='<a strong password, shared privately>'
+pnpm seed:reset         # demo data and the 8 demo logins with SEED_PASSWORD, a few minutes
+unset DATABASE_URL STORAGE_DRIVER SEED_PASSWORD
 ```
 
 Run `pnpm db:deploy` the same way again whenever a pull brings a new migration.
@@ -108,7 +109,7 @@ browser, Safari and iPhone included.
 ## 6. Connect the two
 
 1. In the API project, set `FRONTEND_ORIGIN` to the frontend URL (no trailing slash) and redeploy.
-2. Open the frontend URL and log in as `admin@rms.lk` / `demo1234`.
+2. Open the frontend URL and log in as `admin@rms.lk` with the seed password.
 3. In the API project, **Settings, Cron Jobs**: both jobs are listed. Press **Run** on `morning` to try it.
 
 By default Vercel deploys production from the `main` branch. To deploy from `develop` instead, change

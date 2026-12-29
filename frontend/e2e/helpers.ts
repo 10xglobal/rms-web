@@ -1,10 +1,10 @@
 import { expect, type Page } from "@playwright/test";
 
-/** Mock mode accepts any password of 4 or more characters. */
+/** Mock mode accepts any password of 4 or more characters. Against the real backend set E2E_PASSWORD to the seed password (SEED_PASSWORD). */
 export async function login(page: Page, email: string): Promise<void> {
   await page.goto("/login");
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password", { exact: true }).fill("demo1234");
+  await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_PASSWORD ?? "mock-password");
   await page.getByRole("button", { name: /^sign in$/i }).click();
 }
 

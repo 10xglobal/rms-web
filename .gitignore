@@ -49,3 +49,7 @@ desktop.ini
 /*.pdf
 /*.docx
 /BACKEND_HANDOVER.md
+# Client documents and design references: kept locally, not in the public repository.
+/docs/RMS_Requirements.pdf
+/docs/RMS_Technical_Proposal.docx
+/docs/reference/

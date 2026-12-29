@@ -61,10 +61,12 @@ The default run uses the mock API. To run the smoke tests against the real backe
 
 ```bash
 cd backend && pnpm seed:reset
-cd frontend && npx playwright test --project=mobile --workers=1
+cd frontend && E2E_PASSWORD=<SEED_PASSWORD> npx playwright test --project=mobile --workers=1
 cd backend && pnpm seed:reset
-cd frontend && npx playwright test --project=desktop --workers=1
+cd frontend && E2E_PASSWORD=<SEED_PASSWORD> npx playwright test --project=desktop --workers=1
 ```
+
+`E2E_PASSWORD` is the seed password from `backend/.env`. Without it the tests type a dummy password, which only mock mode accepts.
 
 Always pass `--workers=1`. The tests change data (a payment, a settlement) and log in many times, and the API allows 20 logins per minute per IP. With parallel workers the accessibility test can time out against the real backend. Port 3100 must be in `FRONTEND_ORIGIN` in `backend/.env` (it is in `.env.example`).
 

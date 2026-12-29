@@ -13,7 +13,7 @@ import { PrismaService } from '../src/prisma/prisma.service';
 import { createTestApp } from './utils/app';
 import { resetTestData } from './utils/db';
 
-const PASSWORD = 'demo1234';
+const PASSWORD = 'test-only-password';
 
 /**
  * Notifications (handover 3.11 and 7): the sender, channel preferences with the critical email

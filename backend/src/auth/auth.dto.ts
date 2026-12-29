@@ -20,7 +20,7 @@ export class LoginDto implements LoginRequest {
   @IsEmail({}, { message: 'Enter a valid email address' })
   email!: string;
 
-  @ApiProperty({ example: 'demo1234' })
+  @ApiProperty({ example: 'your-password' })
   @IsString({ message: 'Password is required' })
   @MinLength(1, { message: 'Password is required' })
   password!: string;

@@ -8,7 +8,7 @@ import { PrismaService } from '../src/prisma/prisma.service';
 import { createTestApp } from './utils/app';
 import { resetTestData } from './utils/db';
 
-const PASSWORD = 'demo1234';
+const PASSWORD = 'test-only-password';
 
 /** Pulls the rms_refresh cookie pair ("rms_refresh=value") out of a response. */
 function refreshCookie(res: request.Response): string {

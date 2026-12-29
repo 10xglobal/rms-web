@@ -80,7 +80,7 @@ No other frontend bug was found. Frontend typecheck, lint, build and Vitest are 
 
 ### 2. Seed and logins
 
-- All 8 demo users log in with `demo1234`. Roles: SUPER_ADMIN, 2 MANAGER, ACCOUNTANT, 2 MAINTENANCE, 2 TENANT. Refresh cookie is `HttpOnly; SameSite=Lax; Path=/api/v1/auth`.
+- All 8 demo users log in with the seed password. Roles: SUPER_ADMIN, 2 MANAGER, ACCOUNTANT, 2 MAINTENANCE, 2 TENANT. Refresh cookie is `HttpOnly; SameSite=Lax; Path=/api/v1/auth`.
 - Lockout: 4 wrong passwords give 401 `INVALID_CREDENTIALS`, the 5th locks the account (`lockedUntil` +15 min). Further attempts, even with the right password, give 429 `TOO_MANY_ATTEMPTS`. Login works again after the lock expires. Login is also limited to 20 per minute per IP.
 - Seed matches handover section 9 in structure: 40 units, 32 tenants, 31 leases (26 active, 3 move out, 2 closed at seed), 5 role rows, 13 templates plus 11 IN_APP templates (D9), settings 25 / 100 bps / 5 days / 30% / 1000 bps, A-304 settlement DRAFT signed by the manager only. Row counts differ slightly from the 4 Dec numbers (more penalties and notifications, A-304 balance due is Rs. 132,060.00, not Rs. 158,100.00) because the seed was built for 24 Dec, as section 9 says counts drift.
 

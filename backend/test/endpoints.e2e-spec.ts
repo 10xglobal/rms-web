@@ -61,9 +61,9 @@ describe('endpoints (e2e)', () => {
 
   async function makeUser(who: Who, role: Role, tenantId: string | null = null): Promise<void> {
     const email = `${who.toLowerCase()}@endpoints.test`;
-    const passwordHash = await app.get(PasswordService).hash('demo1234');
+    const passwordHash = await app.get(PasswordService).hash('test-only-password');
     const user = await prisma.user.create({ data: { name: `User ${who}`, email, role, passwordHash, tenantId } });
-    const res = await http.post('/api/v1/auth/login').send({ email, password: 'demo1234' }).expect(200);
+    const res = await http.post('/api/v1/auth/login').send({ email, password: 'test-only-password' }).expect(200);
     tokens[who] = (res.body as { accessToken: string }).accessToken;
     ids[who] = user.id;
   }

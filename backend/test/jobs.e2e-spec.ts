@@ -14,7 +14,7 @@ import { PrismaService } from '../src/prisma/prisma.service';
 import { createTestApp } from './utils/app';
 import { resetTestData } from './utils/db';
 
-const PASSWORD = 'demo1234';
+const PASSWORD = 'test-only-password';
 
 /** Rent revisions (handover 3.5 and 4.2) and the scheduled jobs (handover 5). */
 describe('rent revisions and scheduled jobs (e2e)', () => {
