@@ -1,0 +1,10 @@
+node_modules/
+dist/
+coverage/
+storage/
+backups/
+restore/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example

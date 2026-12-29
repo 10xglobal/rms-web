@@ -109,8 +109,6 @@ function ContactCard() {
 
 const CHANNELS: { key: keyof NotificationPreferences; label: string; hint: string }[] = [
   { key: "email", label: "Email", hint: "Invoices, receipts and notices." },
-  { key: "sms", label: "SMS", hint: "Short reminders to your phone." },
-  { key: "whatsapp", label: "WhatsApp", hint: "Reminders in WhatsApp." },
 ];
 
 function PreferencesCard() {
@@ -125,7 +123,7 @@ function PreferencesCard() {
       await update.mutateAsync({ ...data, [key]: value });
       toast.success(
         "Preference saved",
-        `${key === "sms" ? "SMS" : key[0]?.toUpperCase() + key.slice(1)} is ${value ? "on" : "off"}.`,
+        `${CHANNELS.find((c) => c.key === key)?.label ?? key} is ${value ? "on" : "off"}.`,
       );
     } catch (error) {
       toast.error("Preference not saved", errorMessage(error));

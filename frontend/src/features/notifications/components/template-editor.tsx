@@ -13,26 +13,16 @@ import {
 } from "@/components/ui/dialog";
 import { Input, Textarea } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { errorMessage, type NotificationChannel, type NotificationTemplate } from "@/lib/api";
+import { errorMessage, type NotificationTemplate } from "@/lib/api";
 import { toast } from "@/lib/toast";
 import {
   usePreviewNotificationTemplate,
   useUpdateNotificationTemplate,
 } from "../hooks/use-notifications";
 import { CHANNEL_LABELS, EVENT_LABELS, VARIABLE_HELP, insertAt } from "../lib/notifications";
-import { EmailPreview, SmsPreview, WhatsappPreview } from "./message-previews";
+import { EmailPreview } from "./message-previews";
 
 const PREVIEW_DELAY_MS = 250;
-type PreviewTab = "email" | "sms" | "whatsapp";
-
-const TAB_FOR_CHANNEL: Record<NotificationChannel, PreviewTab> = {
-  EMAIL: "email",
-  SMS: "sms",
-  WHATSAPP: "whatsapp",
-  IN_APP: "email",
-};
-
 export interface TemplateEditorProps {
   template: NotificationTemplate | null;
   /** Managers and admins edit, accountants only look. */
@@ -42,7 +32,7 @@ export interface TemplateEditorProps {
 
 /**
  * Edit one template. The preview on the right is rendered by the API with sample data every time
- * the text changes, and is shown the way it would arrive as an email, an SMS and a WhatsApp chat.
+ * the text changes, and is shown the way it would arrive as an email.
  */
 export function TemplateEditor({ template, canEdit, onClose }: TemplateEditorProps) {
   return (
@@ -68,7 +58,6 @@ function EditorBody({
   const [subject, setSubject] = useState(template.subject);
   const [body, setBody] = useState(template.body);
   const [active, setActive] = useState(template.active);
-  const [tab, setTab] = useState<PreviewTab>(TAB_FOR_CHANNEL[template.channel]);
   const [rendered, setRendered] = useState<{ subject: string; body: string } | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
@@ -199,29 +188,14 @@ function EditorBody({
 
         <div className="min-w-0">
           <p className="mb-2 text-sm font-semibold">Preview with sample data</p>
-          <Tabs value={tab} onValueChange={(v) => setTab(v as PreviewTab)}>
-            <TabsList>
-              <TabsTrigger value="email">Email</TabsTrigger>
-              <TabsTrigger value="sms">SMS</TabsTrigger>
-              <TabsTrigger value="whatsapp">WhatsApp</TabsTrigger>
-            </TabsList>
-            <div className="pt-4" aria-live="polite">
-              {previewError && (
-                <p className="mb-3 rounded-xl bg-danger-soft px-3 py-2 text-xs text-danger-strong">
-                  Preview unavailable: {previewError}
-                </p>
-              )}
-              <TabsContent value="email">
-                <EmailPreview subject={rendered?.subject ?? ""} body={rendered?.body ?? ""} />
-              </TabsContent>
-              <TabsContent value="sms">
-                <SmsPreview body={rendered?.body ?? ""} />
-              </TabsContent>
-              <TabsContent value="whatsapp">
-                <WhatsappPreview body={rendered?.body ?? ""} />
-              </TabsContent>
-            </div>
-          </Tabs>
+          <div aria-live="polite">
+            {previewError && (
+              <p className="mb-3 rounded-xl bg-danger-soft px-3 py-2 text-xs text-danger-strong">
+                Preview unavailable: {previewError}
+              </p>
+            )}
+            <EmailPreview subject={rendered?.subject ?? ""} body={rendered?.body ?? ""} />
+          </div>
         </div>
       </div>
       {canEdit && (

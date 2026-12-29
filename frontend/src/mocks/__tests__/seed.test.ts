@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import type { Db } from "../domain/db";
+import { refresh } from "../domain/analytics";
 import { leaseBalance } from "../domain/engine";
 import { buildSeed } from "../seed/build";
 
@@ -9,6 +10,15 @@ describe("seed data", () => {
   let db: Db;
   beforeAll(() => {
     db = buildSeed(TODAY);
+  });
+
+  it("flags hasAgreement from the uploaded agreements (QA-07)", () => {
+    const copy = structuredClone(db);
+    refresh(copy, TODAY);
+    expect(copy.leases.every((l) => l.hasAgreement)).toBe(true);
+    copy.agreements = copy.agreements.filter((a) => a.leaseId !== copy.leases[0].id);
+    refresh(copy, TODAY);
+    expect(copy.leases[0].hasAgreement).toBe(false);
   });
 
   it("has no settlement for a lease whose move-out inspection is still in progress", () => {

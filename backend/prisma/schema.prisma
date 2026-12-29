@@ -1,0 +1,1005 @@
+// RMS database schema. Source of truth for shapes is the API contract
+// (src/contract/types.ts). Conventions (handover section 8):
+// - UUID ids, opaque to the frontend (D13).
+// - Money is NUMERIC(12,2), converted to integer cents in src/common/money (D14).
+//   Column names drop the "Cents" suffix the API uses (amount here, amountCents in JSON).
+// - Rates are Int basis points. Calendar dates are @db.Date, moments are timestamptz.
+// - Partial and case insensitive unique indexes, and the append only triggers, live in raw SQL
+//   in the first migration because Prisma cannot express them.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Enums (identical names and spelling to the lists in the contract)
+// ---------------------------------------------------------------------------
+
+enum Role {
+  SUPER_ADMIN
+  MANAGER
+  ACCOUNTANT
+  MAINTENANCE
+  TENANT
+}
+
+enum UserStatus {
+  ACTIVE
+  DISABLED
+}
+
+enum UnitStatus {
+  VACANT
+  OCCUPIED
+  MOVING_OUT
+  MAINTENANCE
+}
+
+enum UnitType {
+  STUDIO
+  ONE_BED
+  TWO_BED
+  THREE_BED
+}
+
+enum TenantStatus {
+  PROSPECT
+  ACTIVE
+  FORMER
+}
+
+enum IdType {
+  NIC
+  PASSPORT
+}
+
+enum LeaseStatus {
+  DRAFT
+  ACTIVE
+  MOVE_OUT
+  EXPIRED
+  CLOSED
+}
+
+enum InvoiceType {
+  RENT
+  MAINTENANCE
+  PENALTY
+}
+
+enum InvoiceStatus {
+  DRAFT
+  SENT
+  PARTLY_PAID
+  PAID
+  OVERDUE
+  VOID
+}
+
+enum PaymentMethod {
+  CASH
+  BANK_TRANSFER
+  CHEQUE
+  CARD
+  DEPOSIT_ADJUSTMENT
+}
+
+enum PaymentStatus {
+  POSTED
+  REVERSED
+}
+
+enum ReversalReasonType {
+  MISTAKE
+  CHEQUE_BOUNCED
+  OTHER
+}
+
+enum ReceiptStatus {
+  ISSUED
+  REVERSED
+}
+
+enum AllocationTarget {
+  PENALTY
+  INVOICE
+}
+
+enum LedgerEntryType {
+  INVOICE
+  PENALTY
+  PAYMENT
+  WAIVER
+  ADJUSTMENT
+  REVERSAL
+  CREDIT_APPLIED
+}
+
+enum PenaltyStatus {
+  ACCRUED
+  PARTLY_PAID
+  PAID
+  WAIVED
+}
+
+enum MaintenanceStatus {
+  REQUESTED
+  APPROVED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum MaintenancePriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum CostLineType {
+  LABOUR
+  MATERIAL
+}
+
+enum InventoryCategory {
+  FURNITURE
+  APPLIANCE
+  FIXTURE
+  KEY
+  FITTING
+}
+
+enum ItemCondition {
+  NEW
+  GOOD
+  FAIR
+  POOR
+  DAMAGED
+  MISSING
+}
+
+enum InspectionType {
+  MOVE_IN
+  MOVE_OUT
+}
+
+enum InspectionStatus {
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  SIGNED
+}
+
+enum SignerType {
+  TENANT
+  MANAGER
+}
+
+enum SignatureSubject {
+  INSPECTION
+  SETTLEMENT
+}
+
+enum SettlementStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  COMPLETED
+}
+
+enum NotificationChannel {
+  EMAIL
+  SMS
+  WHATSAPP
+  IN_APP
+}
+
+enum NotificationStatus {
+  QUEUED
+  SENT
+  DELIVERED
+  FAILED
+  READ
+}
+
+enum NotificationEvent {
+  PAYMENT_REMINDER
+  PAYMENT_DUE_TODAY
+  OVERDUE_NOTICE
+  RENT_REVISION_NOTICE
+  LEASE_EXPIRY_90
+  LEASE_EXPIRY_60
+  LEASE_EXPIRY_30
+  RECEIPT_ISSUED
+  MONTHLY_STATEMENT
+  MAINTENANCE_UPDATE
+  SETTLEMENT_STATEMENT
+}
+
+enum AuditAction {
+  LOGIN
+  LOGOUT
+  CREATE
+  UPDATE
+  DELETE
+  PAYMENT
+  WAIVE
+  VOID
+  APPROVE
+  SIGN
+  SETTLE
+  REVERSE
+}
+
+enum AuthTokenKind {
+  RESET
+  INVITE
+}
+
+enum JobRunStatus {
+  RUNNING
+  SUCCEEDED
+  FAILED
+}
+
+// ---------------------------------------------------------------------------
+// Auth, users, audit
+// ---------------------------------------------------------------------------
+
+model User {
+  id                  String     @id @default(uuid()) @db.Uuid
+  name                String
+  /// Always stored lower case.
+  email               String     @unique
+  phone               String?
+  /// Null until an invited user sets a password.
+  passwordHash        String?
+  role                Role
+  status              UserStatus @default(ACTIVE)
+  /// Required when role is TENANT: links the login to a tenant profile.
+  tenantId            String?    @unique @db.Uuid
+  tenant              Tenant?    @relation(fields: [tenantId], references: [id])
+  failedLoginAttempts Int        @default(0)
+  lockedUntil         DateTime?  @db.Timestamptz(3)
+  lastLoginAt         DateTime?  @db.Timestamptz(3)
+  createdAt           DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime   @updatedAt @db.Timestamptz(3)
+
+  refreshTokens       RefreshToken[]
+  authTokens          AuthToken[]
+  agreementsUploaded  AgreementDocument[]
+  paymentsRecorded    Payment[]           @relation("PaymentRecordedBy")
+  paymentsReversed    Payment[]           @relation("PaymentReversedBy")
+  penaltiesWaived     Penalty[]
+  jobsAssigned        MaintenanceJob[]    @relation("JobAssignedTo")
+  jobsRequested       MaintenanceJob[]    @relation("JobRequestedBy")
+  expensesCreated     Expense[]
+  inspections         Inspection[]
+  settlementsApproved DepositSettlement[]
+  filesUploaded       File[]
+  notifications       Notification[]
+
+  @@index([role, status])
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// All tokens of one login share a family. Reuse of a rotated token revokes the family.
+  familyId  String    @db.Uuid
+  tokenHash String    @unique
+  remember  Boolean   @default(false)
+  expiresAt DateTime  @db.Timestamptz(3)
+  revokedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@index([userId])
+  @@index([familyId])
+}
+
+/// Single use password reset (1 hour) and invite (7 days) tokens.
+model AuthToken {
+  id        String        @id @default(uuid()) @db.Uuid
+  userId    String        @db.Uuid
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind      AuthTokenKind
+  tokenHash String        @unique
+  expiresAt DateTime      @db.Timestamptz(3)
+  usedAt    DateTime?     @db.Timestamptz(3)
+  createdAt DateTime      @default(now()) @db.Timestamptz(3)
+
+  @@index([userId, kind])
+}
+
+model RoleRecord {
+  id          String   @id @default(uuid()) @db.Uuid
+  code        Role     @unique
+  name        String
+  description String
+  permissions String[]
+}
+
+/// Append only (UPDATE and DELETE are blocked by a trigger).
+model AuditLog {
+  id        String      @id @default(uuid()) @db.Uuid
+  /// Null for changes made by scheduled jobs.
+  userId    String?     @db.Uuid
+  userName  String?
+  action    AuditAction
+  entity    String
+  entityId  String?
+  before    Json?
+  after     Json?
+  ip        String
+  userAgent String?
+  createdAt DateTime    @default(now()) @db.Timestamptz(3)
+
+  @@index([entity, entityId])
+  @@index([userId, createdAt])
+  @@index([createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Settings (one row each, id 1)
+// ---------------------------------------------------------------------------
+
+model BillingSettings {
+  id               Int  @id @default(1)
+  billingDay       Int  @default(25)
+  penaltyRateBps   Int  @default(100)
+  penaltyGraceDays Int  @default(5)
+  /// Whole percent of the invoice amount, null for no cap.
+  penaltyCapPct    Int? @default(30)
+  rentIncreaseBps  Int  @default(1000)
+}
+
+model ReminderSchedule {
+  id               Int     @id @default(1)
+  daysBeforeDue    Int     @default(3)
+  onDueDate        Boolean @default(true)
+  overdueEveryDays Int     @default(0)
+  expiry90         Boolean @default(true)
+  expiry60         Boolean @default(true)
+  expiry30         Boolean @default(true)
+}
+
+// ---------------------------------------------------------------------------
+// Files
+// ---------------------------------------------------------------------------
+
+/// File bytes for STORAGE_DRIVER=database (serverless hosts such as Vercel have no writable disk).
+/// Keys match File.storageKey, but the two are kept apart so every driver behaves the same.
+model StoredBlob {
+  key         String   @id
+  bytes       Bytes
+  contentType String?
+  size        Int
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+}
+
+model File {
+  id           String   @id @default(uuid()) @db.Uuid
+  name         String
+  contentType  String
+  sizeBytes    Int
+  storageKey   String   @unique
+  sha256       String?
+  uploadedById String?  @db.Uuid
+  uploadedBy   User?    @relation(fields: [uploadedById], references: [id])
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+
+  propertyLogos           Property[]
+  agreements              AgreementDocument[]
+  revisionNotices         RentRevision[]
+  maintenancePhotos       MaintenanceJobPhoto[]
+  expenseReceipts         Expense[]
+  inventoryPhotos         InventoryItemPhoto[]
+  inspectionPhotos        InspectionLinePhoto[]
+  signatures              Signature[]
+  notificationAttachments Notification[]
+}
+
+// ---------------------------------------------------------------------------
+// Property and units
+// ---------------------------------------------------------------------------
+
+model Property {
+  id                String   @id @default(uuid()) @db.Uuid
+  name              String
+  address           String
+  city              String
+  district          String
+  contactPhone      String
+  contactEmail      String
+  logoFileId        String?  @db.Uuid
+  logoFile          File?    @relation(fields: [logoFileId], references: [id])
+  /// Bank details are all four set or all null.
+  bankName          String?
+  bankAccountName   String?
+  bankAccountNumber String?
+  bankBranch        String?
+  createdAt         DateTime @default(now()) @db.Timestamptz(3)
+
+  units Unit[]
+}
+
+model Unit {
+  id         String     @id @default(uuid()) @db.Uuid
+  propertyId String     @db.Uuid
+  property   Property   @relation(fields: [propertyId], references: [id])
+  /// Unique per property, case insensitive (raw SQL index).
+  unitNo     String
+  type       UnitType
+  floor      Int
+  sizeSqft   Int
+  bedrooms   Int
+  status     UnitStatus @default(VACANT)
+  /// Advertised rent (API: baseRentCents).
+  baseRent   Decimal    @db.Decimal(12, 2)
+  createdAt  DateTime   @default(now()) @db.Timestamptz(3)
+
+  leases          Lease[]
+  maintenanceJobs MaintenanceJob[]
+  inventoryItems  InventoryItem[]
+  inspections     Inspection[]
+
+  @@unique([propertyId, unitNo])
+  @@index([status])
+}
+
+// ---------------------------------------------------------------------------
+// Tenants and leases
+// ---------------------------------------------------------------------------
+
+model Tenant {
+  id                    String       @id @default(uuid()) @db.Uuid
+  fullName              String
+  idType                IdType
+  /// NIC or passport number, unique case insensitive (raw SQL index).
+  idNumber              String
+  phone                 String
+  email                 String
+  whatsapp              String?
+  address               String?
+  emergencyName         String
+  emergencyPhone        String
+  emergencyRelationship String
+  status                TenantStatus @default(PROSPECT)
+  createdAt             DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime     @updatedAt @db.Timestamptz(3)
+
+  user          User?
+  preferences   NotificationPreference?
+  leases        Lease[]
+  notifications Notification[]
+
+  @@index([status])
+  @@index([fullName])
+}
+
+/// No row means every channel is on.
+model NotificationPreference {
+  tenantId String  @id @db.Uuid
+  tenant   Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  email    Boolean @default(true)
+  sms      Boolean @default(true)
+  whatsapp Boolean @default(true)
+}
+
+model Lease {
+  id               String      @id @default(uuid()) @db.Uuid
+  unitId           String      @db.Uuid
+  unit             Unit        @relation(fields: [unitId], references: [id])
+  tenantId         String      @db.Uuid
+  tenant           Tenant      @relation(fields: [tenantId], references: [id])
+  startDate        DateTime    @db.Date
+  endDate          DateTime    @db.Date
+  monthlyRent      Decimal     @db.Decimal(12, 2)
+  initialRent      Decimal     @db.Decimal(12, 2)
+  deposit          Decimal     @db.Decimal(12, 2)
+  /// 1 to 28.
+  dueDay           Int
+  status           LeaseStatus @default(ACTIVE)
+  nextRevisionDate DateTime    @db.Date
+  /// Per lease override of the annual increase, null uses BillingSettings.
+  rentIncreaseBps  Int?
+  moveOutDate      DateTime?   @db.Date
+  createdAt        DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime    @updatedAt @db.Timestamptz(3)
+
+  agreements      AgreementDocument[]
+  rentRevisions   RentRevision[]
+  invoices        Invoice[]
+  payments        Payment[]
+  ledgerEntries   LedgerEntry[]
+  penalties       Penalty[]
+  maintenanceJobs MaintenanceJob[]
+  inspections     Inspection[]
+  settlement      DepositSettlement?
+
+  @@index([tenantId])
+  @@index([unitId])
+  @@index([status, endDate])
+}
+
+model AgreementDocument {
+  id           String   @id @default(uuid()) @db.Uuid
+  leaseId      String   @db.Uuid
+  lease        Lease    @relation(fields: [leaseId], references: [id])
+  version      Int
+  fileId       String   @db.Uuid
+  file         File     @relation(fields: [fileId], references: [id])
+  notes        String?
+  uploadedById String   @db.Uuid
+  uploadedBy   User     @relation(fields: [uploadedById], references: [id])
+  uploadedAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([leaseId, version])
+}
+
+model RentRevision {
+  id            String    @id @default(uuid()) @db.Uuid
+  leaseId       String    @db.Uuid
+  lease         Lease     @relation(fields: [leaseId], references: [id])
+  effectiveDate DateTime  @db.Date
+  oldRent       Decimal   @db.Decimal(12, 2)
+  newRent       Decimal   @db.Decimal(12, 2)
+  rateBps       Int
+  /// Rendered notice, when cached. The API url points at the notice PDF endpoint.
+  noticeFileId  String?   @db.Uuid
+  noticeFile    File?     @relation(fields: [noticeFileId], references: [id])
+  noticeSentAt  DateTime? @db.Timestamptz(3)
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@unique([leaseId, effectiveDate])
+  @@index([effectiveDate])
+}
+
+// ---------------------------------------------------------------------------
+// Billing
+// ---------------------------------------------------------------------------
+
+model Invoice {
+  id               String          @id @default(uuid()) @db.Uuid
+  /// INV-YYYY-NNNNNN
+  number           String          @unique
+  leaseId          String          @db.Uuid
+  lease            Lease           @relation(fields: [leaseId], references: [id])
+  type             InvoiceType
+  /// "YYYY-MM" for rent invoices.
+  period           String?
+  description      String
+  amount           Decimal         @db.Decimal(12, 2)
+  /// Sum of live allocations, maintained in the payment transaction.
+  paid             Decimal         @default(0) @db.Decimal(12, 2)
+  issueDate        DateTime        @db.Date
+  dueDate          DateTime        @db.Date
+  /// Stored for filtering. Refreshed on every money change and by the sync-statuses job.
+  status           InvoiceStatus
+  sentAt           DateTime?       @db.Timestamptz(3)
+  voidReason       String?
+  voidedAt         DateTime?       @db.Timestamptz(3)
+  maintenanceJobId String?         @db.Uuid
+  maintenanceJob   MaintenanceJob? @relation("InvoiceForJob", fields: [maintenanceJobId], references: [id])
+  createdAt        DateTime        @default(now()) @db.Timestamptz(3)
+
+  lines       InvoiceLine[]
+  allocations PaymentAllocation[]
+  penalties   Penalty[]
+  jobsBilled  MaintenanceJob[]    @relation("JobCurrentInvoice")
+
+  @@index([leaseId, status])
+  @@index([dueDate, status])
+  @@index([period])
+  @@index([type, status])
+}
+
+/// Snapshot of the job cost lines on a maintenance invoice.
+model InvoiceLine {
+  id          String       @id @default(uuid()) @db.Uuid
+  invoiceId   String       @db.Uuid
+  invoice     Invoice      @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  position    Int
+  type        CostLineType
+  description String
+  quantity    Decimal      @db.Decimal(10, 2)
+  unitCost    Decimal      @db.Decimal(12, 2)
+  total       Decimal      @db.Decimal(12, 2)
+}
+
+model Payment {
+  id                String              @id @default(uuid()) @db.Uuid
+  leaseId           String              @db.Uuid
+  lease             Lease               @relation(fields: [leaseId], references: [id])
+  amount            Decimal             @db.Decimal(12, 2)
+  method            PaymentMethod
+  reference         String?
+  paidAt            DateTime            @db.Timestamptz(3)
+  recordedById      String              @db.Uuid
+  recordedBy        User                @relation("PaymentRecordedBy", fields: [recordedById], references: [id])
+  /// Left as account credit. Shrinks when credit is applied to a later invoice.
+  unallocated       Decimal             @db.Decimal(12, 2)
+  status            PaymentStatus       @default(POSTED)
+  reversedAt        DateTime?           @db.Timestamptz(3)
+  reversedById      String?             @db.Uuid
+  reversedBy        User?               @relation("PaymentReversedBy", fields: [reversedById], references: [id])
+  reverseReason     String?
+  reverseReasonType ReversalReasonType?
+  createdAt         DateTime            @default(now()) @db.Timestamptz(3)
+
+  allocations PaymentAllocation[]
+  receipt     Receipt?
+
+  @@index([leaseId, paidAt])
+  @@index([paidAt])
+}
+
+model PaymentAllocation {
+  id            String           @id @default(uuid()) @db.Uuid
+  paymentId     String           @db.Uuid
+  payment       Payment          @relation(fields: [paymentId], references: [id])
+  targetType    AllocationTarget
+  invoiceId     String?          @db.Uuid
+  invoice       Invoice?         @relation(fields: [invoiceId], references: [id])
+  penaltyId     String?          @db.Uuid
+  penalty       Penalty?         @relation(fields: [penaltyId], references: [id])
+  targetLabel   String
+  amount        Decimal          @db.Decimal(12, 2)
+  /// True when earlier account credit was applied to a new invoice.
+  creditApplied Boolean          @default(false)
+  createdAt     DateTime         @default(now()) @db.Timestamptz(3)
+
+  @@index([paymentId])
+  @@index([invoiceId])
+  @@index([penaltyId])
+}
+
+model Receipt {
+  id        String        @id @default(uuid()) @db.Uuid
+  /// RCT-YYYY-NNNNNN, never reused.
+  number    String        @unique
+  paymentId String        @unique @db.Uuid
+  payment   Payment       @relation(fields: [paymentId], references: [id])
+  issuedAt  DateTime      @db.Timestamptz(3)
+  status    ReceiptStatus @default(ISSUED)
+}
+
+/// Append only (UPDATE and DELETE are blocked by a trigger). Corrections are reversing entries.
+model LedgerEntry {
+  id           String          @id @default(uuid()) @db.Uuid
+  /// Insertion order, used for the running balance.
+  seq          BigInt          @default(autoincrement())
+  leaseId      String          @db.Uuid
+  lease        Lease           @relation(fields: [leaseId], references: [id])
+  type         LedgerEntryType
+  debit        Decimal         @default(0) @db.Decimal(12, 2)
+  credit       Decimal         @default(0) @db.Decimal(12, 2)
+  /// Running balance per lease, positive means the tenant owes money.
+  balanceAfter Decimal         @db.Decimal(12, 2)
+  description  String
+  sourceType   String
+  sourceId     String
+  createdAt    DateTime        @default(now()) @db.Timestamptz(3)
+
+  @@index([leaseId, seq])
+  @@index([leaseId, createdAt])
+}
+
+model Penalty {
+  id          String        @id @default(uuid()) @db.Uuid
+  leaseId     String        @db.Uuid
+  lease       Lease         @relation(fields: [leaseId], references: [id])
+  invoiceId   String        @db.Uuid
+  invoice     Invoice       @relation(fields: [invoiceId], references: [id])
+  /// Day the penalty was charged. With invoiceId, the idempotency key of the daily job.
+  date        DateTime      @db.Date
+  overdueBase Decimal       @db.Decimal(12, 2)
+  rateBps     Int
+  amount      Decimal       @db.Decimal(12, 2)
+  paid        Decimal       @default(0) @db.Decimal(12, 2)
+  status      PenaltyStatus @default(ACCRUED)
+  waivedById  String?       @db.Uuid
+  waivedBy    User?         @relation(fields: [waivedById], references: [id])
+  waiveReason String?
+  waivedAt    DateTime?     @db.Timestamptz(3)
+  createdAt   DateTime      @default(now()) @db.Timestamptz(3)
+
+  allocations PaymentAllocation[]
+
+  @@unique([invoiceId, date])
+  @@index([leaseId, status])
+  @@index([date])
+}
+
+/// Counters for human numbers: key "INV-2026", "RCT-2026", "MJ-2026".
+model DocumentSequence {
+  key   String @id
+  value Int
+}
+
+// ---------------------------------------------------------------------------
+// Maintenance and expenses
+// ---------------------------------------------------------------------------
+
+model MaintenanceJob {
+  id                 String              @id @default(uuid()) @db.Uuid
+  /// MJ-YYYY-NNNN
+  number             String              @unique
+  unitId             String              @db.Uuid
+  unit               Unit                @relation(fields: [unitId], references: [id])
+  /// The unit's live lease when the job was reported.
+  leaseId            String?             @db.Uuid
+  lease              Lease?              @relation(fields: [leaseId], references: [id])
+  title              String
+  description        String
+  priority           MaintenancePriority
+  status             MaintenanceStatus   @default(REQUESTED)
+  chargeableToTenant Boolean             @default(false)
+  assignedToId       String?             @db.Uuid
+  assignedTo         User?               @relation("JobAssignedTo", fields: [assignedToId], references: [id])
+  requestedById      String?             @db.Uuid
+  requestedBy        User?               @relation("JobRequestedBy", fields: [requestedById], references: [id])
+  /// Current maintenance invoice. Cleared when that invoice is voided (D18).
+  invoiceId          String?             @db.Uuid
+  invoice            Invoice?            @relation("JobCurrentInvoice", fields: [invoiceId], references: [id])
+  reportedAt         DateTime            @default(now()) @db.Timestamptz(3)
+  completedAt        DateTime?           @db.Timestamptz(3)
+
+  costLines CostLine[]
+  photos    MaintenanceJobPhoto[]
+  invoices  Invoice[]             @relation("InvoiceForJob")
+
+  @@index([status, priority])
+  @@index([assignedToId])
+  @@index([unitId])
+  @@index([leaseId])
+}
+
+model CostLine {
+  id          String         @id @default(uuid()) @db.Uuid
+  jobId       String         @db.Uuid
+  job         MaintenanceJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  type        CostLineType
+  description String
+  quantity    Decimal        @db.Decimal(10, 2)
+  unitCost    Decimal        @db.Decimal(12, 2)
+  total       Decimal        @db.Decimal(12, 2)
+  createdAt   DateTime       @default(now()) @db.Timestamptz(3)
+
+  @@index([jobId])
+}
+
+model MaintenanceJobPhoto {
+  id        String         @id @default(uuid()) @db.Uuid
+  jobId     String         @db.Uuid
+  job       MaintenanceJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  fileId    String         @db.Uuid
+  file      File           @relation(fields: [fileId], references: [id])
+  createdAt DateTime       @default(now()) @db.Timestamptz(3)
+
+  @@index([jobId])
+}
+
+model ExpenseCategory {
+  id               String    @id @default(uuid()) @db.Uuid
+  /// Unique case insensitive (raw SQL index).
+  name             String
+  recurringDefault Boolean   @default(false)
+  expenses         Expense[]
+}
+
+model Expense {
+  id            String          @id @default(uuid()) @db.Uuid
+  categoryId    String          @db.Uuid
+  category      ExpenseCategory @relation(fields: [categoryId], references: [id])
+  amount        Decimal         @db.Decimal(12, 2)
+  date          DateTime        @db.Date
+  vendor        String
+  description   String
+  recurring     Boolean         @default(false)
+  receiptFileId String?         @db.Uuid
+  receiptFile   File?           @relation(fields: [receiptFileId], references: [id])
+  createdById   String          @db.Uuid
+  createdBy     User            @relation(fields: [createdById], references: [id])
+  /// "<categoryId>|<vendor>|<YYYY-MM>" on copies posted by the recurring job.
+  recurringKey  String?         @unique
+  createdAt     DateTime        @default(now()) @db.Timestamptz(3)
+
+  @@index([date])
+  @@index([categoryId, vendor, date])
+}
+
+// ---------------------------------------------------------------------------
+// Inventory, inspections, signatures, settlements
+// ---------------------------------------------------------------------------
+
+model InventoryItem {
+  id              String            @id @default(uuid()) @db.Uuid
+  unitId          String            @db.Uuid
+  unit            Unit              @relation(fields: [unitId], references: [id])
+  category        InventoryCategory
+  name            String
+  quantity        Int
+  condition       ItemCondition
+  remarks         String?
+  replacementCost Decimal           @db.Decimal(12, 2)
+  createdAt       DateTime          @default(now()) @db.Timestamptz(3)
+
+  photos InventoryItemPhoto[]
+
+  @@index([unitId])
+}
+
+model InventoryItemPhoto {
+  id        String        @id @default(uuid()) @db.Uuid
+  itemId    String        @db.Uuid
+  item      InventoryItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  fileId    String        @db.Uuid
+  file      File          @relation(fields: [fileId], references: [id])
+  createdAt DateTime      @default(now()) @db.Timestamptz(3)
+
+  @@index([itemId])
+}
+
+model Inspection {
+  id             String           @id @default(uuid()) @db.Uuid
+  leaseId        String           @db.Uuid
+  lease          Lease            @relation(fields: [leaseId], references: [id])
+  unitId         String           @db.Uuid
+  unit           Unit             @relation(fields: [unitId], references: [id])
+  type           InspectionType
+  date           DateTime         @db.Date
+  inspectorId    String           @db.Uuid
+  inspector      User             @relation(fields: [inspectorId], references: [id])
+  status         InspectionStatus
+  notes          String?
+  totalDeduction Decimal          @default(0) @db.Decimal(12, 2)
+  createdAt      DateTime         @default(now()) @db.Timestamptz(3)
+
+  lines       InspectionLine[]
+  settlements DepositSettlement[]
+
+  @@index([leaseId, type])
+  @@index([unitId])
+}
+
+model InspectionLine {
+  id               String            @id @default(uuid()) @db.Uuid
+  inspectionId     String            @db.Uuid
+  inspection       Inspection        @relation(fields: [inspectionId], references: [id], onDelete: Cascade)
+  /// Inventory item the line was copied from (kept even if the item is deleted later).
+  itemId           String            @db.Uuid
+  itemName         String
+  category         InventoryCategory
+  position         Int
+  quantityExpected Int
+  quantityFound    Int
+  condition        ItemCondition
+  remarks          String?
+  deduction        Decimal           @default(0) @db.Decimal(12, 2)
+  /// Snapshot of the item replacement cost when the inspection was created.
+  replacementCost  Decimal           @db.Decimal(12, 2)
+
+  photos InspectionLinePhoto[]
+
+  @@index([inspectionId])
+}
+
+model InspectionLinePhoto {
+  id        String         @id @default(uuid()) @db.Uuid
+  lineId    String         @db.Uuid
+  line      InspectionLine @relation(fields: [lineId], references: [id], onDelete: Cascade)
+  fileId    String         @db.Uuid
+  file      File           @relation(fields: [fileId], references: [id])
+  createdAt DateTime       @default(now()) @db.Timestamptz(3)
+
+  @@index([lineId])
+}
+
+model Signature {
+  id          String           @id @default(uuid()) @db.Uuid
+  subjectType SignatureSubject
+  /// Inspection or settlement id (polymorphic, no foreign key).
+  subjectId   String           @db.Uuid
+  signerType  SignerType
+  signerName  String
+  fileId      String           @db.Uuid
+  file        File             @relation(fields: [fileId], references: [id])
+  signedAt    DateTime         @default(now()) @db.Timestamptz(3)
+  ip          String
+  userAgent   String?
+  /// SHA-256 of the PNG, evidence for D16.
+  sha256      String?
+
+  @@unique([subjectType, subjectId, signerType])
+}
+
+model DepositSettlement {
+  id                  String           @id @default(uuid()) @db.Uuid
+  leaseId             String           @unique @db.Uuid
+  lease               Lease            @relation(fields: [leaseId], references: [id])
+  deposit             Decimal          @db.Decimal(12, 2)
+  outstandingRent     Decimal          @db.Decimal(12, 2)
+  penalties           Decimal          @db.Decimal(12, 2)
+  maintenance         Decimal          @db.Decimal(12, 2)
+  damages             Decimal          @db.Decimal(12, 2)
+  /// Negative means a balance due from the tenant.
+  refund              Decimal          @db.Decimal(12, 2)
+  status              SettlementStatus @default(DRAFT)
+  moveOutInspectionId String?          @db.Uuid
+  moveOutInspection   Inspection?      @relation(fields: [moveOutInspectionId], references: [id])
+  approvedById        String?          @db.Uuid
+  approvedBy          User?            @relation(fields: [approvedById], references: [id])
+  approvedAt          DateTime?        @db.Timestamptz(3)
+  completedAt         DateTime?        @db.Timestamptz(3)
+  createdAt           DateTime         @default(now()) @db.Timestamptz(3)
+
+  @@index([status])
+}
+
+// ---------------------------------------------------------------------------
+// Notifications and jobs
+// ---------------------------------------------------------------------------
+
+model NotificationTemplate {
+  id        String              @id @default(uuid()) @db.Uuid
+  event     NotificationEvent
+  channel   NotificationChannel
+  name      String
+  subject   String
+  body      String
+  active    Boolean             @default(true)
+  updatedAt DateTime            @updatedAt @db.Timestamptz(3)
+
+  @@unique([event, channel])
+}
+
+model Notification {
+  id               String              @id @default(uuid()) @db.Uuid
+  channel          NotificationChannel
+  event            NotificationEvent
+  tenantId         String?             @db.Uuid
+  tenant           Tenant?             @relation(fields: [tenantId], references: [id])
+  userId           String?             @db.Uuid
+  user             User?               @relation(fields: [userId], references: [id])
+  recipient        String
+  subject          String
+  body             String
+  status           NotificationStatus  @default(QUEUED)
+  failureReason    String?
+  attempts         Int                 @default(0)
+  relatedType      String?
+  relatedId        String?
+  /// EMAIL only: a stored document sent as an attachment (statements, settlement letters).
+  attachmentFileId String?             @db.Uuid
+  attachmentFile   File?               @relation(fields: [attachmentFileId], references: [id])
+  /// (event, related entity, channel, date): a job retry never double sends.
+  dedupeKey        String?             @unique
+  createdAt        DateTime            @default(now()) @db.Timestamptz(3)
+  sentAt           DateTime?           @db.Timestamptz(3)
+  readAt           DateTime?           @db.Timestamptz(3)
+
+  @@index([tenantId, createdAt])
+  @@index([userId, channel, readAt])
+  @@index([createdAt])
+}
+
+model JobRun {
+  id         String       @id @default(uuid()) @db.Uuid
+  name       String
+  runDate    DateTime     @db.Date
+  status     JobRunStatus
+  counts     Json?
+  error      String?
+  startedAt  DateTime     @default(now()) @db.Timestamptz(3)
+  finishedAt DateTime?    @db.Timestamptz(3)
+
+  @@unique([name, runDate])
+}

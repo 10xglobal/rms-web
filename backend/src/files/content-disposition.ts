@@ -1,0 +1,9 @@
+/**
+ * Content-Disposition with a plain ASCII `filename` (what the frontend reads, see saveFile in the
+ * API client) and the exact UTF-8 name in `filename*` for browsers that support it (RFC 6266).
+ */
+export function contentDisposition(type: 'inline' | 'attachment', name: string): string {
+  const ascii = name.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_');
+  const encoded = encodeURIComponent(name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+  return `${type}; filename="${ascii}"; filename*=UTF-8''${encoded}`;
+}
