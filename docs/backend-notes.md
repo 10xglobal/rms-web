@@ -408,3 +408,10 @@ Running list of API contract changes and backend decisions for Dasun. The contra
   4. Mocks: templates match the backend seed, and reminders, due today notices and maintenance updates go by email.
   5. `SmsPreview`, `WhatsappPreview` and `lib/sms.ts` are kept but unused, for when text messages come back.
 - Frontend action (Dunith): review the changes above. `tsc`, `eslint` and Vitest (250 tests) pass.
+
+## 2026-12-29: API build fix for Vercel
+
+- Type: fix (backend only), branch `fix/vercel-build`
+- Where: `backend/src/notifications/text-messages.ts`
+- Change: Vercel's NestJS build type checks the API on its own and saw a global `Response` type without `ok` and `status`, so the first deploy failed with TS2339 in `text-messages.ts`. The provider call now uses a small local `HttpReply` type for the fetch reply. No behaviour change, no contract change.
+- Frontend action: none.
