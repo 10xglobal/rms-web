@@ -255,6 +255,11 @@ describe('maintenance jobs (e2e)', () => {
     expect(ref.body).toMatchObject({ name: 'tap.png', contentType: 'image/png' });
     const bad = await http.post(`/api/v1/maintenance-jobs/${tenantJob.id}/photos`).set(as('MANAGER')).attach('file', Buffer.from('%PDF-1.4 nope'), 'scan.pdf').expect(422);
     expect(bad.body.errors).toHaveProperty('file');
+    // HEIC is refused with a way out, browsers other than Safari cannot show it (QA-14).
+    const heic = Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from('ftypheic'), Buffer.alloc(16)]);
+    const refused = await http.post(`/api/v1/maintenance-jobs/${tenantJob.id}/photos`).set(as('TENANT')).attach('file', heic, 'IMG_0001.HEIC').expect(422);
+    expect(refused.body.message).toContain('HEIC');
+    expect(refused.body.errors.file[0]).toContain('JPEG or PNG');
     await http.post(`/api/v1/maintenance-jobs/${tenantJob.id}/photos`).set(as('OTHER_TENANT')).attach('file', PNG, 'x.png').expect(403);
     await http.post(`/api/v1/maintenance-jobs/${tenantJob.id}/photos`).set(as('MAINTENANCE')).attach('file', PNG, 'x.png').expect(403);
     const detail = (await http.get(`/api/v1/maintenance-jobs/${tenantJob.id}`).set(as('MANAGER')).expect(200)).body as MaintenanceJobDetail;

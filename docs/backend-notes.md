@@ -415,3 +415,11 @@ Running list of API contract changes and backend decisions for Dasun. The contra
 - Where: `backend/src/notifications/text-messages.ts`
 - Change: Vercel's NestJS build type checks the API on its own and saw a global `Response` type without `ok` and `status`, so the first deploy failed with TS2339 in `text-messages.ts`. The provider call now uses a small local `HttpReply` type for the fetch reply. No behaviour change, no contract change.
 - Frontend action: none.
+
+## 2026-12-29: QA-13 and QA-14 from Dunith's phone testing
+
+- Type: fix (backend), branch `fix/qa-13-14`
+- Where: `backend/src/config/env.ts`, `backend/src/files/files.service.ts`, `backend/.env.example`, `docs/deploy-vercel.md`, `docs/api-contract.md` (Files paragraph)
+- QA-13: with `NODE_ENV=production` the API no longer starts without `PUBLIC_API_URL`, and the value must start with `http://` or `https://`. Development keeps the `http://localhost:4000` default. On Vercel an unset value uses the address Vercel gives the deployment (the production domain in production, the preview address in a preview), so a first deploy needs nothing filled in afterwards.
+- QA-14: a HEIC upload is refused with 422. Message and `errors.file`: "HEIC photos cannot be shown in most browsers. Upload a JPEG or PNG instead (on an iPhone: Settings, Camera, Formats, Most Compatible)." AVIF stays accepted (Chrome, Edge, Firefox and Safari show it). No contract type change.
+- Frontend action (Dunith): none required, the 422 message shows as is. Optional: leave `.heic` out of the `accept` list of the upload buttons. The QA_REPORT rows for QA-13 and QA-14 are on `chore/phone-testing`; set them to Fixed when that branch is merged.

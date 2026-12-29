@@ -255,6 +255,33 @@ function textOptions(raw: Raw): Pick<Env, TextKeys> {
   return o;
 }
 
+/**
+ * The address phones and browsers use to reach the API: photo, file and notice links are built on
+ * it. Production never falls back to localhost, because those links would then point at the
+ * viewer's own device (QA-13). On Vercel an unset value uses the address Vercel gives the
+ * deployment: the production domain in production, the deployment's own address in a preview.
+ */
+function publicApiUrl(raw: Raw, nodeEnv: Env['NODE_ENV'], platform: Env['PLATFORM']): string {
+  let value = optional(raw, 'PUBLIC_API_URL');
+  if (value === null && platform === 'vercel') {
+    const host =
+      optional(raw, 'VERCEL_ENV') === 'production'
+        ? (optional(raw, 'VERCEL_PROJECT_PRODUCTION_URL') ?? optional(raw, 'VERCEL_URL'))
+        : optional(raw, 'VERCEL_URL');
+    if (host !== null) value = `https://${host}`;
+  }
+  if (value === null) {
+    if (nodeEnv === 'production') {
+      throw new Error('PUBLIC_API_URL must be set in production: the address phones and browsers use to reach the API');
+    }
+    value = 'http://localhost:4000';
+  }
+  if (!/^https?:\/\/[^\s/]+/.test(value)) {
+    throw new Error('PUBLIC_API_URL must start with http:// or https://');
+  }
+  return value.replace(/\/+$/, '');
+}
+
 /** Vercel Cron and the serverless runtime (docs/deploy-vercel.md). */
 function platformOptions(raw: Raw, PLATFORM: Env['PLATFORM'], storageDriver: Env['STORAGE_DRIVER']) {
   const redisUrl = optional(raw, 'REDIS_URL');
@@ -292,7 +319,7 @@ export function validateEnv(raw: Raw): Env {
       .split(',')
       .map((origin) => origin.trim().replace(/\/$/, ''))
       .filter(Boolean),
-    PUBLIC_API_URL: str(raw, 'PUBLIC_API_URL', 'http://localhost:4000').replace(/\/$/, ''),
+    PUBLIC_API_URL: publicApiUrl(raw, NODE_ENV, PLATFORM),
     TRUST_PROXY_HOPS: int(raw, 'TRUST_PROXY_HOPS', 0),
     JWT_ACCESS_SECRET: secret(raw, 'JWT_ACCESS_SECRET', NODE_ENV),
     JWT_ACCESS_TTL_SECONDS: int(raw, 'JWT_ACCESS_TTL_SECONDS', 900, 60),
