@@ -11,7 +11,7 @@ import { PrismaService } from '../src/prisma/prisma.service';
 import { createTestApp } from './utils/app';
 import { resetTestData } from './utils/db';
 
-const PASSWORD = 'demo1234';
+const PASSWORD = 'test-only-password';
 const PDF = Buffer.from('%PDF-1.4\n1 0 obj << >> endobj\ntrailer << >>\n%%EOF\n');
 
 /** Expenses, categories (handover 3.8) and the recurring-expenses job (handover 4.8). */

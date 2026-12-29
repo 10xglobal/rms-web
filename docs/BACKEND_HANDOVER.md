@@ -127,7 +127,7 @@ Gotchas, each of which will cost you an hour if missed:
 - CORS must allow the exact frontend origin with `credentials: true` (no `*`), allow the `Authorization` and `Content-Type` headers, and expose `Content-Disposition` (the client reads the download filename from it, otherwise every download is named "download").
 - `FileRef.url` is used directly as `<img src>` and `<a href>`, so it must be an absolute URL on the backend origin (for example `http://localhost:4000/api/v1/files/<id>?exp=...&sig=...`). The mock returns relative URLs, the real backend must not.
 - The refresh cookie is `HttpOnly`. With the frontend on `localhost:3000` and the API on `localhost:4000` the two are same site, so `SameSite=Lax` works. If production uses two different registrable domains you need `SameSite=None; Secure`. See 2.4.
-- The seeded demo password is `demo1234` for every demo login (the Playwright helper types exactly that). See section 9.
+- Every demo login gets the seed password from `SEED_PASSWORD` (backend/.env, shared privately). The Playwright helper types `E2E_PASSWORD`. See section 9.
 
 Backend environment variables to plan for:
 
@@ -155,7 +155,7 @@ These are the documented mock limitations (`api-contract.md` section 5). Everyth
 | Property logo is stored but not printed on PDFs | Print the logo in every PDF header. See 6.2 |
 | Data lives in memory and resets on page reload, uploads too | Persist everything in PostgreSQL and object storage |
 | Refresh accepts the previous bearer token, tokens never expire | Refresh from the HTTP-only cookie only, rotate it, access token lives 15 minutes. See 2.4 |
-| Any password of 4 or more characters works for demo users | Real password hashing and verification. Seed password `demo1234` |
+| Any password of 4 or more characters works for demo users | Real password hashing and verification. Seed password from `SEED_PASSWORD` |
 | Reset and invite links are not emailed: the demo tokens `demo-reset` and `demo-invite` always work | Real single use tokens (reset 1 hour, invite 7 days), emailed through the notification service. See 2.4 |
 | Nightly jobs are replayed over the seed, only penalty accrual runs on every request, invoice generation only on demand | Run all jobs on BullMQ schedules (section 5) |
 | PDFs are one page plain text placeholders | Render real branded documents. See 6.2 |
@@ -1330,7 +1330,7 @@ The seed must reproduce the demo the frontend was built against, so the screens,
 
 **Guard:** the seed refuses to run when `NODE_ENV=production`. Re-seeding wipes and rebuilds (`pnpm seed:reset`), because the Playwright tests mutate data.
 
-### 9.1 Demo logins (all passwords `demo1234`)
+### 9.1 Demo logins (all passwords from `SEED_PASSWORD`)
 
 | Email | Name | Role | Phone | Notes |
 | ----- | ---- | ---- | ----- | ----- |
@@ -1455,7 +1455,7 @@ Seeded role permissions (`ROLE_DEFS` in `catalog.ts`):
 
 Expected dashboard at seed: 40 units, 29 occupied including 3 moving out (73%), 8 vacant, 3 under maintenance, a few overdue tenants, leases expiring within 30, 60 and 90 days, open maintenance jobs, 12 months of charts.
 
-Exact random values need not match the mock (its generator is a seeded PRNG with seed 20261202, you cannot reproduce it bit for bit). **Identities, structure, relationships and the rules above must match.** The Playwright smoke tests depend on: the 8 logins, password `demo1234`, tenant 1's name and a non zero rent line, unit A-304 under "Moving out" with a DRAFT settlement signed by the manager only, and the Record Payment flow finding a lease with a "Unit ... rent" outstanding item.
+Exact random values need not match the mock (its generator is a seeded PRNG with seed 20261202, you cannot reproduce it bit for bit). **Identities, structure, relationships and the rules above must match.** The Playwright smoke tests depend on: the 8 logins with the seed password, tenant 1's name and a non zero rent line, unit A-304 under "Moving out" with a DRAFT settlement signed by the manager only, and the Record Payment flow finding a lease with a "Unit ... rent" outstanding item.
 
 ---
 
@@ -1722,7 +1722,7 @@ Task: scaffold only, no business endpoints yet.
 2. Add dependencies: @nestjs/config, @nestjs/swagger, @nestjs/jwt, @nestjs/bullmq, bullmq, ioredis, prisma and @prisma/client, argon2, cookie-parser, helmet, class-validator and class-transformer (or zod with a pipe), luxon, exceljs, puppeteer, @aws-sdk/client-s3.
 3. Create the module folders from handover section 1.2 (auth, users, properties, tenants, leases, billing, rent-revision, penalties, notifications, maintenance, expenses, inventory, settlements, reports, dashboard, jobs, common). Each is an empty Nest module for now, registered in AppModule.
 4. In common/: money utils (toCents, fromCents, roundDivide, percentOf, dailyPenalty, revisedRent) with unit tests that port the worked examples from frontend/src/mocks/__tests__/rules.test.ts; a Clock service for Asia/Colombo; the global exception filter and validation pipe that produce the 422 VALIDATION_FAILED shape; a pagination helper (page, pageSize max 500, search, sort, totalPages at least 1); an audit service; a role guard with a Roles decorator using the codes SUPER_ADMIN, MANAGER, ACCOUNTANT, MAINTENANCE, TENANT; a document sequence service for INV-YYYY-NNNNNN, RCT-YYYY-NNNNNN and MJ-YYYY-NNNN.
-5. Create prisma/schema.prisma from handover section 8 (enums from types.ts, all models, the partial unique indexes in a raw SQL migration), run the first migration, and add a seed script skeleton (prisma/seed.ts) that refuses to run in production and creates the 8 demo logins with password demo1234 and the reference data from handover section 9.2.
+5. Create prisma/schema.prisma from handover section 8 (enums from types.ts, all models, the partial unique indexes in a raw SQL migration), run the first migration, and add a seed script skeleton (prisma/seed.ts) that refuses to run in production and creates the 8 demo logins with the password from SEED_PASSWORD and the reference data from handover section 9.2.
 6. Configure main.ts: global prefix api/v1, CORS for FRONTEND_ORIGIN with credentials and exposed Content-Disposition header, helmet, cookie-parser, Swagger at /api/docs, graceful shutdown.
 7. Add docker-compose.yml with postgres:16, redis and minio, plus .env.example listing every variable from handover section 1.5. Add a GET /api/v1/health endpoint.
 8. Add GitHub Actions CI for lint, typecheck, unit tests and build.

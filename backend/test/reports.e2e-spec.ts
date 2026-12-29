@@ -13,7 +13,7 @@ import { PrismaService } from '../src/prisma/prisma.service';
 import { createTestApp } from './utils/app';
 import { resetTestData } from './utils/db';
 
-const PASSWORD = 'demo1234';
+const PASSWORD = 'test-only-password';
 
 /** Binary bodies (PDF and xlsx) collected as a Buffer. Superagent hands the raw response stream here. */
 const binary = (res: Response, done: (err: Error | null, body: Buffer) => void): void => {

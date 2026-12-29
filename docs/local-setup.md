@@ -28,7 +28,7 @@ Open a terminal in the project folder:
 
 ```bash
 cd backend
-cp .env.example .env          # first time only, the defaults work locally
+cp .env.example .env          # first time only, then set SEED_PASSWORD in .env (ask Dasun)
 pnpm install                  # also generates the Prisma client (postinstall)
 docker compose up -d          # Postgres (5433), Redis (6379), S3 test server (9090), Mailpit (1025 and 8025)
 pnpm db:deploy                # create or update the database tables
@@ -61,7 +61,7 @@ Open http://localhost:3000 and log in with one of the users below.
 
 ## 5. Demo users
 
-Every password is **`demo1234`**.
+Every demo login has the password set as `SEED_PASSWORD` in `backend/.env` when you ran the seed. The team shares it privately (ask Dasun); it is never written in the repository, which is public.
 
 | Role | Email | Name | What to try |
 | ---- | ----- | ---- | ----------- |

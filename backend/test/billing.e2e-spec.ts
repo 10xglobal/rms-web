@@ -9,7 +9,7 @@ import { PrismaService } from '../src/prisma/prisma.service';
 import { createTestApp } from './utils/app';
 import { resetTestData } from './utils/db';
 
-const PASSWORD = 'demo1234';
+const PASSWORD = 'test-only-password';
 
 interface Charge {
   kind: string;

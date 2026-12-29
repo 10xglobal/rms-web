@@ -24,7 +24,7 @@ import { PrismaService } from '../src/prisma/prisma.service';
 import { createTestApp } from './utils/app';
 import { resetTestData } from './utils/db';
 
-const PASSWORD = 'demo1234';
+const PASSWORD = 'test-only-password';
 const PNG_B64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
 const PNG = Buffer.from(PNG_B64, 'base64');
 const SIGNATURE = `data:image/png;base64,${PNG_B64}`;

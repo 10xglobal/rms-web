@@ -11,7 +11,7 @@ import { PrismaClient } from '@prisma/client';
 import * as argon2 from 'argon2';
 import { storageOptions } from '../src/config/env';
 import { createObjectStore } from '../src/files/object-store';
-import { DEMO_PASSWORD, DEMO_TENANTS, EXPENSE_CATEGORIES, PROPERTY, ROLE_DEFS, STAFF, TEMPLATES } from './seed/catalog';
+import { DEMO_TENANTS, EXPENSE_CATEGORIES, PROPERTY, ROLE_DEFS, STAFF, TEMPLATES } from './seed/catalog';
 import { seedHistory } from './seed/history';
 import { seedExpenses } from './seed/operations';
 import { seedPortfolio } from './seed/portfolio';
@@ -54,8 +54,20 @@ function seedToday(): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Colombo' }).format(at);
 }
 
+/**
+ * Password of every demo login. Read from SEED_PASSWORD (backend/.env, never committed) because the
+ * repository is public: a password written here would open any database seeded with it.
+ */
+function seedPassword(): string {
+  const value = process.env.SEED_PASSWORD?.trim() ?? '';
+  if (value.length < 8) {
+    throw new Error('Set SEED_PASSWORD in backend/.env (8 or more characters) to the password the demo logins should get.');
+  }
+  return value;
+}
+
 async function seedUsers(): Promise<void> {
-  const passwordHash = await argon2.hash(DEMO_PASSWORD, { type: argon2.argon2id });
+  const passwordHash = await argon2.hash(seedPassword(), { type: argon2.argon2id });
   const now = Date.now();
   const daysAgo = (days: number) => new Date(now - days * 86_400_000);
 
@@ -132,6 +144,7 @@ async function main(): Promise<void> {
   if (process.env.NODE_ENV === 'production') {
     throw new Error('Refusing to seed: NODE_ENV is production.');
   }
+  seedPassword(); // Fail before --reset wipes anything.
   await store.init();
   const reset = process.argv.includes('--reset');
   if (reset) {
@@ -142,7 +155,7 @@ async function main(): Promise<void> {
   }
   await seedReference();
   await seedUsers();
-  console.log(`Seeded ${STAFF.length + DEMO_TENANTS.length} demo logins (password ${DEMO_PASSWORD}) and reference data.`);
+  console.log(`Seeded ${STAFF.length + DEMO_TENANTS.length} demo logins (password from SEED_PASSWORD) and reference data.`);
 }
 
 main()

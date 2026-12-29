@@ -53,9 +53,9 @@ describe('Vercel mode (e2e)', () => {
       data: { name: 'Lakeview Residencies', address: '48/2 Kotte Road', city: 'Rajagiriya', district: 'Colombo', contactPhone: '+94 11 288 0044', contactEmail: 'office@example.lk' },
     });
     propertyId = property.id;
-    const passwordHash = await app.get(PasswordService).hash('demo1234');
+    const passwordHash = await app.get(PasswordService).hash('test-only-password');
     await prisma.user.create({ data: { name: 'Manager', email: 'manager@rms.test', role: 'MANAGER', passwordHash } });
-    const login = await http.post('/api/v1/auth/login').send({ email: 'manager@rms.test', password: 'demo1234' }).expect(200);
+    const login = await http.post('/api/v1/auth/login').send({ email: 'manager@rms.test', password: 'test-only-password' }).expect(200);
     token = (login.body as { accessToken: string }).accessToken;
     // A frontend on another *.vercel.app site can only send the refresh cookie with SameSite=None.
     const cookie = String(([] as string[]).concat(login.headers['set-cookie'] ?? [])[0]);

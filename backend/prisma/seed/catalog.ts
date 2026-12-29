@@ -4,8 +4,6 @@
  */
 import type { NotificationChannel, NotificationEvent, Role } from '@prisma/client';
 
-export const DEMO_PASSWORD = 'demo1234';
-
 export const STAFF: { name: string; email: string; role: Role; phone: string }[] = [
   { name: 'Nimal Perera', email: 'admin@rms.lk', role: 'SUPER_ADMIN', phone: '+94 77 312 4401' },
   { name: 'Sanduni Fernando', email: 'manager@rms.lk', role: 'MANAGER', phone: '+94 71 450 2290' },

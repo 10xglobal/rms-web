@@ -32,7 +32,7 @@ Files use the local disk driver in development (`STORAGE_DRIVER=local`, stored u
 
 ### Demo logins
 
-All passwords are `demo1234`: `admin@rms.lk`, `manager@rms.lk`, `accountant@rms.lk`, `maintenance@rms.lk`,
+Every password is the `SEED_PASSWORD` from `.env` (shared privately, never committed): `admin@rms.lk`, `manager@rms.lk`, `accountant@rms.lk`, `maintenance@rms.lk`,
 `chaminda@rms.lk`, `harini@rms.lk`, `tenant@rms.lk`, `tenant2@rms.lk`. The seed refuses to run when
 `NODE_ENV=production`.
 

@@ -423,3 +423,13 @@ Running list of API contract changes and backend decisions for Dasun. The contra
 - QA-13: with `NODE_ENV=production` the API no longer starts without `PUBLIC_API_URL`, and the value must start with `http://` or `https://`. Development keeps the `http://localhost:4000` default. On Vercel an unset value uses the address Vercel gives the deployment (the production domain in production, the preview address in a preview), so a first deploy needs nothing filled in afterwards.
 - QA-14: a HEIC upload is refused with 422. Message and `errors.file`: "HEIC photos cannot be shown in most browsers. Upload a JPEG or PNG instead (on an iPhone: Settings, Camera, Formats, Most Compatible)." AVIF stays accepted (Chrome, Edge, Firefox and Safari show it). No contract type change.
 - Frontend action (Dunith): none required, the 422 message shows as is. Optional: leave `.heic` out of the `accept` list of the upload buttons. The QA_REPORT rows for QA-13 and QA-14 are on `chore/phone-testing`; set them to Fixed when that branch is merged.
+
+## 2026-12-29: no demo password or client documents in the public repository
+
+- Type: change (seed, tests, docs), branch `chore/hide-demo-data`
+- Why: the repository is public, and the demo password written in it opened every database seeded with it, the live Vercel demo included.
+- Seed: the demo logins get the password from `SEED_PASSWORD` in `backend/.env` (8 or more characters, shared privately, never committed). `pnpm seed` stops with a clear message before it wipes anything when it is missing. `DEMO_PASSWORD` is gone from `prisma/seed/catalog.ts`.
+- Tests: the backend e2e suites use a test only password on their own test database. The Playwright helper types `E2E_PASSWORD` (the seed password) against the real backend, and a dummy password in mock mode.
+- Docs: README files, local setup, deploy guide, handover and QA report say "the seed password" instead of the value.
+- No longer tracked (kept on disk, now in `.gitignore`): `docs/RMS_Requirements.pdf`, `docs/RMS_Technical_Proposal.docx`, `docs/reference/`. They stay in the git history.
+- Frontend action (Dunith): before pulling, copy those three out of the repo folder (a pull removes files that stop being tracked), then put them back. Add `SEED_PASSWORD` to `backend/.env` before the next `pnpm seed:reset`. No contract change.
