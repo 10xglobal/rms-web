@@ -57,10 +57,22 @@ export function templateText(body: string): string {
   return body.replace(/\s*\n+\s*/g, ' ').replace(/\t/g, ' ').replace(/ {4,}/g, '   ').trim();
 }
 
+/**
+ * The parts of a fetch reply used here. Typed locally because Vercel's build checks this file with a
+ * global `Response` type that lacks `ok` and `status`, so naming the global type breaks that build.
+ */
+interface HttpReply {
+  ok: boolean;
+  status: number;
+  text(): Promise<string>;
+}
+
 async function call(url: string, init: RequestInit, provider: string): Promise<unknown> {
-  let res: Response;
+  let res: HttpReply;
   try {
-    res = await fetch(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    // Held as unknown first: the global fetch type differs between builds (see HttpReply).
+    const reply: unknown = await fetch(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    res = reply as HttpReply;
   } catch (error) {
     throw new ProviderError(`${provider} not reachable: ${error instanceof Error ? error.message : String(error)}`, false);
   }
