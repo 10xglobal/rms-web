@@ -142,7 +142,50 @@ cd frontend && npx playwright test --project=desktop --workers=1
 
 The full steps are in the "Playwright against the real backend" part of [frontend/README.md](../frontend/README.md).
 
-## 10. If something goes wrong
+## 10. Test on a phone (optional)
+
+One cloudflared tunnel to port 3000 gives the phone an HTTPS address for the whole app. With `PHONE_TUNNEL=true`, the web app passes `/api/v1` on to the API on `http://localhost:4000`, so the phone talks to one address only and the login cookie works. Without the variable, nothing changes.
+
+**The tunnel address is public.** Anyone who has it can reach your local app, and the demo passwords are in this guide. Do not share it, use demo data only, and stop the tunnel when you finish.
+
+Before you start: finish sections 3 and 4 once (`frontend/.env.local` must have `NEXT_PUBLIC_USE_MOCKS=false`), install cloudflared (`winget install --id Cloudflare.cloudflared` on Windows, `brew install cloudflared` on macOS), and stop any `pnpm dev` or `pnpm start:dev` that is already running. The commands are for PowerShell. In bash or zsh, put the variable in front of the command instead, for example `PHONE_TUNNEL=true pnpm dev`.
+
+1. Terminal 1, start the tunnel and leave it open:
+
+   ```powershell
+   cloudflared tunnel --url http://localhost:3000
+   ```
+
+   Copy the address it prints, `https://<random-words>.trycloudflare.com`. It is different every time.
+
+2. Terminal 2, start the API with that address (no slash at the end). The API uses it to build photo and file links, so without it uploaded photos do not show on the phone:
+
+   ```powershell
+   cd backend
+   docker compose up -d
+   $env:PUBLIC_API_URL="https://<random-words>.trycloudflare.com"
+   pnpm start:dev
+   ```
+
+3. Terminal 3, start the web app:
+
+   ```powershell
+   cd frontend
+   $env:PHONE_TUNNEL="true"
+   pnpm dev
+   ```
+
+4. Open the tunnel address on the phone (mobile data or any Wi-Fi). The first load of each page takes a while because the development server builds it on demand.
+
+Check these three:
+
+1. **Login:** sign in as `manager@rms.lk` with `demo1234`. You land on the dashboard.
+2. **Reload:** reload the page. You stay signed in.
+3. **Photo upload:** open Maintenance, open a job that is not cancelled, tap **Take photo** (or the upload button next to it). The photo appears under Photos.
+
+To finish, press Ctrl+C in all three terminals. The `$env:` values last until you close the terminal; to reuse one for normal work, run `Remove-Item Env:PHONE_TUNNEL` in the web terminal and `Remove-Item Env:PUBLIC_API_URL` in the API terminal. Restart the tunnel and you get a new address, so restart the API with it too.
+
+## 11. If something goes wrong
 
 | Problem | Fix |
 | ------- | --- |
@@ -154,6 +197,8 @@ The full steps are in the "Playwright against the real backend" part of [fronten
 | `pnpm seed:reset` or the API says the Prisma client is not generated, or a table is missing from it | Run `pnpm exec prisma generate` in `backend` (`pnpm install` does it too since 28 Dec 2026). |
 | `pnpm build` in `frontend` fails fetching the Google font | Run it as `NEXT_TURBOPACK_EXPERIMENTAL_USE_SYSTEM_TLS_CERTS=1 pnpm build`. Only needed for a production build, not for `pnpm dev`. |
 | `pnpm seed:reset` refuses to run | It never runs with `NODE_ENV=production`. Remove that from `backend/.env`. |
+| On a phone, login says "Could not reach the server" | The web app was started without `PHONE_TUNNEL=true`, or the API is not running. |
+| On a phone, photos upload but show as broken images | Start the API with `PUBLIC_API_URL` set to the current tunnel address (section 10, step 2), then reload. |
 | Database errors after a pull | Run `pnpm db:deploy` in `backend`, then `pnpm seed:reset` if the data looks wrong. |
 
 More detail on the backend (scripts, jobs, storage, email, SMS, backups) is in [backend/README.md](../backend/README.md).
