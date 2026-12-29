@@ -44,3 +44,8 @@ desktop.ini
 .turbo
 *.pem
 .playwright-mcp/
+
+# Local working documents (client and demo material). Never commit these: the repository is public.
+/*.pdf
+/*.docx
+/BACKEND_HANDOVER.md
