@@ -141,8 +141,11 @@ export class NotificationsService {
       await this.audit.record(tx, { action: 'CREATE', entity: 'Notification', entityId: created, after: { event: body.event, channel: body.channel } });
       return created;
     });
+    // Read before kicking the dispatcher: the reply shows the message as created (QUEUED), never a
+    // state the background send happened to reach first.
+    const row = await this.prisma.notification.findUniqueOrThrow({ where: { id } });
     this.dispatcher.kick();
-    return toNotification(await this.prisma.notification.findUniqueOrThrow({ where: { id } }));
+    return toNotification(row);
   }
 
   // Templates --------------------------------------------------------------
